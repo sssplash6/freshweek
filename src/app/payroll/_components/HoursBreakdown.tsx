@@ -1,0 +1,180 @@
+// The Freshlog hours behind an hours-based salary: every session, its minutes,
+// the rate in force on its day and its exact value, then the exact total and
+// the whole dollars it rounds to once. Read-only everywhere — the filing form
+// (a live preview), the filer's own request, the lead's desk and the finance
+// panel all render this same breakdown, so everyone checks the same numbers.
+
+import {
+  formatCents,
+  formatMinutes,
+  formatRate,
+  HOURS_LINE_KIND_LABEL,
+  lineCents,
+  signedMoney,
+  type HoursLineKind,
+} from "@/lib/hoursPay";
+import { formatMoney } from "@/lib/penalties";
+
+export type HoursLineView = {
+  key: string;
+  date: string; // YYYY-MM-DD
+  student: string;
+  program: string;
+  minutes: number;
+  centsPerHour: number;
+  noShow: boolean;
+  extra: boolean;
+  disputed: boolean;
+  kind: HoursLineKind;
+};
+
+export type HoursAdjustmentView = {
+  id: string;
+  status: "PENDING" | "APPROVED" | "DECLINED" | "SUPERSEDED";
+  note: string;
+  expectedSalary: number | null;
+  amount: number | null;
+  decisionNote: string | null;
+  requestedBy: string;
+  decidedBy: string | null;
+};
+
+export type HoursView = {
+  /** Whole USD: the lines summed exactly, rounded once. */
+  salary: number;
+  lines: HoursLineView[];
+  adjustments?: HoursAdjustmentView[];
+};
+
+function dayLabel(ymd: string): string {
+  return new Date(`${ymd}T00:00:00.000Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export function HoursBreakdown({ hours }: { hours: HoursView }) {
+  const minutes = hours.lines.reduce((s, l) => s + l.minutes, 0);
+  const added = hours.lines.reduce((s, l) => s + Math.max(l.minutes, 0), 0);
+  const taken = hours.lines.reduce((s, l) => s + Math.max(-l.minutes, 0), 0);
+  const exact = hours.lines.reduce((s, l) => s + lineCents(l), 0);
+  const approved = (hours.adjustments ?? []).filter((a) => a.status === "APPROVED");
+  const disputed = hours.lines.filter((l) => l.disputed && l.minutes > 0).length;
+  const corrections = hours.lines.filter((l) => l.minutes < 0).length;
+
+  return (
+    <div className="rounded-lg border border-line p-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h4 className="text-xs font-semibold text-ink">Freshlog hours</h4>
+        <span className="shrink-0 text-xs font-bold tabular-nums text-ink">
+          {taken > 0
+            ? `${formatMinutes(added)} added, ${formatMinutes(taken)} taken back`
+            : formatMinutes(minutes)}{" "}
+          · {formatMoney(hours.salary)}
+        </span>
+      </div>
+      <p className="mt-0.5 text-[11px] text-muted-fg">
+        Every session you logged in Freshlog that no earlier request paid, at
+        the rate in force on its day. Corrections to sessions already paid show
+        as negative lines.
+      </p>
+      {(disputed > 0 || corrections > 0) && (
+        <p className="mt-1.5 text-[11px] font-semibold text-amber-700">
+          {[
+            disputed > 0 ? `${disputed} disputed by the student` : null,
+            corrections > 0 ? `${corrections} correction${corrections === 1 ? "" : "s"} to earlier months` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+      {hours.lines.length === 0 ? (
+        <p className="mt-2 text-xs text-muted-fg">No unpaid sessions in Freshlog.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col">
+          {hours.lines.map((l) => {
+            const flags = [
+              l.noShow ? "no-show" : null,
+              l.extra ? "extra" : null,
+              l.disputed ? "disputed" : null,
+              HOURS_LINE_KIND_LABEL[l.kind] || null,
+            ].filter(Boolean);
+            return (
+              <li
+                key={l.key}
+                className="flex items-start justify-between gap-3 border-t border-line py-1.5 text-xs first:border-t-0"
+              >
+                <span className="min-w-0 text-ink">
+                  {dayLabel(l.date)} · {l.student}
+                  <span className="text-muted-fg"> · {l.program}</span>
+                  {flags.length > 0 && (
+                    <span className={l.disputed || l.minutes < 0 ? "text-amber-700" : "text-muted-fg"}>
+                      {" "}
+                      ({flags.join(", ")})
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={`shrink-0 text-right tabular-nums ${l.minutes < 0 ? "text-red-600" : "text-ink"}`}
+                >
+                  {formatMinutes(l.minutes)} × {formatRate(l.centsPerHour)}
+                  <span className="font-semibold"> = {formatCents(lineCents(l))}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="mt-2 border-t border-line pt-1.5 text-right text-[11px] text-muted-fg tabular-nums">
+        Exact {formatCents(exact)}, rounded once to {formatMoney(hours.salary)}
+      </p>
+      {approved.length > 0 && (
+        <ul className="mt-2 flex flex-col gap-1">
+          {approved.map((a) => (
+            <li key={a.id} className="flex items-start justify-between gap-3 text-xs">
+              <span className="min-w-0 text-ink">
+                Adjustment approved by {a.decidedBy ?? "a lead"}
+                {a.decisionNote && <span className="text-muted-fg"> — {a.decisionNote}</span>}
+              </span>
+              <span className="shrink-0 font-semibold tabular-nums text-ink">
+                {signedMoney(a.amount ?? 0)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** A request's adjustment history, oldest first, for the filer and the lead. */
+export function AdjustmentHistory({ adjustments }: { adjustments: HoursAdjustmentView[] }) {
+  if (adjustments.length === 0) return null;
+  const STATUS: Record<HoursAdjustmentView["status"], string> = {
+    PENDING: "Waiting on a decision",
+    APPROVED: "Approved",
+    DECLINED: "Declined",
+    SUPERSEDED: "Replaced when the request was refiled",
+  };
+  return (
+    <ul className="flex flex-col gap-2">
+      {adjustments.map((a) => (
+        <li key={a.id} className="rounded-lg border border-line p-2.5 text-xs">
+          <p className="text-ink">
+            <span className="font-semibold">{a.requestedBy}</span> asked: “{a.note}”
+            {a.expectedSalary !== null && (
+              <span className="text-muted-fg"> (expected {formatMoney(a.expectedSalary)})</span>
+            )}
+          </p>
+          <p className={`mt-1 ${a.status === "PENDING" ? "text-amber-700" : "text-muted-fg"}`}>
+            {STATUS[a.status]}
+            {a.status === "APPROVED" && a.amount !== null && ` · ${signedMoney(a.amount)}`}
+            {a.decidedBy && a.status !== "SUPERSEDED" && ` by ${a.decidedBy}`}
+            {a.decisionNote && ` — “${a.decisionNote}”`}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}

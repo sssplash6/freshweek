@@ -29,6 +29,7 @@ import {
   splitLine,
 } from "@/lib/payrollParts";
 import { payrollPeriodLabel, isPayrollOpenFor } from "@/lib/payrollTypes";
+import { pendingAdjustment } from "@/lib/hoursAdjust";
 
 export type LeadActionResult = { ok: true } | { ok: false; error: string };
 const fail = (error: string): LeadActionResult => ({ ok: false, error });
@@ -99,6 +100,13 @@ export async function approveAsLead(
   if (sub.status !== "WITH_LEAD") {
     return fail(
       "That request has already moved on — reload to see where it is.",
+    );
+  }
+  // A change to the hours salary still waiting on someone means the figure
+  // being approved isn't final yet.
+  if (await pendingAdjustment(prisma, sub.id)) {
+    return fail(
+      "They've asked for a change to their hours salary — decide that first, then approve the request.",
     );
   }
 

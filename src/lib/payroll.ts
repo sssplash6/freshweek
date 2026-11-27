@@ -41,6 +41,7 @@ import {
   splitLine,
 } from "@/lib/payrollParts";
 import { notify } from "@/lib/notifications";
+import { hoursPayCheck, laterHoursRequestExists } from "@/lib/hoursBilling";
 import { sendEmails } from "@/lib/email";
 import type {
   PayrollPartAction,
@@ -822,6 +823,10 @@ export async function processSubmission(opts: {
   submissionId: string;
   actorId: string;
 }): Promise<ProcessResult> {
+  // A request paid by Freshlog hours is checked against Freshlog first — over
+  // the network, so before the transaction (lib/hoursBilling.ts hoursPayCheck).
+  const drift = await hoursPayCheck(opts.submissionId);
+  if (drift.length > 0) return { ok: false, reasons: drift };
   return prisma.$transaction(async (tx) => {
     const sub = await tx.payrollSubmission.findUnique({
       where: { id: opts.submissionId },
@@ -988,6 +993,9 @@ export async function unprocessSubmission(opts: {
     if (sub._count.parts > 0) {
       throw new Error("This request is split by department — undo it part by part.");
     }
+    if (await laterHoursRequestExists(tx, sub.id)) {
+      throw new Error(LATER_HOURS_REQUEST);
+    }
     const backTo = await statusPaidFrom(tx, sub.id);
     await reverseLedger(tx, sub);
 
@@ -1001,6 +1009,15 @@ export async function unprocessSubmission(opts: {
     });
   });
 }
+
+/**
+ * Why a payment of Freshlog hours can't be undone: a later request has already
+ * billed against these hours (reversing a session this one paid, say), and
+ * re-opening this one could leave that reversal pointing at money nobody was
+ * paid. The fix goes on the next request instead.
+ */
+const LATER_HOURS_REQUEST =
+  "A later request already billed Freshlog hours on top of this one, so its payment can't be undone. Correct it on the next request, or tell the admin.";
 
 /** The status a paid request was paid out from — where undoing it returns it. */
 async function statusPaidFrom(
@@ -1205,6 +1222,20 @@ export async function payParts(opts: {
   | ({ ok: true; paidOut: boolean } & PartsStep)
   | { ok: false; reasons: string[] }
 > {
+  // Paying the part that carries Freshlog hours checks them first, as a whole
+  // request does (processSubmission).
+  const hoursPart = await prisma.payrollPart.findFirst({
+    where: { submissionId: opts.submissionId, carriesHours: true, paidAt: null },
+    select: { departmentId: true },
+  });
+  if (
+    hoursPart &&
+    (opts.departmentIds === "all" ||
+      (hoursPart.departmentId !== null && opts.departmentIds.has(hoursPart.departmentId)))
+  ) {
+    const drift = await hoursPayCheck(opts.submissionId);
+    if (drift.length > 0) return { ok: false, reasons: drift };
+  }
   return prisma.$transaction(async (tx) => {
     await lockSubmission(tx, opts.submissionId);
     const sub = await tx.payrollSubmission.findUnique({
@@ -1304,6 +1335,9 @@ export async function unpayParts(opts: {
       },
     });
     if (!sub || sub.parts.length === 0) throw new Error("Request not found.");
+    if (await laterHoursRequestExists(tx, sub.id)) {
+      throw new Error(LATER_HOURS_REQUEST);
+    }
     const inScope = (p: { departmentId: string | null }) =>
       opts.departmentIds === "all" ||
       (p.departmentId !== null && opts.departmentIds.has(p.departmentId));

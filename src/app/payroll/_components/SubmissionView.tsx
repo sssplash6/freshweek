@@ -12,6 +12,7 @@ import {
   type PayrollStatus,
 } from "@/lib/payrollTypes";
 import { LedgerBreakdown, type LedgerLineView } from "./LedgerBreakdown";
+import { AdjustmentHistory, HoursBreakdown, type HoursView } from "./HoursBreakdown";
 import { PartsBreakdown, type PartView } from "./PartsBreakdown";
 
 export type SubmissionEventView = {
@@ -50,14 +51,19 @@ export type SubmissionViewModel = {
   parts?: PartView[];
   /** Overrides the status badge — "Partly paid" on a split request. */
   statusLabel?: string;
+  /** Paid by Freshlog hours: the session lines and any adjustments. */
+  hours?: HoursView;
 };
 
 export function SubmissionView({
   heading,
   view,
+  hoursAction,
 }: {
   heading: string;
   view: SubmissionViewModel;
+  /** Under the hours: asking the lead to change them, when that's open. */
+  hoursAction?: React.ReactNode;
 }) {
   const mathRows = payrollMathRows(view);
 
@@ -96,6 +102,14 @@ export function SubmissionView({
           </div>
         </dl>
       </div>
+
+      {view.hours && (
+        <div className="mt-4 flex flex-col gap-2">
+          <HoursBreakdown hours={view.hours} />
+          <AdjustmentHistory adjustments={view.hours.adjustments ?? []} />
+          {hoursAction}
+        </div>
+      )}
 
       {view.parts && view.parts.length > 0 && (
         <div className="mt-4">

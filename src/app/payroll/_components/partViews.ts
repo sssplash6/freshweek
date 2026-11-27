@@ -46,6 +46,7 @@ export const PART_VIEW_SELECT = {
     departmentName: true,
     salary: true,
     carriesLedger: true,
+    carriesHours: true,
     approvedAt: true,
     paidAt: true,
   },

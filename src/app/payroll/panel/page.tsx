@@ -58,6 +58,9 @@ import {
 } from "../_components/PanelRowShell";
 import { PanelSummary, type PanelStat } from "../_components/PanelSummary";
 import { SubmissionDetail } from "../_components/SubmissionDetail";
+import { DecideHoursChange } from "../_components/HoursChangeForms";
+import { HOURS_VIEW_SELECT, hoursViewOf } from "@/lib/hoursViews";
+import { adjustmentDeciders, openForAdjustment } from "@/lib/hoursAdjust";
 import { PART_VIEW_SELECT, partViews } from "../_components/partViews";
 import { partAmount, splitLine } from "@/lib/payrollParts";
 import { FinanceRow } from "./FinanceRow";
@@ -342,6 +345,7 @@ export default async function PayrollPanelPage({
         },
       },
       parts: PART_VIEW_SELECT,
+      ...HOURS_VIEW_SELECT,
     },
   });
 
@@ -454,6 +458,25 @@ export default async function PayrollPanelPage({
       (a.lastSubmittedAt?.getTime() ?? 0) - (b.lastSubmittedAt?.getTime() ?? 0),
   );
 
+  // A change to an hours salary that only finance can decide (the filer has no
+  // other lead, or is the lead): the form shows on that row for the reviewer.
+  const decidableAdjustment = new Map<string, { id: string; note: string; expectedSalary: number | null }>();
+  if (canPay) {
+    for (const s of submissions) {
+      const pending = s.hoursAdjustments.find((a) => a.status === "PENDING");
+      if (!pending) continue;
+      const deciders = await adjustmentDeciders(prisma, { userId: s.user.id, parts: s.parts });
+      if (
+        openForAdjustment(s.status, deciders) &&
+        deciders.finance &&
+        deciders.ids.includes(session.user.id) &&
+        s.user.id !== session.user.id
+      ) {
+        decidableAdjustment.set(s.id, pending);
+      }
+    }
+  }
+
   const items: PanelBoardItem[] = queue.map((s) => {
     const av = resolveAvatar(s.user.avatar, s.user.email ?? s.user.id);
     const handedOver = approvedAt(s.events);
@@ -505,6 +528,7 @@ export default async function PayrollPanelPage({
     const flags = [
       waitingFlag(waitingSince, now),
       sizeFlag(s.netTotal, median),
+      ...hoursFlags(s),
     ].filter((f): f is PanelFlag => f !== null);
 
     // One summary shape for all three row kinds. The merged queue mixes
@@ -549,7 +573,25 @@ export default async function PayrollPanelPage({
           events: eventViews(s.events, formatDateTimeTz),
           parts: partViews(s.parts, s.netTotal, { formatDate: formatDateTimeTz }),
           partsLive: s.status !== "DECLINED" && s.status !== "EXPIRED",
+          hours: hoursViewOf(s),
         }}
+        hoursAction={(() => {
+          const pending = decidableAdjustment.get(s.id);
+          return pending ? (
+            <DecideHoursChange
+              adjustmentId={pending.id}
+              who={nameOf(s)}
+              note={pending.note}
+              expectedSalary={pending.expectedSalary}
+              currentSalary={
+                (s.hoursSalary ?? 0) +
+                s.hoursAdjustments
+                  .filter((a) => a.status === "APPROVED")
+                  .reduce((sum, a) => sum + (a.amount ?? 0), 0)
+              }
+            />
+          ) : undefined;
+        })()}
       />
     );
 
@@ -867,4 +909,27 @@ export default async function PayrollPanelPage({
       )}
     </main>
   );
+}
+
+/**
+ * What finance should notice on an hours request before paying it: that the
+ * salary came from Freshlog, any session the student disputed, corrections to
+ * earlier months, and a change the filer asked for or a lead approved.
+ */
+function hoursFlags(s: {
+  hoursPay: boolean;
+  hoursLines: { minutes: number; disputed: boolean }[];
+  hoursAdjustments: { status: string }[];
+}): PanelFlag[] {
+  if (!s.hoursPay) return [];
+  const flags: PanelFlag[] = [{ label: "Freshlog hours", tone: "size" }];
+  const disputed = s.hoursLines.filter((l) => l.disputed && l.minutes > 0).length;
+  if (disputed > 0) flags.push({ label: `${disputed} disputed`, tone: "wait" });
+  if (s.hoursLines.some((l) => l.minutes < 0)) flags.push({ label: "Corrections", tone: "wait" });
+  if (s.hoursAdjustments.some((a) => a.status === "PENDING")) {
+    flags.push({ label: "Hours change asked", tone: "wait" });
+  } else if (s.hoursAdjustments.some((a) => a.status === "APPROVED")) {
+    flags.push({ label: "Hours adjusted", tone: "wait" });
+  }
+  return flags;
 }

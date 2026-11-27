@@ -58,6 +58,13 @@ services:
         sync: false
       - key: RESEND_FROM
         sync: false
+      # Mentor pay from Freshlog hours (src/lib/freshlog/client.ts). Both unset =
+      # off: everyone types their base salary, exactly as before. The secret is
+      # the same value as Freshlog's PAYROLL_API_SECRET.
+      - key: FRESHLOG_URL
+        sync: false
+      - key: FRESHLOG_API_SECRET
+        sync: false
       # Optional: ADD extra payroll reviewers (comma-separated emails) on top
       # of the built-in valera@ (see lib/payroll.ts). Payroll has one reviewer
       # stage, so this is the only list that adds one — PAYROLL_ADMIN_EMAILS

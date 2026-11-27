@@ -19,10 +19,13 @@ export function EditableSubmission({
   heading,
   view,
   form,
+  hoursAction,
 }: {
   heading: string;
   view: SubmissionViewModel;
   form: ReactNode;
+  /** Asking the lead to change an hours salary (SubmissionView). */
+  hoursAction?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
 
@@ -45,7 +48,7 @@ export function EditableSubmission({
 
   return (
     <div>
-      <SubmissionView heading={heading} view={view} />
+      <SubmissionView heading={heading} view={view} hoursAction={hoursAction} />
       <div className="mt-2 flex items-center justify-end gap-3">
         <p className="text-xs text-muted-fg">
           Spotted a mistake? You can change it until finance reviews it.

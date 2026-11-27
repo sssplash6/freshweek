@@ -693,6 +693,15 @@ export type FinanceEdit = {
  *     (editBonus). Dropping the line instead leaves the bonus untouched and
  *     unconsumed — it returns to the ledger and snapshots into next month.
  */
+/**
+ * An hours-based salary is the filer's Freshlog hours plus what their lead
+ * approved; it isn't a figure anyone types, finance included. Fixing it means
+ * correcting the sessions in Freshlog and declining the request back so it
+ * refiles, or the filer asking their lead for an adjustment.
+ */
+const HOURS_SALARY_LOCKED =
+  "This salary comes from the filer's Freshlog hours, so it can't be edited here. Correct the sessions in Freshlog and decline the request so it refiles, or have the filer ask their lead for an adjustment.";
+
 export async function editSubmissionAsFinance(
   submissionId: string,
   edit: FinanceEdit,
@@ -714,6 +723,7 @@ export async function editSubmissionAsFinance(
       id: true,
       status: true,
       baseSalary: true,
+      hoursPay: true,
       bonusesTotal: true,
       finesTotal: true,
       expensesTotalCents: true,
@@ -746,6 +756,7 @@ export async function editSubmissionAsFinance(
           departmentName: true,
           salary: true,
           carriesLedger: true,
+          carriesHours: true,
           paidAt: true,
         },
       },
@@ -790,6 +801,9 @@ export async function editSubmissionAsFinance(
       if (!Number.isFinite(salary) || salary < 0 || salary > MAX_PAYROLL_AMOUNT) {
         return fail(`Enter a valid ${part.departmentName} salary (whole dollars).`);
       }
+      if (part.carriesHours && salary !== part.salary) {
+        return fail(HOURS_SALARY_LOCKED);
+      }
       partEdits.push({
         id: part.id,
         departmentName: part.departmentName,
@@ -806,6 +820,9 @@ export async function editSubmissionAsFinance(
     baseSalary = Math.round(Number(edit.baseSalary));
     if (!Number.isFinite(baseSalary) || baseSalary < 0 || baseSalary > MAX_PAYROLL_AMOUNT) {
       return fail("Enter a valid base salary (whole dollars).");
+    }
+    if (sub.hoursPay && baseSalary !== sub.baseSalary) {
+      return fail(HOURS_SALARY_LOCKED);
     }
   }
 

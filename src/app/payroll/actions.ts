@@ -28,8 +28,15 @@ import {
   splitLine,
   type PayDepartment,
 } from "@/lib/payrollParts";
-import { renderPayrollInvoice } from "@/lib/payrollPdf";
 import { regenerateInvoicePdf } from "@/lib/payrollInvoice";
+import {
+  billFor,
+  freshlogClashReason,
+  freshlogEmailClash,
+  freshlogEmailOf,
+  hoursSourceFor,
+  writeHoursLines,
+} from "@/lib/hoursBilling";
 import {
   computeNet,
   MAX_PAYROLL_AMOUNT,
@@ -106,6 +113,7 @@ export async function submitPayroll(
       id: true,
       name: true,
       email: true,
+      freshlogEmail: true,
       memberships: { select: { id: true }, take: 1 },
     },
   });
@@ -113,6 +121,22 @@ export async function submitPayroll(
   if (me.memberships.length === 0) {
     return fail("Finish onboarding (join a department) before filing payroll.");
   }
+
+  // ----- Paid by the hour? -----
+  //
+  // Someone with an hourly rate in Freshlog doesn't type a base salary: it is
+  // their logged hours (lib/hoursBilling.ts), billed inside the transaction
+  // below from Freshlog's answer fetched here, and anything typed for it is
+  // ignored. The network call happens now, outside the transaction; what has
+  // already been billed is read inside it, under this person's lock.
+  // The period first: whether someone is paid by the hour depends on the
+  // month (a rate set ahead of time doesn't start before its day).
+  const now = new Date();
+  await expireLapsedSubmissions(now);
+  const period = await ensureCurrentPeriod(prisma, now);
+  const hoursSource = await hoursSourceFor(prisma, me, period);
+  if (hoursSource.state === "blocked") return fail(hoursSource.reason);
+  const hourly = hoursSource.state === "hourly" ? hoursSource.mentor : null;
 
   // ----- Parse & validate the form -----
 
@@ -125,14 +149,25 @@ export async function submitPayroll(
   const split = filesSplit(payDepartments);
   let parts: ParsedPart[] = [];
   let baseSalary: number;
+  // The department a split filer's hours are paid through: that part's salary
+  // is the hours, never what was typed for it.
+  let hoursDepartmentId: string | null = null;
+  if (split && hourly) {
+    hoursDepartmentId = String(formData.get("hoursDepartmentId") ?? "");
+    if (!payDepartments.some((d) => d.id === hoursDepartmentId)) {
+      return fail("Pick which department pays your Freshlog hours.");
+    }
+  }
   if (split) {
-    const parsed = parseParts(formData, payDepartments);
+    const parsed = parseParts(formData, payDepartments, hoursDepartmentId);
     if (typeof parsed === "string") return fail(parsed);
     parts = parsed;
     baseSalary = parts.reduce((sum, p) => sum + p.salary, 0);
     if (baseSalary > MAX_PAYROLL_AMOUNT) {
       return fail("Enter a valid base salary (whole dollars).");
     }
+  } else if (hourly) {
+    baseSalary = 0; // set from the hours inside the transaction
   } else {
     baseSalary = Math.round(Number(formData.get("baseSalary")));
     if (!Number.isFinite(baseSalary) || baseSalary < 0 || baseSalary > MAX_PAYROLL_AMOUNT) {
@@ -211,9 +246,6 @@ export async function submitPayroll(
 
   // ----- Which filing path is open? -----
 
-  const now = new Date();
-  await expireLapsedSubmissions(now);
-  const period = await ensureCurrentPeriod(prisma, now);
   const label = payrollPeriodLabel(period.year, period.month);
 
   // The month's current request: its latest filing. Only someone allowed a
@@ -432,6 +464,47 @@ export async function submitPayroll(
         }
       }
 
+      // The hours: Freshlog's answer against everything live requests have
+      // already billed (this one's own lines excluded — a refile or an edit
+      // replaces them). A month whose corrections outweigh its new hours is
+      // refused rather than filed below zero: finance settles that by hand.
+      let hoursSalary: number | null = null;
+      let hoursLines: Awaited<ReturnType<typeof billFor>>["lines"] = [];
+      if (hourly) {
+        // A session is billed once whoever files it, so filings that bill the
+        // same Freshlog account are serialized too (one account per Freshlog
+        // email is the rule; this holds even if it is briefly broken), and
+        // the one-account rule is re-checked under that lock.
+        const hoursEmail = freshlogEmailOf(me)!;
+        await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(${HOURS_LOCK_NAMESPACE}::int4, hashtext(${hoursEmail}))) AS _lock`;
+        if (await freshlogEmailClash(tx, userId, hoursEmail)) {
+          throw new SubmitError(freshlogClashReason(hoursEmail));
+        }
+        const bill = await billFor(tx, {
+          userId,
+          mentor: hourly,
+          excludeSubmissionId: mode === "create" ? null : existing!.id,
+        });
+        if (bill.salary < 0) {
+          throw new SubmitError(
+            `Corrections to sessions you were already paid for come to more than your new hours this month (${formatMoney(bill.salary)}). Tell finance — this one is settled by hand.`,
+          );
+        }
+        if (bill.salary > MAX_PAYROLL_AMOUNT) {
+          throw new SubmitError("Your hours come to more than a pay request can hold — tell finance.");
+        }
+        hoursSalary = bill.salary;
+        hoursLines = bill.lines;
+        if (split) {
+          parts = parts.map((p) =>
+            p.carriesHours ? { ...p, salary: bill.salary } : p,
+          );
+          baseSalary = parts.reduce((sum, p) => sum + p.salary, 0);
+        } else {
+          baseSalary = bill.salary;
+        }
+      }
+
       const snapshot = await pullLedgerSnapshot(tx, userId);
       netTotal = computeNet({
         baseSalary,
@@ -455,6 +528,8 @@ export async function submitPayroll(
 
       const money = {
         baseSalary,
+        hoursPay: hourly !== null,
+        hoursSalary,
         bonusesTotal: snapshot.bonusesTotal,
         finesTotal: snapshot.finesTotal,
         expensesTotalCents,
@@ -519,11 +594,23 @@ export async function submitPayroll(
             departmentName: p.departmentName,
             salary: p.salary,
             carriesLedger: p.carriesLedger,
+            carriesHours: p.carriesHours,
             position: i + 1,
             ...(unapproved.includes(p) ? {} : { approvedAt: now }),
           })),
         });
       }
+
+      // A refile or an edit replaces the hours the adjustments were made
+      // against, so none of them carries over: the filer asks again if it
+      // still applies.
+      if (mode !== "create") {
+        await tx.payrollHoursAdjustment.updateMany({
+          where: { submissionId, status: { in: ["PENDING", "APPROVED"] } },
+          data: { status: "SUPERSEDED" },
+        });
+      }
+      await writeHoursLines(tx, submissionId, hoursLines);
 
       if (snapshot.bonusLines.length > 0) {
         await tx.payrollBonusLine.createMany({
@@ -584,49 +671,10 @@ export async function submitPayroll(
 
       filedId = submissionId;
 
-      // Invoice number: this person's Nth request ever, stable across
-      // regenerations (createdAt order, not status).
-      const created = await tx.payrollSubmission.findUniqueOrThrow({
-        where: { id: submissionId },
-        select: { createdAt: true },
-      });
-      const invoiceNo =
-        (await tx.payrollSubmission.count({
-          where: { userId, createdAt: { lt: created.createdAt } },
-        })) + 1;
-
-      const pdfBytes = await renderPayrollInvoice({
-        invoiceNo,
-        employeeName: me.name ?? me.email ?? "—",
-        dateLabel: now.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-          timeZone: "Asia/Tashkent",
-        }),
-        periodLabel: label,
-        baseSalary,
-        bonusLines: snapshot.bonusLines,
-        fineLines: snapshot.fineLines,
-        expenses: expenses.map((e) => ({
-          label: e.label,
-          amountCents: e.amountCents,
-        })),
-        netTotal,
-        paymentMethod: method,
-        paymentDetails: details,
-        parts: parts.map((p) => ({
-          departmentName: p.departmentName,
-          salary: p.salary,
-          amount: partAmount(p, parts, netTotal),
-          carriesLedger: p.carriesLedger,
-        })),
-      });
-      await tx.payrollPdf.upsert({
-        where: { submissionId },
-        update: { bytes: pdfBytes },
-        create: { submissionId, bytes: pdfBytes },
-      });
+      // The invoice, rendered from the rows just written (the same code that
+      // re-renders it after any later change), so the file and the request
+      // can't disagree.
+      await regenerateInvoicePdf(tx, submissionId);
 
       // Told to the desk it actually landed on — nobody is paged about a
       // request that isn't theirs to act on yet. Finance hears about it when
@@ -777,6 +825,8 @@ type ParsedPart = {
   departmentName: string;
   salary: number;
   carriesLedger: boolean;
+  /** Its salary is the Freshlog hours, filled in inside the transaction. */
+  carriesHours: boolean;
 };
 
 /**
@@ -796,6 +846,7 @@ type ParsedPart = {
 function parseParts(
   formData: FormData,
   departments: PayDepartment[],
+  hoursDepartmentId: string | null = null,
 ): ParsedPart[] | string {
   let raw: unknown;
   try {
@@ -811,6 +862,11 @@ function parseParts(
   for (const entry of raw as { departmentId?: unknown; salary?: unknown }[]) {
     const dept = departments.find((d) => d.id === entry?.departmentId);
     if (!dept || salaryOf.has(dept.id)) return stale;
+    // The hours department's salary is never typed — whatever came is ignored.
+    if (dept.id === hoursDepartmentId) {
+      salaryOf.set(dept.id, 0);
+      continue;
+    }
     const text = String(entry.salary ?? "").trim();
     if (!/^\d+$/.test(text) || Number(text) > MAX_PAYROLL_AMOUNT) {
       return `Enter your salary from ${dept.name} in whole dollars — 0 if they pay you nothing this month.`;
@@ -829,8 +885,10 @@ function parseParts(
       departmentName: d.name,
       salary: salaryOf.get(d.id)!,
       carriesLedger: d.id === ledgerId,
+      carriesHours: d.id === hoursDepartmentId,
     }))
-    .filter((p) => p.salary > 0 || p.carriesLedger);
+    // The hours part stays even at $0: it is where the hours lines ride.
+    .filter((p) => p.salary > 0 || p.carriesLedger || p.carriesHours);
 }
 
 /** "Research $400 · Global Admissions $600" for some of a request's parts. */
@@ -851,6 +909,9 @@ function splitOf(
  * any other advisory lock the app might take later. Arbitrary but fixed.
  */
 const PAYROLL_LOCK_NAMESPACE = 8_140_233;
+
+/** Namespace for the per-Freshlog-email lock taken when billing hours. */
+const HOURS_LOCK_NAMESPACE = 8_140_234;
 
 
 /**

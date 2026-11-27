@@ -48,6 +48,9 @@ import {
   type PayableRow,
 } from "../_components/PaySelection";
 import { SubmissionDetail } from "../_components/SubmissionDetail";
+import { DecideHoursChange } from "../_components/HoursChangeForms";
+import { HOURS_VIEW_SELECT, hoursViewOf } from "@/lib/hoursViews";
+import { adjustmentDeciders } from "@/lib/hoursAdjust";
 import { PART_VIEW_SELECT, partViews } from "../_components/partViews";
 import { LeadRow } from "./LeadRow";
 import { PaidRow, SettleRow } from "./SettleRow";
@@ -194,6 +197,7 @@ export default async function TeamPayrollPage({
         },
       },
       parts: PART_VIEW_SELECT,
+      ...HOURS_VIEW_SELECT,
     },
   });
 
@@ -277,6 +281,18 @@ export default async function TeamPayrollPage({
   // Who on the team hasn't filed for this period at all — a lead chasing an
   // approval usually wants the other half of that list too.
   const filed = new Set(submissions.map((s) => s.user.id));
+  // A change to an hours salary waiting on someone: the form to decide it is
+  // shown only to who lib/hoursAdjust.ts names (never the filer themselves).
+  const decidableAdjustment = new Map<string, { id: string; note: string; expectedSalary: number | null }>();
+  for (const s of submissions) {
+    const pending = s.hoursAdjustments.find((a) => a.status === "PENDING");
+    if (!pending || s.status !== "WITH_LEAD") continue;
+    const deciders = await adjustmentDeciders(prisma, { userId: s.user.id, parts: s.parts });
+    if (deciders.ids.includes(viewerId) && s.user.id !== viewerId) {
+      decidableAdjustment.set(s.id, pending);
+    }
+  }
+
   const unfiled = await prisma.user.findMany({
     where: { id: { in: scopeIds.filter((id) => !filed.has(id)) } },
     orderBy: [{ name: "asc" }, { email: "asc" }],
@@ -453,7 +469,25 @@ export default async function TeamPayrollPage({
                       mine: r.approveScope,
                     }),
                     partsLive: s.status !== "DECLINED" && s.status !== "EXPIRED",
+                    hours: hoursViewOf(s),
                   }}
+                  hoursAction={(() => {
+                    const pending = decidableAdjustment.get(s.id);
+                    return pending ? (
+                      <DecideHoursChange
+                        adjustmentId={pending.id}
+                        who={s.user.name ?? s.user.email ?? "They"}
+                        note={pending.note}
+                        expectedSalary={pending.expectedSalary}
+                        currentSalary={
+                          (s.hoursSalary ?? 0) +
+                          s.hoursAdjustments
+                            .filter((a) => a.status === "APPROVED")
+                            .reduce((sum, a) => sum + (a.amount ?? 0), 0)
+                        }
+                      />
+                    ) : undefined;
+                  })()}
                 />
               );
 

@@ -35,6 +35,32 @@ export async function regenerateInvoicePdf(
       lastSubmittedAt: true,
       baseSalary: true,
       netTotal: true,
+      hoursPay: true,
+      hoursSalary: true,
+      hoursLines: {
+        orderBy: { position: "asc" },
+        select: {
+          sessionDate: true,
+          student: true,
+          program: true,
+          minutes: true,
+          centsPerHour: true,
+          noShow: true,
+          extra: true,
+          disputed: true,
+          kind: true,
+        },
+      },
+      hoursAdjustments: {
+        where: { status: "APPROVED" },
+        orderBy: { decidedAt: "asc" },
+        select: {
+          amount: true,
+          decisionNote: true,
+          note: true,
+          decidedBy: { select: { name: true, email: true } },
+        },
+      },
       paymentMethod: true,
       paymentDetails: true,
       user: { select: { name: true, email: true } },
@@ -53,7 +79,12 @@ export async function regenerateInvoicePdf(
       },
       parts: {
         orderBy: { position: "asc" },
-        select: { departmentName: true, salary: true, carriesLedger: true },
+        select: {
+          departmentName: true,
+          salary: true,
+          carriesLedger: true,
+          carriesHours: true,
+        },
       },
     },
   });
@@ -91,6 +122,18 @@ export async function regenerateInvoicePdf(
       ...p,
       amount: partAmount(p, s.parts, s.netTotal),
     })),
+    hours: s.hoursPay
+      ? {
+          salary: s.hoursSalary ?? 0,
+          minutes: s.hoursLines.reduce((sum, l) => sum + l.minutes, 0),
+          lines: s.hoursLines,
+          adjustments: s.hoursAdjustments.map((a) => ({
+            amount: a.amount ?? 0,
+            note: a.decisionNote ?? a.note,
+            by: a.decidedBy?.name ?? a.decidedBy?.email ?? "a lead",
+          })),
+        }
+      : undefined,
   });
 
   await db.payrollPdf.upsert({

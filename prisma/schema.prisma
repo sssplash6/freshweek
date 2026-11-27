@@ -153,6 +153,13 @@ model User {
   marketingTasksSet   MarketingTask[] @relation("MarketingTasksSet")
   payrollSubmissions PayrollSubmission[]
   payrollEvents      PayrollEvent[] @relation("PayrollEventsActed")
+  // The Freshlog account whose logged hours pay this person, when it isn't
+  // their own sign-in email (someone who mentors under a second address). Set
+  // by finance on /payroll/hours. Null = match on `email`. Lowercase, unique,
+  // so two FreshWeek accounts can never both bill one mentor's hours.
+  freshlogEmail      String?   @unique
+  hoursAdjustmentsAsked   PayrollHoursAdjustment[] @relation("HoursAdjustmentRequestedBy")
+  hoursAdjustmentsDecided PayrollHoursAdjustment[] @relation("HoursAdjustmentDecidedBy")
   payrollPartsApproved PayrollPart[] @relation("PayrollPartsApproved")
   payrollPartsPaid     PayrollPart[] @relation("PayrollPartsPaid")
 
@@ -1012,6 +1019,17 @@ model PayrollSubmission {
   // all otherwise (see PayrollPart).
   parts          PayrollPart[]
 
+  // Mentor pay from Freshlog hours (lib/hoursPay.ts, lib/hoursBilling.ts).
+  // `hoursPay` = the base salary was NOT typed: it is `hoursSalary` (the
+  // hours lines below, summed exactly and rounded once) plus every APPROVED
+  // adjustment. On a split request the hours ride on the one part marked
+  // `carriesHours`, whose salary is that same figure. False on every request
+  // filed by hand, exactly as before.
+  hoursPay         Boolean @default(false)
+  hoursSalary      Int?
+  hoursLines       PayrollHoursLine[]
+  hoursAdjustments PayrollHoursAdjustment[]
+
   // Which of this person's requests for the month this is: 1, or 2 and up for
   // someone allowed to file again once the first is paid
   // (PAYROLL_EXTRA_FILINGS in lib/payrollTypes.ts). The highest number is the
@@ -1103,6 +1121,9 @@ model PayrollPart {
   departmentName String
   salary         Int // whole USD — this department's share of baseSalary
   carriesLedger  Boolean @default(false)
+  // The part whose salary is the Freshlog hours (PayrollSubmission.hoursPay).
+  // At most one per request; its salary is never typed.
+  carriesHours   Boolean @default(false)
   position       Int
 
   // Approval by the lead of THIS department (or the filer, for a department
@@ -1181,4 +1202,76 @@ model PayrollEvent {
   actor      User?             @relation("PayrollEventsActed", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([submissionId, createdAt])
+}
+
+// Why a Freshlog hours line is on a request (lib/hoursPay.ts billHours).
+enum PayrollHoursLineKind {
+  NEW // first time this session is billed
+  MORE // minutes added after it was billed
+  LESS // minutes taken off after it was billed (negative)
+  REMOVED // voided or deleted after it was billed (negative)
+  REPRICE // its rate changed after it was billed (a reversal and a re-bill)
+}
+
+// One session's minutes, frozen onto a pay request from Freshlog at filing —
+// never read live again, like the bonus and fine lines. `minutes` is SIGNED: a
+// correction after billing reverses on the next request.
+//
+// What has been billed is exactly these rows on requests that haven't EXPIRED;
+// that is the whole record, and it lives only here (Freshlog records no
+// payment). `sessionId` is Freshlog's Session.id, global across mentors, so a
+// session can't be billed twice whichever FreshWeek account files it.
+model PayrollHoursLine {
+  id           String               @id @default(cuid())
+  submissionId String
+  sessionId    String
+  sessionDate  DateTime             @db.Date
+  loggedAt     DateTime
+  minutes      Int
+  centsPerHour Int
+  student      String
+  program      String
+  noShow       Boolean
+  extra        Boolean
+  disputed     Boolean
+  kind         PayrollHoursLineKind
+  position     Int
+
+  submission PayrollSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+  @@index([sessionId])
+}
+
+enum PayrollHoursAdjustmentStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  // The request was refiled or edited, so the figure it adjusted is gone.
+  SUPERSEDED
+}
+
+// A mentor asking to change the hours-based salary they can't edit. Decided by
+// the lead of the department their hours are paid through — never by the
+// mentor themselves; a lead's own request goes to finance (lib/hoursAdjust.ts).
+// An approved one adds `amount` (signed, whole USD) to the base salary and is
+// its own line on the invoice. Rows are never deleted.
+model PayrollHoursAdjustment {
+  id             String                       @id @default(cuid())
+  submissionId   String
+  requestedById  String
+  note           String
+  expectedSalary Int?
+  status         PayrollHoursAdjustmentStatus @default(PENDING)
+  amount         Int?
+  decisionNote   String?
+  decidedById    String?
+  decidedAt      DateTime?
+  createdAt      DateTime                     @default(now())
+
+  submission  PayrollSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  requestedBy User              @relation("HoursAdjustmentRequestedBy", fields: [requestedById], references: [id], onDelete: Cascade)
+  decidedBy   User?             @relation("HoursAdjustmentDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([submissionId, status])
 }

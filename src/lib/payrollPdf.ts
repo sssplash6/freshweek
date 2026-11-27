@@ -23,6 +23,14 @@ import {
   type PaymentDetails,
 } from "@/lib/payrollTypes";
 import { formatYmd, toYmd } from "@/lib/dates";
+import {
+  formatCents,
+  formatMinutes,
+  formatRate,
+  HOURS_LINE_KIND_LABEL,
+  lineCents,
+  type HoursLineKind,
+} from "@/lib/hoursPay";
 
 export type InvoiceData = {
   /** Per-person sequence — stable across regenerations of the same request. */
@@ -56,7 +64,31 @@ export type InvoiceData = {
     salary: number;
     amount: number;
     carriesLedger: boolean;
+    /** This part's salary is the Freshlog hours (with `hours` below). */
+    carriesHours?: boolean;
   }[];
+  /**
+   * Mentor pay from Freshlog hours (PayrollSubmission.hoursPay). The base
+   * salary — or the `carriesHours` part's — is `salary` plus each approved
+   * adjustment, and each prints as its own row; the session lines print in
+   * their own section so the hours can be checked one by one.
+   */
+  hours?: {
+    salary: number; // whole USD, the lines summed exactly and rounded once
+    minutes: number;
+    lines: {
+      sessionDate: Date;
+      student: string;
+      program: string;
+      minutes: number;
+      centsPerHour: number;
+      noShow: boolean;
+      extra: boolean;
+      disputed: boolean;
+      kind: string;
+    }[];
+    adjustments: { amount: number; note: string; by: string }[];
+  };
 };
 
 // ----- Page geometry (US Letter, like the sample) -----
@@ -247,13 +279,49 @@ export async function renderPayrollInvoice(
   // A split request lists each department's salary on its own line, so the
   // invoice says who owes what; everyone else keeps the one line.
   const parts = data.parts ?? [];
+  const hours = data.hours;
+  // Hours pay prints as what it is — hours, then any adjustment a lead
+  // approved — instead of one typed-looking "Base salary" figure.
+  // With corrections to earlier months, a net figure ("38 min") hides what
+  // happened, so the row says both halves.
+  const hoursSummary = hours
+    ? (() => {
+        const added = hours.lines.reduce((t, l) => t + Math.max(l.minutes, 0), 0);
+        const taken = hours.lines.reduce((t, l) => t + Math.max(-l.minutes, 0), 0);
+        return taken > 0
+          ? `${formatMinutes(added)} added, ${formatMinutes(taken)} taken back for earlier months; see below`
+          : `${formatMinutes(hours.minutes)}, see below`;
+      })()
+    : "";
+  const hoursRows = hours
+    ? [
+        {
+          label: `Mentoring hours — ${data.periodLabel} (${hoursSummary})`,
+          amount: cents(hours.salary),
+        },
+        ...hours.adjustments.map((a) => ({
+          label: `Hours adjustment approved by ${a.by} — ${a.note}`,
+          amount: cents(a.amount),
+        })),
+      ]
+    : [];
   const salaryRows =
     parts.length > 0
-      ? parts.map((p) => ({
-          label: `Base salary — ${data.periodLabel} (${p.departmentName})`,
-          amount: cents(p.salary),
-        }))
-      : [{ label: `Base salary — ${data.periodLabel}`, amount: cents(data.baseSalary) }];
+      ? parts.flatMap((p) =>
+          hours && p.carriesHours
+            ? hoursRows.map((r, i) =>
+                i === 0 ? { ...r, label: `${r.label} (${p.departmentName})` } : r,
+              )
+            : [
+                {
+                  label: `Base salary — ${data.periodLabel} (${p.departmentName})`,
+                  amount: cents(p.salary),
+                },
+              ],
+        )
+      : hours
+        ? hoursRows
+        : [{ label: `Base salary — ${data.periodLabel}`, amount: cents(data.baseSalary) }];
   const rows: { label: string; amount: number }[] = [
     ...salaryRows,
     ...data.bonusLines.map((b) => ({
@@ -341,6 +409,43 @@ export async function renderPayrollInvoice(
       }
     }
     y -= 14;
+  }
+
+  // ----- Hours detail (hours pay only) -----
+  //
+  // Every session the hours row above is made of, at the rate in force on its
+  // day, to the exact cent. Negative lines are corrections to sessions billed
+  // on an earlier request. Their exact sum, rounded once, is that row.
+  if (hours && hours.lines.length > 0) {
+    ensureRoom(40, false);
+    text("Hours detail:", MARGIN_X, y, { color: GRAY });
+    y -= 16;
+    for (const l of hours.lines) {
+      const flags = [
+        l.noShow ? "no-show" : null,
+        l.extra ? "extra" : null,
+        l.disputed ? "disputed by student" : null,
+        HOURS_LINE_KIND_LABEL[l.kind as HoursLineKind] || null,
+      ].filter(Boolean);
+      const left =
+        `${when(l.sessionDate)}  ${l.student} · ${l.program}` +
+        (flags.length ? ` (${flags.join(", ")})` : "");
+      const right = `${formatMinutes(l.minutes)} × ${formatRate(l.centsPerHour)} = ${formatCents(lineCents(l))}`;
+      const pieces = wrap(font, left, 9, 300);
+      ensureRoom(pieces.length * 12 + 2, false);
+      pieces.forEach((piece, i) => text(piece, MARGIN_X, y - i * 12, { size: 9 }));
+      rightText(right, COL_AMOUNT, y, { size: 9 });
+      y -= pieces.length * 12 + 2;
+    }
+    const exact = hours.lines.reduce((sum, l) => sum + lineCents(l), 0);
+    ensureRoom(16, false);
+    rightText(
+      `Exact ${formatCents(exact)}, rounded once to ${usd(cents(hours.salary))}`,
+      COL_AMOUNT,
+      y,
+      { size: 9, color: GRAY },
+    );
+    y -= 24;
   }
 
   // ----- Notes: how to pay this person -----

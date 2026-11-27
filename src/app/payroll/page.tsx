@@ -46,6 +46,12 @@ import {
 import { PayrollComingSoon } from "./_components/PayrollComingSoon";
 import { PART_VIEW_SELECT, partViews } from "./_components/partViews";
 import { PayrollForm } from "./_components/PayrollForm";
+import type { HoursView } from "./_components/HoursBreakdown";
+import { AskHoursChange } from "./_components/HoursChangeForms";
+import { billFor, hoursSourceFor } from "@/lib/hoursBilling";
+import { adjustmentDeciders, openForAdjustment } from "@/lib/hoursAdjust";
+import { freshlogConfigured } from "@/lib/freshlog/client";
+import { HOURS_VIEW_SELECT, hoursViewOf, hoursViewOfBill } from "@/lib/hoursViews";
 import type { LedgerLineView } from "./_components/LedgerBreakdown";
 import { EditableSubmission } from "./_components/EditableSubmission";
 import {
@@ -93,6 +99,7 @@ export default async function PayrollPage() {
       id: true,
       name: true,
       email: true,
+      freshlogEmail: true,
       memberships: { select: { id: true }, take: 1 },
     },
   });
@@ -176,6 +183,7 @@ export default async function PayrollPage() {
         },
       },
       parts: PART_VIEW_SELECT,
+      ...HOURS_VIEW_SELECT,
     },
   });
 
@@ -201,7 +209,9 @@ export default async function PayrollPage() {
       baseSalary: true,
       paymentMethod: true,
       paymentDetails: true,
-      parts: { select: { departmentId: true, salary: true, carriesLedger: true } },
+      parts: {
+        select: { departmentId: true, salary: true, carriesLedger: true, carriesHours: true },
+      },
     },
   });
 
@@ -213,13 +223,20 @@ export default async function PayrollPage() {
     : undefined;
   /** A filed request's split, as the form's starting values. */
   const partsPrefill = (
-    parts: { departmentId: string | null; salary: number; carriesLedger: boolean }[],
+    parts: {
+      departmentId: string | null;
+      salary: number;
+      carriesLedger: boolean;
+      carriesHours: boolean;
+    }[],
   ) => ({
     salaries: Object.fromEntries(
       parts.flatMap((p) => (p.departmentId ? [[p.departmentId, p.salary]] : [])),
     ) as Record<string, number>,
     ledgerDepartmentId:
       parts.find((p) => p.carriesLedger)?.departmentId ?? null,
+    hoursDepartmentId:
+      parts.find((p) => p.carriesHours)?.departmentId ?? null,
   });
 
   const prefill = {
@@ -278,6 +295,35 @@ export default async function PayrollPage() {
           finesTotal: s.finesTotal,
         }))
       : null;
+
+  // Paid by the hour? Then the form shows the Freshlog hours this filing would
+  // bill instead of a salary box — worked out exactly as the submit action
+  // will (lib/hoursBilling.ts), against everything already billed except this
+  // request's own lines. `hoursBlocked` replaces the form with the reason.
+  let hoursPreview: HoursView | undefined;
+  let hoursBlocked: string | null = null;
+  if (snapshot) {
+    const source = await hoursSourceFor(prisma, me, period);
+    if (source.state === "blocked") hoursBlocked = source.reason;
+    if (source.state === "hourly") {
+      try {
+        const bill = await billFor(prisma, {
+          userId: me.id,
+          mentor: source.mentor,
+          excludeSubmissionId: canResubmit || canEdit ? current!.id : null,
+        });
+        if (bill.salary < 0) {
+          hoursBlocked = `Corrections to sessions you were already paid for come to more than your new hours this month (${formatMoney(bill.salary)}). Tell finance — this one is settled by hand.`;
+        } else {
+          hoursPreview = hoursViewOfBill(bill);
+        }
+      } catch (e) {
+        console.error("[payroll] hours preview failed", e);
+        hoursBlocked =
+          "Your Freshlog hours don't add up against what was already paid, so this can't be filed. Tell finance.";
+      }
+    }
+  }
 
   // The last decline's note, for the reopened form's banner.
   const declineNote =
@@ -411,8 +457,23 @@ export default async function PayrollPage() {
             current.status !== "PROCESSED" && anyPartPaid(current.parts)
               ? "Partly paid"
               : undefined,
+          hours: hoursViewOf(current),
         }
       : null;
+  // The filer may ask for a change to an hours salary while the request is
+  // on the desk of whoever decides it (lib/hoursAdjust.ts openForAdjustment)
+  // and nothing is already waiting.
+  const hoursAdjustable =
+    current?.hoursPay &&
+    !current.hoursAdjustments.some((a) => a.status === "PENDING") &&
+    openForAdjustment(
+      current.status,
+      await adjustmentDeciders(prisma, { userId: me.id, parts: current.parts }),
+    );
+  const hoursAction =
+    current && hoursAdjustable ? (
+      <AskHoursChange submissionId={current.id} />
+    ) : undefined;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -456,6 +517,14 @@ export default async function PayrollPage() {
           >
             Stats
           </Link>
+          {freshlogConfigured() && (
+            <Link
+              href="/payroll/hours"
+              className="whitespace-nowrap rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand shadow-sm transition hover:bg-canvas"
+            >
+              Freshlog hours
+            </Link>
+          )}
         </div>
       )}
 
@@ -490,7 +559,16 @@ export default async function PayrollPage() {
       {/* No `resubmitDeadline` check: a decline inside a held-open month is
           given none (resubmitWindowFor), and the form is what the person needs
           most in exactly that case. */}
-      {canResubmit && snapshot && current && (
+      {hoursBlocked && (canResubmit || canEdit || (canFileFresh && !blocking)) && (
+        <section className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+          <h2 className="text-sm font-semibold text-amber-800">
+            {`Your ${label} request can't be filed right now`}
+          </h2>
+          <p className="mt-1 text-sm text-amber-800">{hoursBlocked}</p>
+        </section>
+      )}
+
+      {canResubmit && snapshot && current && !hoursBlocked && (
         <PayrollForm
           periodLabel={label}
           closesLabel={closesLabel}
@@ -508,6 +586,7 @@ export default async function PayrollPage() {
             parts: partsPrefill(current.parts),
           }}
           departments={formDepartments}
+          hours={hoursPreview}
           mode={{
             kind: "refile",
             deadlineIso: current.resubmitDeadline?.toISOString() ?? null,
@@ -519,10 +598,11 @@ export default async function PayrollPage() {
         />
       )}
 
-      {view && !canEdit && current && (
+      {view && (!canEdit || hoursBlocked) && current && (
         <SubmissionView
           heading={`Your ${current.filing > 1 ? `${requestName(current.filing)} ` : ""}${label} request`}
           view={view}
+          hoursAction={hoursAction}
         />
       )}
 
@@ -539,10 +619,11 @@ export default async function PayrollPage() {
         </section>
       )}
 
-      {canEdit && view && snapshot && current && (
+      {canEdit && view && snapshot && current && !hoursBlocked && (
         <EditableSubmission
           heading={`Your ${current.filing > 1 ? `${requestName(current.filing)} ` : ""}${label} request`}
           view={view}
+          hoursAction={hoursAction}
           form={
             <PayrollForm
               periodLabel={label}
@@ -562,6 +643,7 @@ export default async function PayrollPage() {
               }}
               mode={{ kind: "edit" }}
               departments={formDepartments}
+              hours={hoursPreview}
             />
           }
         />
@@ -584,7 +666,7 @@ export default async function PayrollPage() {
         </section>
       )}
 
-      {canFileFresh && !blocking && snapshot && (
+      {canFileFresh && !blocking && snapshot && !hoursBlocked && (
         <PayrollForm
           periodLabel={nextRequest ? `${label} (${nextRequest} request)` : label}
           closesLabel={closesLabel}
@@ -594,6 +676,7 @@ export default async function PayrollPage() {
           prefill={nextRequest ? { ...prefill, baseSalary: null, parts: undefined } : prefill}
           mode={{ kind: "file" }}
           departments={formDepartments}
+          hours={hoursPreview}
         />
       )}
 

@@ -7,6 +7,7 @@
 import { formatMoney } from "@/lib/penalties";
 import { formatCents, payrollMathRows } from "@/lib/payrollTypes";
 import { LedgerBreakdown, type LedgerLineView } from "./LedgerBreakdown";
+import { AdjustmentHistory, HoursBreakdown, type HoursView } from "./HoursBreakdown";
 import { PartsBreakdown, type PartView } from "./PartsBreakdown";
 import type {
   SubmissionEventView,
@@ -31,9 +32,18 @@ export type SubmissionDetailModel = {
   parts?: PartView[];
   /** Whether approvals and payments on the parts are live (not sent back). */
   partsLive?: boolean;
+  /** Paid by Freshlog hours: the session lines and any adjustments. */
+  hours?: HoursView;
 };
 
-export function SubmissionDetail({ view }: { view: SubmissionDetailModel }) {
+export function SubmissionDetail({
+  view,
+  hoursAction,
+}: {
+  view: SubmissionDetailModel;
+  /** Under the hours: deciding a change the filer asked for. */
+  hoursAction?: React.ReactNode;
+}) {
   const mathRows = payrollMathRows(view);
 
   return (
@@ -56,6 +66,14 @@ export function SubmissionDetail({ view }: { view: SubmissionDetailModel }) {
           </div>
         </dl>
       </div>
+
+      {view.hours && (
+        <>
+          <HoursBreakdown hours={view.hours} />
+          <AdjustmentHistory adjustments={view.hours.adjustments ?? []} />
+          {hoursAction}
+        </>
+      )}
 
       {view.parts && view.parts.length > 0 && (
         <PartsBreakdown parts={view.parts} showProgress={view.partsLive ?? true} />

@@ -13,6 +13,7 @@
 - Fines, waivers and bonuses, applied by the rules and shown plainly.
 - Department and team views, colleague reports and feedback, and a planner for marketing content.
 - Monthly payroll: each person submits, the lead confirms, and accounting gets a sheet view and PDFs.
+- Mentors paid by the hour don't type a salary: it is their sessions logged in [Freshlog](https://github.com/sssplash6/freshlog), billed once each, with corrections carried to the next request and changes approved by their lead (`src/lib/hoursPay.ts`, `src/lib/hoursBilling.ts`). Only mentors with a Freshlog rate: department leads, finance, tech and everyone else file a typed salary as before. Off unless `FRESHLOG_URL` and `FRESHLOG_API_SECRET` are set.
 
 **Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Prisma 7 + PostgreSQL, Auth.js v5 (Google), Resend for email. Deployed on Render (`render.yaml`).
 
@@ -25,5 +26,7 @@ cp .env.example .env    # DATABASE_URL, AUTH_SECRET (npx auth secret), AUTH_GOOG
 npm run db:migrate
 npm run dev             # http://localhost:3000
 ```
+
+Tests run against a throwaway Postgres: see [`src/test/README.md`](src/test/README.md), then `npm test`.
 
 The Google OAuth client needs the redirect URI `http://localhost:3000/api/auth/callback/google`. Product and design rules: [`PRODUCT.md`](PRODUCT.md).

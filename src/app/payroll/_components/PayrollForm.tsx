@@ -23,6 +23,7 @@ import {
 } from "@/lib/payrollTypes";
 import { TrashIcon } from "@/app/dashboard/_components/icons";
 import { LedgerBreakdown, type LedgerLineView } from "./LedgerBreakdown";
+import { HoursBreakdown, type HoursView } from "./HoursBreakdown";
 import { ResubmitCountdown } from "./ResubmitCountdown";
 
 type ExpenseDraft = {
@@ -71,6 +72,7 @@ export function PayrollForm({
   prefill,
   mode,
   departments,
+  hours,
 }: {
   periodLabel: string;
   /** When filing shuts, or null while the period is held open with no cutoff. */
@@ -91,6 +93,8 @@ export function PayrollForm({
     parts?: {
       salaries: Record<string, number>;
       ledgerDepartmentId: string | null;
+      /** The department the last filing's Freshlog hours were paid through. */
+      hoursDepartmentId?: string | null;
     };
   };
   /**
@@ -114,8 +118,21 @@ export function PayrollForm({
    * form then splits the salary between them. Absent for everyone else.
    */
   departments?: { id: string; name: string }[];
+  /**
+   * Paid by the hour: the Freshlog hours this filing would bill, worked out on
+   * the server against what earlier requests already billed. The base salary
+   * (or one department's, when split) is then this figure and not typed — the
+   * server bills it again at submit and ignores anything sent for it.
+   */
+  hours?: HoursView;
 }) {
   const split = departments !== undefined && departments.length >= 2;
+  const [hoursDept, setHoursDept] = useState(() => {
+    const last = prefill.parts?.hoursDepartmentId;
+    return departments?.some((d) => d.id === last)
+      ? last!
+      : (departments?.[0]?.id ?? "");
+  });
   const [base, setBase] = useState(
     prefill.baseSalary != null ? String(prefill.baseSalary) : "",
   );
@@ -162,13 +179,16 @@ export function PayrollForm({
   // Each department's salary, or null where the box isn't a whole number yet.
   const salaryValues = (departments ?? []).map((d) => ({
     ...d,
-    salary: wholeDollars(salaries[d.id] ?? ""),
+    salary:
+      hours && d.id === hoursDept ? hours.salary : wholeDollars(salaries[d.id] ?? ""),
   }));
   const baseValue = split
     ? salaryValues.some((d) => d.salary == null)
       ? null
       : salaryValues.reduce((sum, d) => sum + d.salary!, 0)
-    : wholeDollars(base);
+    : hours
+      ? hours.salary
+      : wholeDollars(base);
   const expensesTotalCents = expenses.reduce(
     (s, e) => s + (parseAmountCents(e.amount) ?? 0),
     0,
@@ -269,10 +289,15 @@ export function PayrollForm({
       fd.set(
         "parts",
         JSON.stringify(
-          salaryValues.map((d) => ({ departmentId: d.id, salary: String(d.salary) })),
+          salaryValues.map((d) => ({
+            departmentId: d.id,
+            // The hours department's salary is billed on the server.
+            salary: hours && d.id === hoursDept ? "0" : String(d.salary),
+          })),
         ),
       );
       fd.set("ledgerDepartmentId", ledgerDept);
+      if (hours) fd.set("hoursDepartmentId", hoursDept);
     }
     fd.set("paymentMethod", method);
     for (const f of detailFields) {
@@ -304,7 +329,7 @@ export function PayrollForm({
   }
 
   const mathRows: { label: string; value: string; tone?: string }[] = [
-    { label: "Base salary", value: formatMoney(baseValue ?? 0) },
+    { label: hours && !split ? "Freshlog hours" : "Base salary", value: formatMoney(baseValue ?? 0) },
     {
       label: "Bonuses",
       value: `+ ${formatMoney(snapshot.bonusesTotal)}`,
@@ -405,6 +430,12 @@ export function PayrollForm({
                   {d.name}
                 </label>
                 <span className="text-sm font-semibold text-muted-fg">$</span>
+                {hours && d.id === hoursDept ? (
+                  <span className="w-32 rounded-lg border border-line bg-canvas px-3 py-2 text-sm font-semibold tabular-nums text-ink">
+                    {hours.salary.toLocaleString("en-US")}
+                    <span className="ml-1 text-[11px] font-normal text-muted-fg">hours</span>
+                  </span>
+                ) : (
                 <input
                   id={`payroll-base-${d.id}`}
                   type="text"
@@ -416,9 +447,26 @@ export function PayrollForm({
                   placeholder="0"
                   className="w-32 rounded-lg border border-line px-3 py-2 text-sm tabular-nums text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
                 />
+                )}
               </li>
             ))}
           </ul>
+          {hours && (
+            <label className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-fg">
+              <span>Your Freshlog hours are paid by</span>
+              <select
+                value={hoursDept}
+                onChange={(e) => setHoursDept(e.target.value)}
+                className="rounded-lg border border-line px-2.5 py-1.5 text-sm text-ink focus:border-brand focus:outline-none"
+              >
+                {salaryValues.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-fg">
             <span>Bonuses, fines and expenses go with</span>
             <select
@@ -433,6 +481,28 @@ export function PayrollForm({
               ))}
             </select>
           </label>
+        </div>
+      ) : hours ? (
+        <div className="mt-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+            Base salary (USD)
+          </p>
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-ink">
+            {formatMoney(hours.salary)}
+          </p>
+          <p className="mt-1 text-xs text-muted-fg">
+            You&rsquo;re paid by the hour, so this is your logged Freshlog hours
+            and can&rsquo;t be typed. If a session is wrong, fix it in Freshlog
+            and reload; for anything else, file and then ask your lead to
+            change it.
+          </p>
+          {mode.kind !== "file" && (
+            <p className="mt-1 text-xs text-amber-700">
+              Resending bills your hours again from Freshlog and clears any
+              change your lead approved; ask again afterwards if it still
+              applies.
+            </p>
+          )}
         </div>
       ) : (
         <div className="mt-4">
@@ -464,6 +534,12 @@ export function PayrollForm({
             Departments page. Your salary is then split here, and each
             department&rsquo;s lead approves and pays their own part.
           </p>
+        </div>
+      )}
+
+      {hours && (
+        <div className="mt-4">
+          <HoursBreakdown hours={hours} />
         </div>
       )}
 
