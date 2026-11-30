@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The live hours-pay card, shared with Freshlog. */
+@import "../shared/hours-live/card.css";
 
 /* ro: inside a read-only view (an element carrying data-readonly). */
 @custom-variant ro (&:where([data-readonly], [data-readonly] *));
@@ -43,14 +45,6 @@
      table as relief. The dark step is re-mixed into the dark lightness band
      (L 0.48–0.67), not a flip. */
   --color-chart-flow: #f18d05;
-
-  /* The hours-pay card on the dashboard: a deep navy "pay card", the one
-     surface in the app that reads as money rather than as a notebook page.
-     Brand navy, darkened so the orange chart and white figures sit on it at
-     well over AA. The glow is a lighter blue: orange washed over navy goes
-     muddy brown. */
-  --color-paycard: #0f2f52;
-  --color-paycard-glow: rgba(96, 165, 235, 0.3);
 
   /* Guideline document accents — one hue per guide on /guidelines, so each
      document's banner is recognisable at a glance. Deliberately outside the
@@ -136,7 +130,8 @@
   --color-chart-mute: #8595a8;
   --color-chart-flow: #c97a10; /* payroll orange, inside the dark L band */
 
-  /* Pay card: a step lighter than the dark canvas so it still lifts off it. */
+  /* The hours-pay card (src/shared/hours-live/card.css), a step lighter than
+     the dark canvas so it still lifts off it. */
   --color-paycard: #10263f;
   --color-paycard-glow: rgba(96, 165, 235, 0.18);
 }
@@ -244,44 +239,4 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* The hours-pay card (app/dashboard/_components/HoursWidget.tsx): navy lit
-   from the top-right corner and settling darker toward the bottom-left, so
-   the flat card has some depth without a loud gradient. */
-@utility paycard {
-  background-color: var(--color-paycard);
-  background-image:
-    radial-gradient(120% 70% at 100% 0%, var(--color-paycard-glow), transparent 60%),
-    radial-gradient(90% 60% at 0% 100%, rgba(3, 14, 28, 0.45), transparent 65%);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-    0 16px 32px -20px rgba(9, 30, 56, 0.55);
-  color: #fff;
-  & :focus-visible {
-    outline-color: rgba(255, 255, 255, 0.75);
-  }
-}
-
-/* The pay card's line chart draws itself in, left to right. The path carries
-   pathLength="1", so a dash of 1 is the whole line whatever its length. */
-@keyframes paycard-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@utility paycard-draw {
-  stroke-dasharray: 1;
-  animation: paycard-draw 900ms var(--ease-out-strong) both;
-}
-@keyframes paycard-fade {
-  from {
-    opacity: 0;
-  }
-}
-@utility paycard-fade {
-  animation: paycard-fade 900ms var(--ease-out-strong) both;
 }

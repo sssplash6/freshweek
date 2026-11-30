@@ -1,0 +1,67 @@
+/* THE LIVE HOURS-PAY CARD's look — shared with the other repo byte for byte;
+   see the header of ./view.ts. Each app imports this from its globals.css,
+   after Tailwind, and may re-step --color-paycard and --color-paycard-glow
+   under its own dark theme. Everything else the card draws is white on navy
+   and needs nothing from the app's palette. */
+
+@theme {
+  /* Deep navy, the one surface in either app that reads as money rather than
+     as a page of the app. White figures and the orange chart sit on it at
+     well over AA. */
+  --color-paycard: #0f2f52;
+  /* The light from the top-right corner. Blue, not orange: orange washed
+     over navy goes muddy brown. */
+  --color-paycard-glow: rgba(96, 165, 235, 0.3);
+  /* The card's one accent: the line, the bars picked, "not filed yet". */
+  --color-paycard-accent: #f18d05;
+  --ease-paycard: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Navy lit from the top-right corner and settling darker toward the
+   bottom-left, so the flat card has some depth without a loud gradient. */
+@utility paycard {
+  background-color: var(--color-paycard);
+  background-image:
+    radial-gradient(120% 70% at 100% 0%, var(--color-paycard-glow), transparent 60%),
+    radial-gradient(90% 60% at 0% 100%, rgba(3, 14, 28, 0.45), transparent 65%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 16px 32px -20px rgba(9, 30, 56, 0.55);
+  color: #fff;
+  & :focus-visible {
+    outline-color: rgba(255, 255, 255, 0.75);
+  }
+}
+
+/* The chart's line draws itself in, left to right. The path carries
+   pathLength="1", so a dash of 1 is the whole line whatever its length. */
+@keyframes paycard-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@utility paycard-draw {
+  stroke-dasharray: 1;
+  animation: paycard-draw 900ms var(--ease-paycard) both;
+}
+@keyframes paycard-fade {
+  from {
+    opacity: 0;
+  }
+}
+@utility paycard-fade {
+  animation: paycard-fade 900ms var(--ease-paycard) both;
+}
+
+/* Reduced motion: no rolling, drawing or pulsing — the figures just change. */
+@media (prefers-reduced-motion: reduce) {
+  .paycard,
+  .paycard * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

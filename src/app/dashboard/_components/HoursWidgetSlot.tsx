@@ -1,6 +1,6 @@
 import { cache } from "react";
-import { liveHoursForUserId } from "@/lib/hoursLive";
-import { HoursWidget } from "./HoursWidget";
+import { HOURS_CARD_COOKIE, liveHoursForUserId } from "@/lib/hoursLive";
+import { HoursCard } from "@/shared/hours-live/card";
 
 // One Freshlog read per page load, however many copies of the card render
 // (the dashboard places it in the sidebar and inline, CSS showing one).
@@ -22,5 +22,14 @@ export async function HoursWidgetSlot({
 }) {
   const live = await liveHours(userId);
   if (live.state === "none") return null;
-  return <HoursWidget initial={live} initialHidden={hidden} className={className} />;
+  return (
+    <HoursCard
+      initial={live}
+      initialHidden={hidden}
+      endpoint="/api/hours/live"
+      cookie={HOURS_CARD_COOKIE}
+      payroll={{ href: "/payroll", external: false }}
+      className={className}
+    />
+  );
 }

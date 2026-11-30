@@ -1,13 +1,19 @@
+// Shared with Freshlog byte for byte — see the header of view.ts.
 import { describe, expect, it } from "vitest";
 import {
+  formatCents,
+  formatDollars,
+  formatMinutes,
+  formatRate,
+  LiveHoursUnreadable,
   monthKeys,
+  parseLiveHours,
   monthView,
   rateOnDay,
   sessionStatus,
   type LiveHoursData,
   type LiveSession,
-} from "@/lib/hoursLiveView";
-import { HOURS_PAY_FROM, hoursStartFor } from "@/lib/hoursPay";
+} from "@/shared/hours-live/view";
 
 function session(s: Partial<LiveSession> & { id: string; date: string; minutes: number }): LiveSession {
   return {
@@ -32,15 +38,6 @@ function data(sessions: LiveSession[], today = "2026-12-10"): LiveHoursData {
     next: null,
   };
 }
-
-describe("hoursStartFor", () => {
-  it("never starts before hourly pay itself", () => {
-    expect(HOURS_PAY_FROM).toBe("2026-12-01");
-    expect(hoursStartFor([])).toBeNull();
-    expect(hoursStartFor([{ effectiveFrom: "2026-11-01" }])).toBe("2026-12-01");
-    expect(hoursStartFor([{ effectiveFrom: "2027-02-15" }, { effectiveFrom: "2027-01-10" }])).toBe("2027-01-10");
-  });
-});
 
 describe("monthKeys", () => {
   it("runs month by month across a year end, inclusive", () => {
@@ -134,7 +131,7 @@ describe("the month's line", () => {
   ];
 
   it("runs a total day by day and stops at today", async () => {
-    const { lineEnd, runningTotals } = await import("@/lib/hoursLiveView");
+    const { lineEnd, runningTotals } = await import("@/shared/hours-live/view");
     const view = monthView(data(sessions), "2026-12");
     const totals = runningTotals(view);
     expect(totals.slice(0, 4)).toEqual([120_000, 120_000, 180_000, 180_000]);
@@ -143,5 +140,56 @@ describe("the month's line", () => {
     // A past month runs to its end; a later one hasn't started.
     expect(lineEnd(monthView(data(sessions, "2027-01-05"), "2026-12"))).toBe(30);
     expect(lineEnd(monthView(data([], "2026-11-30"), "2026-12"))).toBe(-1);
+  });
+});
+
+describe("how the card writes figures", () => {
+  it("money to the cent and in dollars, time, and rates", () => {
+    expect(formatCents(36250)).toBe("$362.50");
+    expect(formatCents(291.6667)).toBe("$2.92");
+    expect(formatCents(-500)).toBe("−$5.00");
+    expect(formatCents(123456)).toBe("$1,234.56");
+    expect(formatDollars(1363)).toBe("$1,363");
+    expect(formatDollars(-20)).toBe("−$20");
+    expect(formatMinutes(45)).toBe("45 min");
+    expect(formatMinutes(780)).toBe("13 h");
+    expect(formatMinutes(125)).toBe("2 h 05 min");
+    expect(formatRate(2500)).toBe("$25/h");
+    expect(formatRate(2250)).toBe("$22.50/h");
+  });
+});
+
+describe("parseLiveHours", () => {
+  const ok = {
+    state: "ok",
+    data: {
+      ...data([session({ id: "a", date: "2026-12-02", minutes: 60, status: "filed" })]),
+      next: { salary: 20, minutes: 60 },
+    },
+  };
+
+  it("reads every state", () => {
+    expect(parseLiveHours({ state: "none" })).toEqual({ state: "none" });
+    expect(parseLiveHours({ state: "blocked", message: "Ask finance." })).toEqual({ state: "blocked", message: "Ask finance." });
+    expect(parseLiveHours({ state: "unavailable", message: "Down." })).toEqual({ state: "unavailable", message: "Down." });
+    expect(parseLiveHours(JSON.parse(JSON.stringify(ok)))).toEqual(ok);
+    expect(parseLiveHours({ ...ok, data: { ...ok.data, next: null } })).toMatchObject({ data: { next: null } });
+  });
+
+  it("refuses anything malformed rather than showing it", () => {
+    const broken: [string, (d: Record<string, unknown>) => void][] = [
+      ["state", (r) => (r.state = "maybe")],
+      ["a session status", (r) => ((r.data as { sessions: { status: string }[] }).sessions[0].status = "lost")],
+      ["minutes", (r) => ((r.data as { sessions: { minutes: number }[] }).sessions[0].minutes = 0)],
+      ["a fractional rate", (r) => ((r.data as { sessions: { centsPerHour: number }[] }).sessions[0].centsPerHour = 20.5)],
+      ["a day", (r) => ((r.data as { today: string }).today = "10/12/2026")],
+      ["sessions", (r) => ((r.data as { sessions: unknown }).sessions = "a")],
+    ];
+    for (const [what, breakIt] of broken) {
+      const r = JSON.parse(JSON.stringify(ok));
+      breakIt(r);
+      expect(() => parseLiveHours(r), what).toThrow(LiveHoursUnreadable);
+    }
+    expect(() => parseLiveHours(null)).toThrow(LiveHoursUnreadable);
   });
 });

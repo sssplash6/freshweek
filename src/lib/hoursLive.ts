@@ -1,4 +1,6 @@
-// Server-only: the dashboard's live hours-pay widget, for one person. Asks
+// Server-only: the live hours-pay card's figures, for one person — the card
+// on FreshWeek's dashboard, and the same card on Freshlog's mentor home, which
+// asks for them at /api/hours/v1/live (see src/shared/hours-live/view.ts). Asks
 // Freshlog for their sessions now and marks each one against FreshWeek's books
 // (paid, filed, not yet filed), so a mentor can watch this month's pay build
 // up as they log. Read-only: nothing here bills or stores anything — filing
@@ -21,9 +23,12 @@ import {
   isDepartmentLead,
 } from "@/lib/hoursBilling";
 import { hoursStartFor } from "@/lib/hoursPay";
-import { sessionStatus, type LiveHours } from "@/lib/hoursLiveView";
+import { sessionStatus, type LiveHours } from "@/shared/hours-live/view";
 import { tashkentTodayYmd } from "@/lib/dailyReportTypes";
 import { isPayrollOpenFor } from "@/lib/payrollTypes";
+
+/** The cookie that remembers a viewer hid the dashboard's hours-pay card. */
+export const HOURS_CARD_COOKIE = "fw_hours_widget";
 
 export async function liveHoursFor(
   user: { id: string; email: string | null; freshlogEmail: string | null },

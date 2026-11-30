@@ -1,5 +1,5 @@
 // The signed-in mentor's live hours pay, as JSON — what the dashboard widget
-// (app/dashboard/_components/HoursWidget.tsx) polls to stay current while the
+// (src/shared/hours-live/card.tsx) polls to stay current while the
 // page is open. Only ever the caller's own figures; see lib/hoursLive.ts.
 
 import { auth } from "@/auth";

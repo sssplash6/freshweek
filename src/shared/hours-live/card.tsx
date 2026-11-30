@@ -1,5 +1,25 @@
 "use client";
 
+// THE LIVE HOURS-PAY CARD — shared with the other repo byte for byte; see the
+// header of ./view.ts before changing anything here.
+//
+// A mentor's pay by the hour, live, as a navy "pay card": this month's
+// sessions priced as they are logged, the month's earnings as a line to slide
+// along day by day, where the money stands (not filed, filed, paid), and what
+// the next pay request would carry. The page hands it a first `LiveHours`;
+// after that it polls `endpoint` every minute while the tab is visible.
+// Figures roll to new values rather than jump, so a session landing
+// mid-glance is noticed.
+//
+// It lays itself out by its own width (container queries), not the window's:
+// a narrow column gets one stack, a wide one puts the chart beside the
+// figures. Its look comes from ./card.css, imported by each app's globals.
+//
+// A page may render it more than once (FreshWeek: sidebar from lg up, inline
+// below it, CSS picking one), so — like FreshWeek's Notepad — its state lives
+// in this module rather than in any one copy: one poll serves all of them,
+// and hiding one hides the rest.
+
 import Link from "next/link";
 import {
   useEffect,
@@ -11,16 +31,18 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { formatCents, formatMinutes, formatRate } from "@/lib/hoursPay";
-import { formatMoney } from "@/lib/penalties";
 import {
-  HOURS_WIDGET_COOKIE,
   dayName,
+  formatCents,
+  formatDollars,
+  formatMinutes,
+  formatRate,
   lineEnd,
   longDay,
   monthKeys,
   monthName,
   monthView,
+  parseLiveHours,
   rateOnDay,
   runningTotals,
   type LiveDay,
@@ -29,20 +51,21 @@ import {
   type LiveMonth,
   type LiveSession,
   type LiveSessionStatus,
-} from "@/lib/hoursLiveView";
-import { ChevronIcon, EyeIcon, EyeOffIcon, RefreshIcon } from "./icons";
+} from "./view";
 
-// A mentor's pay by the hour, live, as a navy "pay card": this month's
-// Freshlog sessions priced as they are logged, the month's earnings as a line
-// to scrub through day by day, where the money stands (not filed, filed,
-// paid), and what the next pay request would carry. Fed by lib/hoursLive.ts —
-// once in the page, then polled from /api/hours/live every minute while the
-// tab is visible. Figures roll to new values rather than jump, so a session
-// landing mid-glance is noticed.
-//
-// The card renders twice (left sidebar from lg up, inline below it) with CSS
-// picking one, so — like Notepad — its state lives in this module rather
-// than in either copy: one poll serves both, and hiding one hides the other.
+export type HoursCardProps = {
+  /** The page's own read, rendered first. */
+  initial: LiveHours;
+  /** The viewer hid the card last time (read from `cookie` by the page). */
+  initialHidden: boolean;
+  /** Same-origin URL answering the signed-in viewer's `LiveHours` as JSON. */
+  endpoint: string;
+  /** Cookie that remembers "hidden", per browser. */
+  cookie: string;
+  /** Where the pay request is filed. External opens in a new tab. */
+  payroll: { href: string; external: boolean };
+  className?: string;
+};
 
 const POLL_MS = 60_000;
 /** Focus or a tab switch refreshes, but not more often than this. */
@@ -59,6 +82,7 @@ type Snap = {
 };
 
 let shared: Snap | null = null;
+let config: { endpoint: string; cookie: string } | null = null;
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => {
   listeners.add(l);
@@ -76,18 +100,18 @@ let lastFetch = 0;
 let stopPolling: (() => void) | null = null;
 
 async function refresh(force = false) {
-  if (!shared || inflight) return;
+  if (!shared || !config || inflight) return;
   if (!force && Date.now() - lastFetch < MIN_GAP_MS) return;
   inflight = true;
   lastFetch = Date.now();
   update({ refreshing: true });
   try {
-    const res = await fetch("/api/hours/live", {
+    const res = await fetch(config.endpoint, {
       cache: "no-store",
       headers: { accept: "application/json" },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const live = (await res.json()) as LiveHours;
+    const live = parseLiveHours(await res.json());
     if (live.state === "ok") {
       update({ live, data: live.data, refreshing: false, failed: false });
     } else if (live.state === "unavailable") {
@@ -132,9 +156,11 @@ function startPolling() {
 function setHidden(hidden: boolean) {
   update({ hidden });
   try {
-    document.cookie = hidden
-      ? `${HOURS_WIDGET_COOKIE}=hidden; path=/; max-age=31536000; samesite=lax`
-      : `${HOURS_WIDGET_COOKIE}=; path=/; max-age=0; samesite=lax`;
+    if (config) {
+      document.cookie = hidden
+        ? `${config.cookie}=hidden; path=/; max-age=31536000; samesite=lax`
+        : `${config.cookie}=; path=/; max-age=0; samesite=lax`;
+    }
   } catch {
     // A blocked cookie only means it opens again next visit.
   }
@@ -143,15 +169,14 @@ function setHidden(hidden: boolean) {
 
 // ----- The card -----
 
-export function HoursWidget({
+export function HoursCard({
   initial,
   initialHidden,
+  endpoint,
+  cookie,
+  payroll,
   className = "",
-}: {
-  initial: LiveHours;
-  initialHidden: boolean;
-  className?: string;
-}) {
+}: HoursCardProps) {
   const first = useMemo<Snap>(
     () => ({
       live: initial,
@@ -169,8 +194,9 @@ export function HoursWidget({
   );
 
   useEffect(() => {
+    config = { endpoint, cookie };
     // The page's own read is the freshest there is on mount (a client
-    // navigation back to the dashboard brings a new one).
+    // navigation back to the page brings a new one).
     if (
       !shared ||
       (first.data && (!shared.data || first.data.generatedAt > shared.data.generatedAt))
@@ -190,11 +216,11 @@ export function HoursWidget({
         stopPolling = null;
       }
     };
-  }, [first]);
+  }, [first, endpoint, cookie]);
 
   if (snap.live.state === "none") return null;
-  // Freshlog was down on the very first read: whether this person is paid by
-  // the hour at all is unknown, so say nothing until a poll finds out.
+  // The very first read failed: whether this person is paid by the hour at
+  // all is unknown, so say nothing until a poll finds out.
   if (!snap.data && snap.live.state !== "blocked") return null;
 
   if (snap.hidden) {
@@ -226,7 +252,9 @@ export function HoursWidget({
       <div className={className}>
         <PayCard>
           <CardHeader badge={<Badge tone="warn">Hours pay</Badge>} />
-          <p className="mt-3 text-xs leading-relaxed text-amber-200">{snap.live.message}</p>
+          <p className="mt-3 max-w-prose text-xs leading-relaxed text-amber-200">
+            {snap.live.message}
+          </p>
         </PayCard>
       </div>
     );
@@ -234,22 +262,29 @@ export function HoursWidget({
 
   return (
     <div className={className}>
-      <LiveCard data={snap.data!} refreshing={snap.refreshing} failed={snap.failed} />
+      <LiveCard
+        data={snap.data!}
+        refreshing={snap.refreshing}
+        failed={snap.failed}
+        payroll={payroll}
+      />
     </div>
   );
 }
 
 function PayCard({ children }: { children: ReactNode }) {
   return (
-    <section aria-label="Hours pay" className="paycard rounded-2xl p-4 sm:p-5">
+    <section aria-label="Hours pay" className="paycard @container rounded-2xl p-4 sm:p-5">
       {children}
     </section>
   );
 }
 
 function Badge({ tone, children }: { tone: "live" | "warn" | "soon"; children: ReactNode }) {
-  const dot = tone === "live" ? "bg-emerald-400" : tone === "warn" ? "bg-amber-400" : "bg-accent";
-  const text = tone === "live" ? "text-emerald-300" : tone === "warn" ? "text-amber-300" : "text-accent";
+  const dot =
+    tone === "live" ? "bg-emerald-400" : tone === "warn" ? "bg-amber-400" : "bg-paycard-accent";
+  const text =
+    tone === "live" ? "text-emerald-300" : tone === "warn" ? "text-amber-300" : "text-paycard-accent";
   return (
     <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em]">
       <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -292,7 +327,7 @@ function Digit({ d, delay }: { d: number; delay: number }) {
   return (
     <span className="inline-block h-[1.1em] overflow-hidden">
       <span
-        className="block transition-transform duration-500 ease-(--ease-out-strong)"
+        className="block transition-transform duration-500 ease-paycard"
         style={{ transform: `translateY(-${d * 10}%)`, transitionDelay: `${delay}ms` }}
       >
         {DIGITS.map((n) => (
@@ -343,20 +378,18 @@ function Amount({ minuteCents, label }: { minuteCents: number; label: string }) 
   );
 }
 
-function shortRate(centsPerHour: number): string {
-  return centsPerHour % 100 === 0 ? `$${centsPerHour / 100}/h` : formatRate(centsPerHour);
-}
-
 // ----- The month -----
 
 function LiveCard({
   data,
   refreshing,
   failed,
+  payroll,
 }: {
   data: LiveHoursData;
   refreshing: boolean;
   failed: boolean;
+  payroll: HoursCardProps["payroll"];
 }) {
   const todayYear = Number(data.today.slice(0, 4));
   const months = useMemo(
@@ -385,16 +418,16 @@ function LiveCard({
         <p className="mt-4 text-[11px] font-medium text-white/60">Hourly pay starts</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="text-3xl font-semibold tracking-tight">{longDay(data.startsOn)}</p>
-          <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent ring-1 ring-inset ring-accent/45">
+          <span className="rounded-full bg-paycard-accent/10 px-2 py-0.5 text-[11px] font-semibold text-paycard-accent ring-1 ring-inset ring-paycard-accent/45">
             {days === 1 ? "Tomorrow" : `In ${days} days`}
           </span>
         </div>
-        <p className="mt-3 text-xs leading-relaxed text-white/65">
+        <p className="mt-3 max-w-prose text-xs leading-relaxed text-white/65">
           From then, every session you log in Freshlog adds up here as it
-          happens{rate != null && rate > 0 ? <>, at {shortRate(rate)}</> : null}.
+          happens{rate != null && rate > 0 ? <>, at {formatRate(rate)}</> : null}.
           It becomes your base salary when you file.
         </p>
-        <Footer data={data} refreshing={refreshing} failed={failed} showNext={false} />
+        <Footer data={data} refreshing={refreshing} failed={failed} next={null} payroll={payroll} />
       </PayCard>
     );
   }
@@ -446,16 +479,31 @@ function LiveCard({
           setSelected((cur) => (cur === i ? null : i));
           setCursor(null);
         }}
-      />
-      <Footer
-        data={data}
-        refreshing={refreshing}
-        failed={failed}
-        showNext={view.key === latest}
+        footer={
+          <Footer
+            data={data}
+            refreshing={refreshing}
+            failed={failed}
+            next={view.key === latest ? data.next : null}
+            payroll={payroll}
+          />
+        }
       />
     </PayCard>
   );
 }
+
+/**
+ * One stack in a narrow card (figures, chart, details, footer). A wide one is
+ * a compact strip instead: figures, a short chart and the pay request side by
+ * side, and where the money stands on one line beneath — it sits at the top
+ * of a page full of other things, and a full-width card as tall as the
+ * narrow one was far too much of it.
+ */
+const MONTH_GRID =
+  "grid [grid-template-areas:'hero'_'chart'_'below'_'foot'] " +
+  "@2xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,14rem)] @2xl:items-end @2xl:gap-x-8 " +
+  "@2xl:[grid-template-areas:'hero_chart_foot'_'below_below_below']";
 
 function MonthBody({
   view,
@@ -466,6 +514,7 @@ function MonthBody({
   selected,
   onCursor,
   onPick,
+  footer,
 }: {
   view: LiveMonth;
   data: LiveHoursData;
@@ -475,13 +524,14 @@ function MonthBody({
   selected: number | null;
   onCursor: (i: number | null) => void;
   onPick: (i: number) => void;
+  footer: ReactNode;
 }) {
   const totals = useMemo(() => runningTotals(view), [view]);
   const end = lineEnd(view);
   const name = monthName(view.key, todayYear);
   const today = view.days.find((d) => d.today) ?? null;
 
-  // Scrubbing the chart turns the big figure into "earned by that day".
+  // Sliding along the chart turns the big figure into "earned by that day".
   const scrub = cursor !== null ? view.days[cursor] : null;
   const shown =
     cursor === null ? view.minuteCents : end < 0 ? 0 : totals[Math.min(cursor, end)];
@@ -493,73 +543,80 @@ function MonthBody({
 
   const rate =
     view.rates.length === 1
-      ? shortRate(view.rates[0])
+      ? formatRate(view.rates[0])
       : view.rates.length > 1
-        ? `${shortRate(view.rates[0]).replace("/h", "")}–${shortRate(view.rates[view.rates.length - 1]).replace("$", "")}`
+        ? `${formatRate(view.rates[0]).replace("/h", "")}–${formatRate(view.rates[view.rates.length - 1]).replace("$", "")}`
         : null;
 
   const focus = cursor ?? selected;
   const focusDay = focus !== null ? view.days[focus] : null;
 
   return (
-    <>
-      <p className="mt-4 text-[11px] font-medium text-white/60">{label}</p>
-      <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
-        <Amount minuteCents={shown} label={label} />
-        {!scrub && today && today.minuteCents > 0 && (
-          <span className="mb-1 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-accent ring-1 ring-inset ring-accent/45">
-            +{formatCents(today.minuteCents / 60)} today
-          </span>
-        )}
-      </div>
-      <p className="mt-2 text-xs text-white/60">
-        {scrub ? (
-          scrub.minutes > 0 ? (
-            <>
-              <span className="font-semibold text-accent">+{formatCents(scrub.minuteCents / 60)}</span>{" "}
-              that day · {formatMinutes(scrub.minutes)}
-            </>
-          ) : scrub.beforeStart ? (
-            `Before hourly pay started`
-          ) : scrub.future ? (
-            "Still to come"
+    <div className={MONTH_GRID}>
+      <div className="[grid-area:hero]">
+        <p className="mt-4 text-[11px] font-medium text-white/60 @2xl:mt-2">{label}</p>
+        <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-2 gap-y-1 @2xl:flex-nowrap @2xl:justify-start @2xl:gap-x-3">
+          <Amount minuteCents={shown} label={label} />
+          {!scrub && today && today.minuteCents > 0 && (
+            <span className="mb-1 rounded-full bg-paycard-accent/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-paycard-accent ring-1 ring-inset ring-paycard-accent/45">
+              +{formatCents(today.minuteCents / 60)} today
+            </span>
+          )}
+        </div>
+        <p className="mt-2 text-xs text-white/60">
+          {scrub ? (
+            scrub.minutes > 0 ? (
+              <>
+                <span className="font-semibold text-paycard-accent">
+                  +{formatCents(scrub.minuteCents / 60)}
+                </span>{" "}
+                that day · {formatMinutes(scrub.minutes)}
+              </>
+            ) : scrub.beforeStart ? (
+              "Before hourly pay started"
+            ) : scrub.future ? (
+              "Still to come"
+            ) : (
+              "Nothing logged that day"
+            )
           ) : (
-            "Nothing logged that day"
-          )
-        ) : (
-          <>
-            {view.minutes > 0 ? formatMinutes(view.minutes) : "No hours yet"}
-            {view.sessionCount > 0 && (
-              <> · {view.sessionCount} session{view.sessionCount === 1 ? "" : "s"}</>
-            )}
-            {rate && <> · {rate}</>}
-          </>
-        )}
-      </p>
+            <>
+              {view.minutes > 0 ? formatMinutes(view.minutes) : "No hours yet"}
+              {view.sessionCount > 0 && (
+                <> · {view.sessionCount} session{view.sessionCount === 1 ? "" : "s"}</>
+              )}
+              {rate && <> · {rate}</>}
+            </>
+          )}
+        </p>
+      </div>
 
-      <PayChart
-        view={view}
-        totals={totals}
-        end={end}
-        focus={focus}
-        onCursor={onCursor}
-        onPick={onPick}
-      />
+      <div className="[grid-area:chart]">
+        <PayChart
+          view={view}
+          totals={totals}
+          end={end}
+          focus={focus}
+          onCursor={onCursor}
+          onPick={onPick}
+        />
+      </div>
 
-      <div className="mt-4">
+      <div className="mt-4 [grid-area:below] @2xl:mt-3">
         {focusDay ? (
           <DayPanel day={focusDay} startsOn={data.startsOn} />
         ) : (
           <StatusSplit view={view} name={name} />
         )}
       </div>
-    </>
+
+      <div className="[grid-area:foot]">{footer}</div>
+    </div>
   );
 }
 
 // ----- The chart -----
 
-const CH = 92; // px
 const PAD_T = 10; // room for the "now" halo at the top
 const PAD_B = 3;
 
@@ -585,16 +642,21 @@ function PayChart({
   onPick: (i: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(0);
+  const [{ w, h }, setSize] = useState({ w: 0, h: 0 });
   const id = useId();
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver((entries) => setW(entries[0].contentRect.width));
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0].contentRect;
+      setSize({ w: r.width, h: r.height });
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
+  // Its height is the box's (92px in a stack, shorter in the wide strip).
+  const CH = h || 92;
   const n = view.days.length;
   const total = end >= 0 ? totals[end] : 0;
   const top = Math.max(total, 1);
@@ -639,7 +701,7 @@ function PayChart({
   const short = (ymd: string) => dayName(ymd).replace(/^\w+, /, "");
 
   return (
-    <div className="relative mt-4">
+    <div className="relative mt-4 @2xl:mt-0">
       <div
         ref={box}
         role="slider"
@@ -655,15 +717,14 @@ function PayChart({
         onClick={(e) => onPick(indexAt(e.clientX))}
         onKeyDown={onKeyDown}
         onBlur={() => onCursor(null)}
-        className="relative cursor-crosshair touch-pan-y select-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70"
-        style={{ height: CH }}
+        className="relative h-[92px] cursor-crosshair touch-pan-y select-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70 @2xl:h-[64px]"
       >
-        {w > 0 && (
+        {w > 0 && h > 0 && (
           <svg width={w} height={CH} className="block overflow-visible" aria-hidden="true">
             <defs>
               <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.42" />
-                <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
+                <stop offset="0%" stopColor="var(--color-paycard-accent)" stopOpacity="0.42" />
+                <stop offset="100%" stopColor="var(--color-paycard-accent)" stopOpacity="0" />
               </linearGradient>
             </defs>
             <line
@@ -684,7 +745,7 @@ function PayChart({
                   height={barH(d.minuteCents)}
                   rx={1}
                   className="transition-[fill] duration-150"
-                  fill={i === focus ? "var(--color-accent)" : "rgba(255,255,255,0.13)"}
+                  fill={i === focus ? "var(--color-paycard-accent)" : "rgba(255,255,255,0.13)"}
                 />
               ) : null,
             )}
@@ -695,7 +756,7 @@ function PayChart({
                   d={line}
                   pathLength={1}
                   fill="none"
-                  stroke="var(--color-accent)"
+                  stroke="var(--color-paycard-accent)"
                   strokeWidth={2.25}
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -711,7 +772,7 @@ function PayChart({
                   cy={y(total)}
                   r={4}
                   fill="none"
-                  stroke="var(--color-accent)"
+                  stroke="var(--color-paycard-accent)"
                   strokeWidth={1.5}
                   className="animate-[ping_2.4s_cubic-bezier(0,0,0.2,1)_infinite]"
                   style={{ transformBox: "fill-box", transformOrigin: "center" }}
@@ -720,7 +781,7 @@ function PayChart({
                   cx={x(end)}
                   cy={y(total)}
                   r={3.75}
-                  fill="var(--color-accent)"
+                  fill="var(--color-paycard-accent)"
                   stroke="var(--color-paycard)"
                   strokeWidth={1.5}
                 />
@@ -742,7 +803,7 @@ function PayChart({
                     cy={y(totals[focus])}
                     r={4}
                     fill="#fff"
-                    stroke="var(--color-accent)"
+                    stroke="var(--color-paycard-accent)"
                     strokeWidth={2}
                   />
                 )}
@@ -751,7 +812,7 @@ function PayChart({
           </svg>
         )}
       </div>
-      <div className="mt-2 flex justify-between text-[10px] tabular-nums text-white/45">
+      <div className="mt-2 flex justify-between text-[10px] tabular-nums text-white/45 @2xl:mt-1">
         <span>{short(view.days[0].date)}</span>
         <span>{short(view.days[n - 1].date)}</span>
       </div>
@@ -770,13 +831,13 @@ const STATUS_LABEL: Record<LiveSessionStatus, string> = {
 const STATUS_DOT: Record<LiveSessionStatus, string> = {
   paid: "bg-emerald-400",
   filed: "bg-sky-300",
-  open: "bg-accent",
+  open: "bg-paycard-accent",
   typed: "bg-white/30",
 };
 const STATUS_TEXT: Record<LiveSessionStatus, string> = {
   paid: "text-emerald-300",
   filed: "text-sky-300",
-  open: "text-accent",
+  open: "text-paycard-accent",
   typed: "text-white/50",
 };
 
@@ -784,7 +845,7 @@ const STATUS_TEXT: Record<LiveSessionStatus, string> = {
 function StatusSplit({ view, name }: { view: LiveMonth; name: string }) {
   if (view.sessionCount === 0) {
     return (
-      <p className="text-xs leading-relaxed text-white/60">
+      <p className="max-w-prose text-xs leading-relaxed text-white/60">
         Nothing logged in {name} yet. Sessions you log in Freshlog show up
         here within a minute.
       </p>
@@ -800,18 +861,18 @@ function StatusSplit({ view, name }: { view: LiveMonth; name: string }) {
   const sum = parts.reduce((s, [, v]) => s + v, 0);
   return (
     <div>
-      <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-white/10">
+      <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-white/10 @2xl:hidden">
         {parts.map(([status, v]) => (
           <span
             key={status}
-            className={`${STATUS_DOT[status]} rounded-full transition-[width] duration-500 ease-(--ease-out-strong)`}
+            className={`${STATUS_DOT[status]} rounded-full transition-[width] duration-500 ease-paycard`}
             style={{ width: `${(v / sum) * 100}%` }}
           />
         ))}
       </div>
-      <ul className="mt-2.5 flex flex-col gap-1">
+      <ul className="mt-2.5 flex flex-col gap-1 @2xl:mt-0 @2xl:flex-row @2xl:flex-wrap @2xl:gap-x-6">
         {parts.map(([status, v]) => (
-          <li key={status} className="flex items-center justify-between gap-2 text-xs">
+          <li key={status} className="flex items-center justify-between gap-2 text-xs @2xl:justify-start">
             <span className="flex items-center gap-2 text-white/70">
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[status]}`} />
               {STATUS_LABEL[status]}
@@ -820,7 +881,7 @@ function StatusSplit({ view, name }: { view: LiveMonth; name: string }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2.5 text-[11px] text-white/45">Slide along the chart to see any day.</p>
+      <p className="mt-2.5 text-[11px] text-white/45 @2xl:hidden">Slide along the chart to see any day.</p>
     </div>
   );
 }
@@ -845,7 +906,7 @@ function DayPanel({ day, startsOn }: { day: LiveDay; startsOn: string }) {
               : "Nothing logged."}
         </p>
       ) : (
-        <ul className="mt-1.5">
+        <ul className="mt-1.5 @2xl:grid @2xl:grid-cols-2 @2xl:gap-x-8">
           {day.sessions.map((s) => (
             <SessionRow key={s.id} s={s} />
           ))}
@@ -860,7 +921,7 @@ function SessionRow({ s }: { s: LiveSession }) {
     (f): f is string => !!f,
   );
   return (
-    <li className="flex items-start justify-between gap-2 border-t border-white/[0.08] py-1.5 first:border-t-0">
+    <li className="flex items-start justify-between gap-2 border-t border-white/[0.08] py-1.5 first:border-t-0 @2xl:border-t-0">
       <span className="flex min-w-0 gap-2">
         <span
           aria-hidden="true"
@@ -896,44 +957,56 @@ function Footer({
   data,
   refreshing,
   failed,
-  showNext,
+  next,
+  payroll,
 }: {
   data: LiveHoursData;
   refreshing: boolean;
   failed: boolean;
-  showNext: boolean;
+  next: LiveHoursData["next"];
+  payroll: HoursCardProps["payroll"];
 }) {
   const time = new Date(data.generatedAt).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
   });
-  const next = showNext ? data.next : null;
+  const rowClass =
+    "group flex items-center justify-between gap-2 rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-inset ring-white/[0.06] transition hover:bg-white/[0.12]";
+  const row = next && next.salary > 0 && (
+    <>
+      <span>
+        <span className="block text-[11px] text-white/55">
+          Next pay request{payroll.external ? " · FreshWeek" : ""}
+        </span>
+        <span className="block text-sm font-semibold tabular-nums">
+          {formatDollars(next.salary)}{" "}
+          <span className="text-xs font-normal text-white/50">so far</span>
+        </span>
+      </span>
+      <ChevronIcon className="h-4 w-4 text-white/50 transition group-hover:translate-x-0.5 group-hover:text-white" />
+    </>
+  );
   return (
-    <div className="mt-4">
-      {next && next.salary > 0 && (
-        <Link
-          href="/payroll"
-          className="group flex items-center justify-between gap-2 rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-inset ring-white/[0.06] transition hover:bg-white/[0.12]"
-        >
-          <span>
-            <span className="block text-[11px] text-white/55">Next pay request</span>
-            <span className="block text-sm font-semibold tabular-nums">
-              {formatMoney(next.salary)}{" "}
-              <span className="text-xs font-normal text-white/50">so far</span>
-            </span>
-          </span>
-          <ChevronIcon className="h-4 w-4 text-white/50 transition group-hover:translate-x-0.5 group-hover:text-white" />
-        </Link>
-      )}
+    <div className="mt-4 @2xl:mt-0">
+      {row &&
+        (payroll.external ? (
+          <a href={payroll.href} target="_blank" rel="noopener noreferrer" className={rowClass}>
+            {row}
+          </a>
+        ) : (
+          <Link href={payroll.href} className={rowClass}>
+            {row}
+          </Link>
+        ))}
       {next && next.salary < 0 && (
         <p className="text-xs text-amber-200">
           Corrections to sessions already paid come to more than your new hours
-          ({formatMoney(next.salary)}). Finance settles that by hand.
+          ({formatDollars(next.salary)}). Finance settles that by hand.
         </p>
       )}
       <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-white/45">
         <span className="truncate" aria-live="polite">
-          {failed ? `Couldn’t reach Freshlog · as of ${time}` : `From Freshlog · updated ${time}`}
+          {failed ? `Couldn’t refresh · as of ${time}` : `Updated ${time}`}
         </span>
         <button
           type="button"
@@ -947,5 +1020,58 @@ function Footer({
         </button>
       </div>
     </div>
+  );
+}
+
+// ----- Icons (inline, so the card carries everything it draws) -----
+
+function svgProps(className?: string) {
+  return {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    className,
+    "aria-hidden": true,
+  };
+}
+
+function EyeIcon({ className }: { className?: string }) {
+  return (
+    <svg {...svgProps(className)}>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="2.8" />
+    </svg>
+  );
+}
+
+function EyeOffIcon({ className }: { className?: string }) {
+  return (
+    <svg {...svgProps(className)}>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="2.8" />
+      <path d="M4 4l16 16" />
+    </svg>
+  );
+}
+
+function ChevronIcon({ className }: { className?: string }) {
+  return (
+    <svg {...svgProps(className)} viewBox="0 0 16 16" strokeWidth={2}>
+      <path d="M6 4l4 4-4 4" />
+    </svg>
+  );
+}
+
+function RefreshIcon({ className }: { className?: string }) {
+  return (
+    <svg {...svgProps(className)}>
+      <path d="M20 11.5A8 8 0 0 0 6.3 6.3L4 8.5" />
+      <path d="M4 4v4.5h4.5" />
+      <path d="M4 12.5a8 8 0 0 0 13.7 5.2l2.3-2.2" />
+      <path d="M20 20v-4.5h-4.5" />
+    </svg>
   );
 }

@@ -100,7 +100,7 @@ import { Notepad } from "./_components/Notepad";
 import { hasNotepad } from "@/lib/notepad";
 import { PeriodToggle } from "./_components/PeriodToggle";
 import { HoursWidgetSlot } from "./_components/HoursWidgetSlot";
-import { HOURS_WIDGET_COOKIE } from "@/lib/hoursLiveView";
+import { HOURS_CARD_COOKIE } from "@/lib/hoursLive";
 import { freshlogConfigured } from "@/lib/freshlog/client";
 import { PENALTY_LABEL } from "@/lib/penalties";
 
@@ -631,7 +631,7 @@ export default async function DashboardPage({
   const hoursWidget = freshlogConfigured() && !viewerIsLead;
   const hoursHidden =
     hoursWidget &&
-    (await cookies()).get(HOURS_WIDGET_COOKIE)?.value === "hidden";
+    (await cookies()).get(HOURS_CARD_COOKIE)?.value === "hidden";
 
   // A pay request filed before the card/bank fields existed has nothing
   // finance can pay from, and nothing tells the filer. The dashboard is where

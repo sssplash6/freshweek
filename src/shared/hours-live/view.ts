@@ -1,14 +1,32 @@
-// The live hours-pay widget on the dashboard (app/dashboard/_components/
-// HoursWidget.tsx): what it is sent, and the pure arithmetic it runs on it.
-// No database, no env — the server half is lib/hoursLive.ts, and this file is
-// imported by the browser too.
+// THE LIVE HOURS-PAY CARD, shared by FreshWeek and Freshlog.
 //
-// The widget is a read-out, never a bill. What a mentor is actually paid is
-// worked out when they file (lib/hoursBilling.ts); the widget shows the same
-// sessions as they accrue, priced the same way (minutes × the rate in force on
-// the session's day, summed exactly, in minute-cents — see lib/hoursPay.ts).
+// This folder (src/shared/hours-live: view.ts, view.test.ts, card.tsx,
+// card.css) is COPIED BYTE FOR BYTE between the two repos, the way
+// lib/freshlog/contract.ts (FreshWeek) and lib/payroll-api/contract.ts
+// (Freshlog) are. Change it in one and copy it to the other in the same
+// breath, or the two cards stop showing the same thing.
+//
+//   github.com/sssplash6/Weak-Lee   FreshWeek: computes the figures
+//   github.com/sssplash6/freshlog   Freshlog:  shows them on /mentor
+//
+// FreshWeek is the one that knows the figures: what a session is worth comes
+// from Freshlog's hours and rates, but whether it is paid, filed or still to
+// file lives in FreshWeek's payroll. So FreshWeek builds a `LiveHours` (its
+// lib/hoursLive.ts) for its own dashboard, and serves the same to Freshlog's
+// server at GET /api/hours/v1/live?email=, behind the shared payroll secret.
+// Freshlog reads it with `parseLiveHours` below and renders the same card.
+//
+// This file is the pure half: the shape, the arithmetic and the wording. No
+// database, no env, no imports — the browser loads it too.
+//
+// The card is a read-out, never a bill. What a mentor is actually paid is
+// worked out when they file in FreshWeek; the card shows the same sessions as
+// they accrue, priced the same way: minutes × the rate in force on the
+// session's day, summed exactly in minute-cents (minutes × cents per hour) and
+// divided by 60 only to display.
 
-import type { PayRate } from "@/lib/freshlog/contract";
+/** One rate row: from this day on, this many cents an hour. */
+export type LiveRate = { effectiveFrom: string; centsPerHour: number };
 
 /**
  * Where a session stands in FreshWeek's books:
@@ -38,9 +56,9 @@ export type LiveHoursData = {
   generatedAt: string;
   /** Today in Tashkent, YYYY-MM-DD. */
   today: string;
-  /** The first day this mentor's hours count (lib/hoursPay.ts hoursStartFor). */
+  /** The first day this mentor's hours count: their first rate, never before 1 Dec 2026. */
   startsOn: string;
-  rates: PayRate[];
+  rates: LiveRate[];
   /** Sessions held on or after `startsOn`, ascending by date. */
   sessions: LiveSession[];
   /**
@@ -55,9 +73,6 @@ export type LiveHours =
   | { state: "unavailable"; message: string } // Freshlog didn't answer
   | { state: "blocked"; message: string } // paid by the hour, but can't be shown
   | { state: "ok"; data: LiveHoursData };
-
-/** The cookie that remembers a viewer hid the widget. */
-export const HOURS_WIDGET_COOKIE = "fw_hours_widget";
 
 /** One request line, as far as a session's status needs it. */
 export type StatusLine = { sessionId: string; minutes: number; paid: boolean };
@@ -102,8 +117,8 @@ export function monthKeys(from: string, to: string): string[] {
 }
 
 /** The rate in force on `day` (latest start on or before it), or null. */
-export function rateOnDay(rates: readonly PayRate[], day: string): number | null {
-  let best: PayRate | null = null;
+export function rateOnDay(rates: readonly LiveRate[], day: string): number | null {
+  let best: LiveRate | null = null;
   for (const r of rates) {
     // Rates arrive oldest first; a later row on the same day is a correction.
     if (r.effectiveFrom <= day && (!best || r.effectiveFrom >= best.effectiveFrom)) best = r;
@@ -232,4 +247,127 @@ export function lineEnd(view: LiveMonth): number {
     if (d.minuteCents > 0 && i > end) end = i;
   });
   return end;
+}
+
+
+// ----- Money and time, as the card writes them -----
+
+/** Exact cents, shown to the cent: "$12.50", "−$3.33", "$1,240.00". */
+export function formatCents(cents: number): string {
+  const sign = cents < 0 ? "−" : "";
+  const rounded = Math.round(Math.abs(cents));
+  return `${sign}$${Math.floor(rounded / 100).toLocaleString("en-US")}.${String(rounded % 100).padStart(2, "0")}`;
+}
+
+/** Whole dollars: "$363", "−$20". */
+export function formatDollars(dollars: number): string {
+  return `${dollars < 0 ? "−" : ""}$${Math.abs(dollars).toLocaleString("en-US")}`;
+}
+
+/** "2 h 05 min", "45 min", "13 h". */
+export function formatMinutes(minutes: number): string {
+  const sign = minutes < 0 ? "−" : "";
+  const abs = Math.abs(minutes);
+  const h = Math.floor(abs / 60);
+  const m = abs % 60;
+  if (h === 0) return `${sign}${m} min`;
+  return `${sign}${h} h${m ? ` ${String(m).padStart(2, "0")} min` : ""}`;
+}
+
+/** "$25/h", "$22.50/h". */
+export function formatRate(centsPerHour: number): string {
+  return centsPerHour % 100 === 0
+    ? `$${centsPerHour / 100}/h`
+    : `$${(centsPerHour / 100).toFixed(2)}/h`;
+}
+
+// ----- Reading one off the wire -----
+
+/** The answer couldn't be trusted; the card treats it as "couldn't reach". */
+export class LiveHoursUnreadable extends Error {}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const STATUSES: readonly LiveSessionStatus[] = ["paid", "filed", "open", "typed"];
+
+function fail(what: string): never {
+  throw new LiveHoursUnreadable(`Unreadable live hours (${what}).`);
+}
+function rec(v: unknown, what: string): Record<string, unknown> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) fail(what);
+  return v as Record<string, unknown>;
+}
+function text(v: unknown, what: string): string {
+  if (typeof v !== "string") fail(what);
+  return v;
+}
+function day(v: unknown, what: string): string {
+  const s = text(v, what);
+  if (!DAY.test(s)) fail(what);
+  return s;
+}
+function whole(v: unknown, what: string, min: number): number {
+  if (typeof v !== "number" || !Number.isSafeInteger(v) || v < min) fail(what);
+  return v;
+}
+function flag(v: unknown, what: string): boolean {
+  if (typeof v !== "boolean") fail(what);
+  return v;
+}
+
+/**
+ * A `LiveHours` from untrusted JSON, every field checked: Freshlog renders
+ * what FreshWeek sends, and a malformed answer must show "couldn't reach",
+ * never a wrong figure or a crashed page. Throws LiveHoursUnreadable.
+ */
+export function parseLiveHours(raw: unknown): LiveHours {
+  const r = rec(raw, "answer");
+  if (r.state === "none") return { state: "none" };
+  if (r.state === "unavailable" || r.state === "blocked") {
+    return { state: r.state, message: text(r.message, "message").slice(0, 500) };
+  }
+  if (r.state !== "ok") fail("state");
+  const d = rec(r.data, "data");
+  const generatedAt = text(d.generatedAt, "generatedAt");
+  if (Number.isNaN(Date.parse(generatedAt))) fail("generatedAt");
+  if (!Array.isArray(d.rates) || !Array.isArray(d.sessions)) fail("lists");
+  const next = d.next === null ? null : rec(d.next, "next");
+  return {
+    state: "ok",
+    data: {
+      generatedAt,
+      today: day(d.today, "today"),
+      startsOn: day(d.startsOn, "startsOn"),
+      rates: d.rates.map((v) => {
+        const x = rec(v, "rate");
+        return {
+          effectiveFrom: day(x.effectiveFrom, "rate day"),
+          centsPerHour: whole(x.centsPerHour, "rate", 0),
+        };
+      }),
+      sessions: d.sessions.map((v) => {
+        const s = rec(v, "session");
+        const status = text(s.status, "status") as LiveSessionStatus;
+        if (!STATUSES.includes(status)) fail("status");
+        return {
+          id: text(s.id, "session id"),
+          date: day(s.date, "session day"),
+          minutes: whole(s.minutes, "minutes", 1),
+          centsPerHour: whole(s.centsPerHour, "session rate", 0),
+          student: text(s.student, "student").slice(0, 200),
+          program: text(s.program, "program").slice(0, 200),
+          noShow: flag(s.noShow, "no-show"),
+          extra: flag(s.extra, "extra"),
+          disputed: flag(s.disputed, "disputed"),
+          status,
+        };
+      }),
+      next:
+        next === null
+          ? null
+          : {
+              salary: whole(next.salary, "salary", Number.MIN_SAFE_INTEGER),
+              minutes: whole(next.minutes, "next minutes", Number.MIN_SAFE_INTEGER),
+            },
+    },
+  };
 }

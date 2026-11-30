@@ -6,6 +6,8 @@ import {
   formatCents,
   formatMinutes,
   hoursDrift,
+  HOURS_PAY_FROM,
+  hoursStartFor,
   lineCents,
   roundingCents,
   type BilledLine,
@@ -286,5 +288,14 @@ describe("formatting", () => {
     expect(formatCents(291.6667)).toBe("$2.92");
     expect(formatCents(-500)).toBe("−$5.00");
     expect(formatCents(123456)).toBe("$1,234.56");
+  });
+});
+
+describe("hoursStartFor", () => {
+  it("never starts before hourly pay itself", () => {
+    expect(HOURS_PAY_FROM).toBe("2026-12-01");
+    expect(hoursStartFor([])).toBeNull();
+    expect(hoursStartFor([{ effectiveFrom: "2026-11-01" }])).toBe("2026-12-01");
+    expect(hoursStartFor([{ effectiveFrom: "2027-02-15" }, { effectiveFrom: "2027-01-10" }])).toBe("2027-01-10");
   });
 });

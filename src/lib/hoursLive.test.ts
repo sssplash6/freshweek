@@ -16,8 +16,9 @@ import { prisma } from "@/lib/prisma";
 import { submitPayroll } from "@/app/payroll/actions";
 import { processSubmission } from "@/lib/payroll";
 import { liveHoursFor } from "@/lib/hoursLive";
-import { monthView } from "@/lib/hoursLiveView";
+import { monthView } from "@/shared/hours-live/view";
 import { GET } from "@/app/api/hours/live/route";
+import { GET as serverGET } from "@/app/api/hours/v1/live/route";
 import {
   DEC_WINDOW,
   FakeFreshlog,
@@ -176,5 +177,59 @@ describe("GET /api/hours/live", () => {
     const body = await res.json();
     expect(body).toMatchObject({ state: "ok", data: { sessions: [{ id: "a", status: "open" }] } });
     expect(freshlog.calls).toEqual(["/api/payroll/v1/hours?email=mentor%40freshman.academy"]);
+  });
+});
+
+describe("GET /api/hours/v1/live (Freshlog's server)", () => {
+  const ask = (email: string | null, key: string | null = "test-secret") =>
+    serverGET(
+      new Request(`https://freshweek.test/api/hours/v1/live${email === null ? "" : `?email=${encodeURIComponent(email)}`}`, {
+        headers: key === null ? {} : { authorization: `Bearer ${key}` },
+      }),
+    );
+
+  it("answers nobody without the shared secret", async () => {
+    vi.stubEnv("FRESHLOG_API_SECRET", "");
+    expect((await ask(MENTOR)).status).toBe(503);
+    freshlog.install();
+    expect((await ask(MENTOR, null)).status).toBe(401);
+    expect((await ask(MENTOR, "wrong")).status).toBe(401);
+    expect((await ask(null)).status).toBe(400);
+  });
+
+  it("answers the same figures as the mentor's own dashboard card", async () => {
+    const { mentor } = await setup();
+    freshlog.install().rate(MENTOR, 2000).log(MENTOR, { id: "a", date: "2026-12-02", minutes: 90 });
+    const res = await ask("Mentor@Freshman.Academy");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = await res.json();
+    expect(body).toEqual(JSON.parse(JSON.stringify(await liveHoursFor(mentor))));
+    expect(body).toMatchObject({ state: "ok", data: { sessions: [{ id: "a", status: "open" }], next: { salary: 30 } } });
+  });
+
+  it("finds an account linked to a different Freshlog email by hand", async () => {
+    const { mentor } = await setup();
+    await prisma.user.update({ where: { id: mentor.id }, data: { freshlogEmail: "mira@gmail.com" } });
+    freshlog.install().rate("mira@gmail.com", 2000);
+    expect(await (await ask("mira@gmail.com")).json()).toMatchObject({ state: "ok" });
+    // …and no longer answers for its sign-in address.
+    expect(await (await ask(MENTOR)).json()).toMatchObject({ state: "blocked", message: expect.stringMatching(/no FreshWeek account/) });
+  });
+
+  it("says so when nobody, or two accounts, file on that email", async () => {
+    const { dept } = await setup();
+    freshlog.install().rate("new@gmail.com", 2000).rate(MENTOR, 2000);
+    expect(await (await ask("new@gmail.com")).json()).toMatchObject({ state: "blocked", message: expect.stringMatching(/Sign up at freshweek\.org/) });
+    const twin = await makeUser("twin@freshman.academy", "Twin");
+    await seat(twin.id, dept.id);
+    await prisma.user.update({ where: { id: twin.id }, data: { freshlogEmail: MENTOR } });
+    expect(await (await ask(MENTOR)).json()).toMatchObject({ state: "blocked", message: expect.stringMatching(/Another FreshWeek account/) });
+  });
+
+  it("shows leads nothing, as on their dashboard", async () => {
+    await setup();
+    freshlog.install().rate("lead@freshman.academy", 3000);
+    expect(await (await ask("lead@freshman.academy")).json()).toEqual({ state: "none" });
   });
 });
