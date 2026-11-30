@@ -5,6 +5,9 @@ import { PenIcon } from "./icons";
 import { EditArchivedWeekModal } from "./EditArchivedWeekModal";
 import type { GoalView, TeamMember } from "./GoalCard";
 
+/** Rows shown at first, and how many more each "Load more" adds. */
+const PAGE = 5;
+
 type ArchivedSubtask = { id: string; title: string; isDone: boolean };
 
 type ArchivedGoal = {
@@ -52,6 +55,7 @@ export function WeekArchive({
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
 
   const editableLabel = editableWeek
     ? (weeks.find((w) => w.id === editableWeek.id)?.label ?? "")
@@ -78,7 +82,7 @@ export function WeekArchive({
         </p>
       ) : (
         <ul className="mt-3 flex flex-col gap-1.5">
-          {weeks.map((week) => (
+          {weeks.slice(0, limit).map((week) => (
             <li key={week.id}>
               <WeekRow
                 week={week}
@@ -90,6 +94,17 @@ export function WeekArchive({
               />
             </li>
           ))}
+          {weeks.length > limit && (
+            <li>
+              <button
+                type="button"
+                onClick={() => setLimit((n) => n + PAGE)}
+                className="w-full rounded-xl border border-line px-3 py-2 text-xs font-semibold text-muted-fg transition hover:bg-canvas hover:text-ink"
+              >
+                Load more ({weeks.length - limit} left)
+              </button>
+            </li>
+          )}
         </ul>
       )}
 
