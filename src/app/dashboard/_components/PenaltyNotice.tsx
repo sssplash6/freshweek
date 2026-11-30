@@ -1,4 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import { formatMoney } from "@/lib/penalties";
+import { EyeIcon, EyeOffIcon } from "./icons";
 
 type WeekPenalty = {
   id: string;
@@ -21,6 +25,9 @@ type WeekPenalty = {
  * Red-tinted, since fines are a negative, but calm rather than alarming. The
  * tint is opaque so it stays a clean near-white card in the dark theme too —
  * alpha-blended over the dark canvas it went muddy mauve.
+ *
+ * Hidden by default behind an eye button: plain component state, so every
+ * load starts hidden again, even after it was revealed.
  */
 export function PenaltyNotice({
   weekPenalties,
@@ -35,31 +42,61 @@ export function PenaltyNotice({
   outstandingTotal: number;
   paidTotal?: number;
 }) {
+  const [shown, setShown] = useState(false);
   const hasWeek = weekPenalties.length > 0;
   const hasEarlier = earlierPenalties.length > 0;
 
   return (
     <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700/70">
-        Fines
-      </p>
-      <p className="mt-0.5 text-3xl font-bold leading-none tabular-nums text-red-700">
-        {formatMoney(outstandingTotal)}
-      </p>
-      <p className="mt-1.5 text-xs text-red-700/60">
-        outstanding
-        {weekTotal > 0 && <> · {formatMoney(weekTotal)} this week</>}
-        {paidTotal > 0 && <> · {formatMoney(paidTotal)} paid</>}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700/70">
+          Fines
+        </p>
+        <button
+          type="button"
+          onClick={() => setShown((v) => !v)}
+          aria-label={shown ? "Hide fines" : "Show fines"}
+          aria-pressed={shown}
+          className="-m-1 rounded-md p-1 text-red-700/60 transition-colors hover:bg-red-100 hover:text-red-700"
+        >
+          {shown ? (
+            <EyeOffIcon className="h-4 w-4" />
+          ) : (
+            <EyeIcon className="h-4 w-4" />
+          )}
+        </button>
+      </div>
+      {!shown ? (
+        <p
+          className="mt-0.5 text-3xl font-bold leading-none tracking-widest text-red-700/40"
+          aria-label="Hidden"
+        >
+          ••••
+        </p>
+      ) : (
+        <>
+          <p className="mt-0.5 text-3xl font-bold leading-none tabular-nums text-red-700">
+            {formatMoney(outstandingTotal)}
+          </p>
+          <p className="mt-1.5 text-xs text-red-700/60">
+            outstanding
+            {weekTotal > 0 && <> · {formatMoney(weekTotal)} this week</>}
+            {paidTotal > 0 && <> · {formatMoney(paidTotal)} paid</>}
+          </p>
 
-      {hasWeek && (
-        <PenaltyGroup
-          title={hasEarlier ? "This week" : null}
-          items={weekPenalties}
-        />
-      )}
-      {hasEarlier && (
-        <PenaltyGroup title={hasWeek ? "Earlier" : null} items={earlierPenalties} />
+          {hasWeek && (
+            <PenaltyGroup
+              title={hasEarlier ? "This week" : null}
+              items={weekPenalties}
+            />
+          )}
+          {hasEarlier && (
+            <PenaltyGroup
+              title={hasWeek ? "Earlier" : null}
+              items={earlierPenalties}
+            />
+          )}
+        </>
       )}
     </div>
   );
