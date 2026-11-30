@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Dashboard" };
 import { auth } from "@/auth";
@@ -97,6 +99,9 @@ import { AssignedByMe } from "./_components/AssignedByMe";
 import { Notepad } from "./_components/Notepad";
 import { hasNotepad } from "@/lib/notepad";
 import { PeriodToggle } from "./_components/PeriodToggle";
+import { HoursWidgetSlot } from "./_components/HoursWidgetSlot";
+import { HOURS_WIDGET_COOKIE } from "@/lib/hoursLiveView";
+import { freshlogConfigured } from "@/lib/freshlog/client";
 import { PENALTY_LABEL } from "@/lib/penalties";
 
 // Render by the UTC calendar date the bounds were stored at, so the week label
@@ -619,6 +624,15 @@ export default async function DashboardPage({
       )?.body ?? "")
     : null;
 
+  // Mentors paid by their Freshlog hours get a live card of this month's pay
+  // (lib/hoursLive.ts). Department leads keep a typed salary, so it's never
+  // theirs; for everyone else the card decides for itself, from Freshlog,
+  // inside a Suspense boundary so Freshlog never slows this page down.
+  const hoursWidget = freshlogConfigured() && !viewerIsLead;
+  const hoursHidden =
+    hoursWidget &&
+    (await cookies()).get(HOURS_WIDGET_COOKIE)?.value === "hidden";
+
   // A pay request filed before the card/bank fields existed has nothing
   // finance can pay from, and nothing tells the filer. The dashboard is where
   // everyone lands, so the ask happens here as well as on /payroll.
@@ -808,6 +822,11 @@ export default async function DashboardPage({
               <TodaysReports rows={todaysReportRows} />
             </div>
           )}
+          {hoursWidget && (
+            <Suspense fallback={null}>
+              <HoursWidgetSlot userId={userId} hidden={hoursHidden} className="mb-6" />
+            </Suspense>
+          )}
           {moneyNotices && (
             <div className="mb-6 flex flex-col gap-3">{moneyNotices}</div>
           )}
@@ -912,6 +931,12 @@ export default async function DashboardPage({
         <div className="mb-5 lg:hidden">
           <TodaysReports rows={todaysReportRows} />
         </div>
+      )}
+
+      {hoursWidget && (
+        <Suspense fallback={null}>
+          <HoursWidgetSlot userId={userId} hidden={hoursHidden} className="mb-5 lg:hidden" />
+        </Suspense>
       )}
 
       {moneyNotices && (

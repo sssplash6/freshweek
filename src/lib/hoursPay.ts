@@ -33,6 +33,29 @@
 
 import type { PayableSession } from "@/lib/freshlog/contract";
 
+/**
+ * The first day FreshWeek pays anyone by the hour: 1 December 2026, as the
+ * founders set it on 30 November. Every session held before it was covered by
+ * a typed salary, so it is never billed, whatever start date a rate carries in
+ * Freshlog. (Freshlog lets a rate start as early as the first of the current
+ * month, and its form offers today, so a rate typed on 30 November could
+ * otherwise reach back into November.)
+ */
+export const HOURS_PAY_FROM = "2026-12-01";
+
+/**
+ * The day a mentor's hours start counting: the start of their first rate, but
+ * never before HOURS_PAY_FROM. Null when they have no rate.
+ */
+export function hoursStartFor(rates: readonly { effectiveFrom: string }[]): string | null {
+  if (rates.length === 0) return null;
+  const first = rates.reduce(
+    (min, r) => (r.effectiveFrom < min ? r.effectiveFrom : min),
+    rates[0].effectiveFrom,
+  );
+  return first > HOURS_PAY_FROM ? first : HOURS_PAY_FROM;
+}
+
 export type HoursLineKind = "NEW" | "MORE" | "LESS" | "REMOVED" | "REPRICE";
 
 /** A line already on a live request. Ordered oldest first by the caller. */

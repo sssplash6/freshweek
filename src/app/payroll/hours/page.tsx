@@ -7,7 +7,7 @@ import { BackLink } from "@/app/_components/BackLink";
 import { canSeeAllPayroll, isFinance } from "@/lib/payroll";
 import { fetchRatedMentors, freshlogConfigured, FreshlogUnavailable } from "@/lib/freshlog/client";
 import { freshlogEmailOf } from "@/lib/hoursBilling";
-import { formatMinutes, formatRate } from "@/lib/hoursPay";
+import { formatMinutes, formatRate, hoursStartFor } from "@/lib/hoursPay";
 import { isPayrollOpenFor, payrollPeriodLabel, PAYROLL_STATUS_LABEL } from "@/lib/payrollTypes";
 import type { MentorSummary } from "@/lib/freshlog/contract";
 import { LinkForm } from "./LinkForm";
@@ -82,7 +82,9 @@ export default async function FreshlogHoursPage() {
     const matches = byFreshlogEmail.get(m.email) ?? [];
     const clash = matches.length > 1 ? matches : null;
     const user = matches.length === 1 ? matches[0] : null;
-    const [fromYear, fromMonth] = m.paidFrom.split("-").map(Number);
+    // Hourly pay itself starts on HOURS_PAY_FROM, whatever the rate's date.
+    const paidFrom = hoursStartFor([{ effectiveFrom: m.paidFrom }])!;
+    const [fromYear, fromMonth] = paidFrom.split("-").map(Number);
     const covered = (p: { year: number; month: number }) =>
       p.year > fromYear || (p.year === fromYear && p.month >= fromMonth);
     const lead = user ? user.memberships.some((x) => x.role === "LEAD") : false;
@@ -91,7 +93,7 @@ export default async function FreshlogHoursPage() {
           (s) => !s.hoursPay && s.status !== "EXPIRED" && covered(s.period),
         )
       : [];
-    return { m, user, lead, clash, byHand, latest: user?.payrollSubmissions[0] ?? null };
+    return { m, paidFrom, user, lead, clash, byHand, latest: user?.payrollSubmissions[0] ?? null };
   });
   const attention = rows.filter((r) => !r.user || r.byHand.length > 0).length;
 
@@ -124,15 +126,16 @@ export default async function FreshlogHoursPage() {
             <p className="mt-2 text-sm text-muted-fg">Nobody has an hourly rate in Freshlog yet.</p>
           ) : (
             <ul className="mt-3 flex flex-col">
-              {rows.map(({ m, user, lead, clash, byHand, latest }) => (
+              {rows.map(({ m, paidFrom, user, lead, clash, byHand, latest }) => (
                 <li key={m.email} className="flex flex-wrap items-start justify-between gap-3 border-t border-line py-2.5 text-sm first:border-t-0">
                   <div className="min-w-0">
                     <p className="font-medium text-ink">{m.name ?? m.email}</p>
                     <p className="text-xs text-muted-fg">
                       {m.email} ·{" "}
                       {m.centsPerHour > 0 ? formatRate(m.centsPerHour) : "rate not started yet"} · paid by
-                      the hour from {m.paidFrom} ·{" "}
-                      {formatMinutes(m.payableMinutes)} logged since
+                      the hour from {paidFrom} ·{" "}
+                      {formatMinutes(m.payableMinutes)} logged since {m.paidFrom}
+                      {m.paidFrom < paidFrom && <> (anything before {paidFrom} isn&rsquo;t billed)</>}
                     </p>
                     {clash ? (
                       <p className="mt-1 text-xs font-semibold text-amber-700">

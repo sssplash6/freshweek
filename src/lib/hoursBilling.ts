@@ -28,6 +28,7 @@ import {
 import {
   billHours,
   hoursDrift,
+  HOURS_PAY_FROM,
   type BilledLine,
   type HoursBill,
   type HoursLine,
@@ -212,12 +213,17 @@ export async function hoursSourceFor(
   return { state: "hourly", mentor };
 }
 
-/** Whether pay by the hour has started by the end of this month. */
+/**
+ * Whether pay by the hour has started by the end of this month: the mentor's
+ * rate has started, and so has hourly pay itself (HOURS_PAY_FROM). A month
+ * that ends before 1 December 2026 is never hourly.
+ */
 export function rateCoversMonth(
   mentor: HoursMentor,
   period: { year: number; month: number },
 ): boolean {
   const lastDay = new Date(Date.UTC(period.year, period.month, 0)).toISOString().slice(0, 10);
+  if (lastDay < HOURS_PAY_FROM) return false;
   return mentor.rates.some((r) => r.effectiveFrom <= lastDay);
 }
 
@@ -235,10 +241,13 @@ export async function billFor(
   const billedIds = new Set(billed.map((b) => b.sessionId));
   // A month this person filed by hand was paid by its typed salary — as a
   // department lead, or while Freshlog was down — so its sessions are never
-  // billed by the hour afterwards (that would pay them twice). Sessions
-  // already billed keep reconciling as usual.
+  // billed by the hour afterwards (that would pay them twice). Nor is anything
+  // held before hourly pay began (HOURS_PAY_FROM): typed salaries paid for it.
+  // Sessions already billed keep reconciling as usual.
   const payable = opts.mentor.sessions.filter(
-    (s) => billedIds.has(s.id) || !byHand.has(s.date.slice(0, 7)),
+    (s) =>
+      billedIds.has(s.id) ||
+      (s.date >= HOURS_PAY_FROM && !byHand.has(s.date.slice(0, 7))),
   );
   return billHours(payable, billed);
 }

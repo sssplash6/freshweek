@@ -115,6 +115,25 @@ describe("filing by the hour", () => {
     expect(freshlog.calls).toEqual(["/api/payroll/v1/hours?email=mentor%40freshman.academy"]);
   });
 
+  it("never bills a session held before 1 December 2026, whatever date the rate starts", async () => {
+    const { mentor } = await setup();
+    // Freshlog lets a rate start on the 1st of the month it's typed in.
+    freshlog.install().rate(MENTOR, 2000, "2026-11-01");
+    freshlog.log(MENTOR, { id: "nov-20", date: "2026-11-20", minutes: 60 });
+    freshlog.log(MENTOR, { id: "nov-30", date: "2026-11-30", minutes: 45 });
+    freshlog.log(MENTOR, { id: "dec-01", date: "2026-12-01", minutes: 90 });
+
+    // November itself, filed before December as it always is, stays a
+    // typed-salary month.
+    const { hoursSourceFor } = await import("@/lib/hoursBilling");
+    expect(await hoursSourceFor(prisma, mentor, { year: 2026, month: 11 })).toEqual({ state: "manual" });
+
+    expect(await file(mentor, filingForm({}))).toEqual({ ok: true });
+    const r = await requestOf(mentor.id);
+    expect(r.hoursLines.map((l) => [l.sessionId, l.minutes])).toEqual([["dec-01", 90]]);
+    expect(r).toMatchObject({ hoursPay: true, baseSalary: 30 });
+  });
+
   it("keeps department leads on a typed salary, Freshlog rate or not", async () => {
     const { lead, dept } = await setup();
     freshlog.install().rate("lead@freshman.academy", 3000).log("lead@freshman.academy", { id: "l", minutes: 120 });

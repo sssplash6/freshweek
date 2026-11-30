@@ -352,3 +352,24 @@ export function EyeOffIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+/** Two arrows chasing each other — "refresh now". */
+export function RefreshIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M20 11.5A8 8 0 0 0 6.3 6.3L4 8.5" />
+      <path d="M4 4v4.5h4.5" />
+      <path d="M4 12.5a8 8 0 0 0 13.7 5.2l2.3-2.2" />
+      <path d="M20 20v-4.5h-4.5" />
+    </svg>
+  );
+}
