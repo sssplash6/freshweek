@@ -14,6 +14,23 @@
   --color-paycard-glow: rgba(96, 165, 235, 0.3);
   /* The card's one accent: the line, the bars picked, "not filed yet". */
   --color-paycard-accent: #f18d05;
+  /* Ink on the navy, stepped down with an opacity (text-paycard-ink/60).
+     Named rather than plain white because Freshlog's lint wants every colour
+     to be a token someone chose; the card's never follows the app's theme. */
+  --color-paycard-ink: #ffffff;
+  /* Paid, filed and "needs a look", light enough to read on navy. */
+  --color-paycard-paid: oklch(76.5% 0.177 163.223);
+  --color-paycard-paid-ink: oklch(84.5% 0.143 164.978);
+  --color-paycard-filed: oklch(82.8% 0.111 230.318);
+  --color-paycard-warn: oklch(82.8% 0.189 84.429);
+  --color-paycard-warn-ink: oklch(87.9% 0.169 91.605);
+  --color-paycard-warn-soft: oklch(92.4% 0.12 95.746);
+  /* The card's own small print and its big figure, off each app's scale on
+     purpose: the card is set the same in both apps. */
+  --text-paycard-micro: 0.625rem;
+  --text-paycard-label: 0.6875rem;
+  --text-paycard-hero-sm: 1.35rem;
+  --text-paycard-hero: 2.6rem;
   --ease-paycard: cubic-bezier(0.23, 1, 0.32, 1);
 }
 

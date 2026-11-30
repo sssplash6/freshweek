@@ -228,16 +228,16 @@ export function HoursCard({
       <div className={className}>
         <div className="paycard flex items-center justify-between gap-3 rounded-2xl px-4 py-2.5">
           <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
-            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-paycard-paid" />
             Hours pay
-            <span aria-hidden="true" className="tracking-[0.2em] text-white/35">
+            <span aria-hidden="true" className="tracking-[0.2em] text-paycard-ink/35">
               $•••
             </span>
           </span>
           <button
             type="button"
             onClick={() => setHidden(false)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-white/20"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-paycard-ink/10 px-2.5 py-1 text-xs font-semibold text-paycard-ink transition hover:bg-paycard-ink/20"
           >
             <EyeIcon className="h-4 w-4" />
             Show
@@ -252,7 +252,7 @@ export function HoursCard({
       <div className={className}>
         <PayCard>
           <CardHeader badge={<Badge tone="warn">Hours pay</Badge>} />
-          <p className="mt-3 max-w-prose text-xs leading-relaxed text-amber-200">
+          <p className="mt-3 max-w-prose text-xs leading-relaxed text-paycard-warn-soft">
             {snap.live.message}
           </p>
         </PayCard>
@@ -282,14 +282,14 @@ function PayCard({ children }: { children: ReactNode }) {
 
 function Badge({ tone, children }: { tone: "live" | "warn" | "soon"; children: ReactNode }) {
   const dot =
-    tone === "live" ? "bg-emerald-400" : tone === "warn" ? "bg-amber-400" : "bg-paycard-accent";
+    tone === "live" ? "bg-paycard-paid" : tone === "warn" ? "bg-paycard-warn" : "bg-paycard-accent";
   const text =
-    tone === "live" ? "text-emerald-300" : tone === "warn" ? "text-amber-300" : "text-paycard-accent";
+    tone === "live" ? "text-paycard-paid-ink" : tone === "warn" ? "text-paycard-warn-ink" : "text-paycard-accent";
   return (
-    <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em]">
+    <span className="flex items-center gap-1.5 text-paycard-micro font-semibold uppercase tracking-[0.14em]">
       <span className="relative flex h-2 w-2" aria-hidden="true">
         {tone === "live" && (
-          <span className="absolute inset-0 animate-[ping_2.4s_cubic-bezier(0,0,0.2,1)_infinite] rounded-full bg-emerald-400/70" />
+          <span className="absolute inset-0 animate-[ping_2.4s_cubic-bezier(0,0,0.2,1)_infinite] rounded-full bg-paycard-paid/70" />
         )}
         <span className={`relative h-2 w-2 rounded-full ${dot}`} />
       </span>
@@ -309,7 +309,7 @@ function CardHeader({ badge, nav }: { badge: ReactNode; nav?: ReactNode }) {
           onClick={() => setHidden(true)}
           aria-label="Hide hours pay"
           title="Hide"
-          className="rounded-md p-1 text-white/55 transition hover:bg-white/10 hover:text-white"
+          className="rounded-md p-1 text-paycard-ink/55 transition hover:bg-paycard-ink/10 hover:text-paycard-ink"
         >
           <EyeOffIcon className="h-4 w-4" />
         </button>
@@ -368,10 +368,10 @@ function Amount({ minuteCents, label }: { minuteCents: number; label: string }) 
   const text = formatCents(minuteCents / 60);
   const dot = text.lastIndexOf(".");
   return (
-    <p className="flex items-baseline text-[2.6rem] font-semibold leading-none tracking-tight">
+    <p className="flex items-baseline text-paycard-hero font-semibold leading-none tracking-tight">
       <span className="sr-only">{`${label}: ${text}`}</span>
       <Rolling text={text.slice(0, dot)} />
-      <span className="text-[1.35rem] text-white/50">
+      <span className="text-paycard-hero-sm text-paycard-ink/50">
         <Rolling text={text.slice(dot)} />
       </span>
     </p>
@@ -415,14 +415,14 @@ function LiveCard({
     return (
       <PayCard>
         <CardHeader badge={<Badge tone="soon">Soon</Badge>} />
-        <p className="mt-4 text-[11px] font-medium text-white/60">Hourly pay starts</p>
+        <p className="mt-4 text-paycard-label font-medium text-paycard-ink/60">Hourly pay starts</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="text-3xl font-semibold tracking-tight">{longDay(data.startsOn)}</p>
-          <span className="rounded-full bg-paycard-accent/10 px-2 py-0.5 text-[11px] font-semibold text-paycard-accent ring-1 ring-inset ring-paycard-accent/45">
+          <span className="rounded-full bg-paycard-accent/10 px-2 py-0.5 text-paycard-label font-semibold text-paycard-accent ring-1 ring-inset ring-paycard-accent/45">
             {days === 1 ? "Tomorrow" : `In ${days} days`}
           </span>
         </div>
-        <p className="mt-3 max-w-prose text-xs leading-relaxed text-white/65">
+        <p className="mt-3 max-w-prose text-xs leading-relaxed text-paycard-ink/65">
           From then, every session you log in Freshlog adds up here as it
           happens{rate != null && rate > 0 ? <>, at {formatRate(rate)}</> : null}.
           It becomes your base salary when you file.
@@ -445,7 +445,7 @@ function LiveCard({
           onClick={() => goMonth(months[at - 1])}
           disabled={at <= 0}
           aria-label="Previous month"
-          className="rounded-md p-1 text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-25 disabled:hover:bg-transparent"
+          className="rounded-md p-1 text-paycard-ink/60 transition hover:bg-paycard-ink/10 hover:text-paycard-ink disabled:opacity-25 disabled:hover:bg-transparent"
         >
           <ChevronIcon className="h-3.5 w-3.5 rotate-180" />
         </button>
@@ -457,7 +457,7 @@ function LiveCard({
           onClick={() => goMonth(months[at + 1])}
           disabled={at >= months.length - 1}
           aria-label="Next month"
-          className="rounded-md p-1 text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-25 disabled:hover:bg-transparent"
+          className="rounded-md p-1 text-paycard-ink/60 transition hover:bg-paycard-ink/10 hover:text-paycard-ink disabled:opacity-25 disabled:hover:bg-transparent"
         >
           <ChevronIcon className="h-3.5 w-3.5" />
         </button>
@@ -554,16 +554,16 @@ function MonthBody({
   return (
     <div className={MONTH_GRID}>
       <div className="[grid-area:hero]">
-        <p className="mt-4 text-[11px] font-medium text-white/60 @2xl:mt-2">{label}</p>
+        <p className="mt-4 text-paycard-label font-medium text-paycard-ink/60 @2xl:mt-2">{label}</p>
         <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-2 gap-y-1 @2xl:flex-nowrap @2xl:justify-start @2xl:gap-x-3">
           <Amount minuteCents={shown} label={label} />
           {!scrub && today && today.minuteCents > 0 && (
-            <span className="mb-1 rounded-full bg-paycard-accent/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-paycard-accent ring-1 ring-inset ring-paycard-accent/45">
+            <span className="mb-1 rounded-full bg-paycard-accent/10 px-2 py-0.5 text-paycard-label font-semibold tabular-nums text-paycard-accent ring-1 ring-inset ring-paycard-accent/45">
               +{formatCents(today.minuteCents / 60)} today
             </span>
           )}
         </div>
-        <p className="mt-2 text-xs text-white/60">
+        <p className="mt-2 text-xs text-paycard-ink/60">
           {scrub ? (
             scrub.minutes > 0 ? (
               <>
@@ -717,7 +717,7 @@ function PayChart({
         onClick={(e) => onPick(indexAt(e.clientX))}
         onKeyDown={onKeyDown}
         onBlur={() => onCursor(null)}
-        className="relative h-[92px] cursor-crosshair touch-pan-y select-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70 @2xl:h-[64px]"
+        className="relative h-[92px] cursor-crosshair touch-pan-y select-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paycard-ink/70 @2xl:h-[64px]"
       >
         {w > 0 && h > 0 && (
           <svg width={w} height={CH} className="block overflow-visible" aria-hidden="true">
@@ -812,7 +812,7 @@ function PayChart({
           </svg>
         )}
       </div>
-      <div className="mt-2 flex justify-between text-[10px] tabular-nums text-white/45 @2xl:mt-1">
+      <div className="mt-2 flex justify-between text-paycard-micro tabular-nums text-paycard-ink/45 @2xl:mt-1">
         <span>{short(view.days[0].date)}</span>
         <span>{short(view.days[n - 1].date)}</span>
       </div>
@@ -829,23 +829,23 @@ const STATUS_LABEL: Record<LiveSessionStatus, string> = {
   typed: "Typed salary",
 };
 const STATUS_DOT: Record<LiveSessionStatus, string> = {
-  paid: "bg-emerald-400",
-  filed: "bg-sky-300",
+  paid: "bg-paycard-paid",
+  filed: "bg-paycard-filed",
   open: "bg-paycard-accent",
-  typed: "bg-white/30",
+  typed: "bg-paycard-ink/30",
 };
 const STATUS_TEXT: Record<LiveSessionStatus, string> = {
-  paid: "text-emerald-300",
-  filed: "text-sky-300",
+  paid: "text-paycard-paid-ink",
+  filed: "text-paycard-filed",
   open: "text-paycard-accent",
-  typed: "text-white/50",
+  typed: "text-paycard-ink/50",
 };
 
 /** Where the month's money stands: a split bar, then the figures. */
 function StatusSplit({ view, name }: { view: LiveMonth; name: string }) {
   if (view.sessionCount === 0) {
     return (
-      <p className="max-w-prose text-xs leading-relaxed text-white/60">
+      <p className="max-w-prose text-xs leading-relaxed text-paycard-ink/60">
         Nothing logged in {name} yet. Sessions you log in Freshlog show up
         here within a minute.
       </p>
@@ -861,7 +861,7 @@ function StatusSplit({ view, name }: { view: LiveMonth; name: string }) {
   const sum = parts.reduce((s, [, v]) => s + v, 0);
   return (
     <div>
-      <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-white/10 @2xl:hidden">
+      <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-paycard-ink/10 @2xl:hidden">
         {parts.map(([status, v]) => (
           <span
             key={status}
@@ -873,7 +873,7 @@ function StatusSplit({ view, name }: { view: LiveMonth; name: string }) {
       <ul className="mt-2.5 flex flex-col gap-1 @2xl:mt-0 @2xl:flex-row @2xl:flex-wrap @2xl:gap-x-6">
         {parts.map(([status, v]) => (
           <li key={status} className="flex items-center justify-between gap-2 text-xs @2xl:justify-start">
-            <span className="flex items-center gap-2 text-white/70">
+            <span className="flex items-center gap-2 text-paycard-ink/70">
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[status]}`} />
               {STATUS_LABEL[status]}
             </span>
@@ -881,24 +881,24 @@ function StatusSplit({ view, name }: { view: LiveMonth; name: string }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2.5 text-[11px] text-white/45 @2xl:hidden">Slide along the chart to see any day.</p>
+      <p className="mt-2.5 text-paycard-label text-paycard-ink/45 @2xl:hidden">Slide along the chart to see any day.</p>
     </div>
   );
 }
 
 function DayPanel({ day, startsOn }: { day: LiveDay; startsOn: string }) {
   return (
-    <div className="rounded-xl bg-white/[0.06] px-3 py-2.5 ring-1 ring-inset ring-white/[0.06]">
+    <div className="rounded-xl bg-paycard-ink/[0.06] px-3 py-2.5 ring-1 ring-inset ring-paycard-ink/[0.06]">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-xs font-semibold">{dayName(day.date)}</p>
         {day.minutes > 0 && (
-          <p className="shrink-0 text-xs font-semibold tabular-nums text-white/80">
+          <p className="shrink-0 text-xs font-semibold tabular-nums text-paycard-ink/80">
             {formatMinutes(day.minutes)} · {formatCents(day.minuteCents / 60)}
           </p>
         )}
       </div>
       {day.sessions.length === 0 ? (
-        <p className="mt-1 text-xs text-white/55">
+        <p className="mt-1 text-xs text-paycard-ink/55">
           {day.beforeStart
             ? `Before hourly pay started (${longDay(startsOn)}).`
             : day.future
@@ -921,16 +921,16 @@ function SessionRow({ s }: { s: LiveSession }) {
     (f): f is string => !!f,
   );
   return (
-    <li className="flex items-start justify-between gap-2 border-t border-white/[0.08] py-1.5 first:border-t-0 @2xl:border-t-0">
+    <li className="flex items-start justify-between gap-2 border-t border-paycard-ink/[0.08] py-1.5 first:border-t-0 @2xl:border-t-0">
       <span className="flex min-w-0 gap-2">
         <span
           aria-hidden="true"
           className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT[s.status]}`}
         />
         <span className="min-w-0">
-          <span className="block truncate text-xs font-medium">{s.student}</span>
+          <span className="block min-w-0 truncate text-xs font-medium">{s.student}</span>
           {/* Wraps: a flag cut off to "no-…" is the one word that mattered. */}
-          <span className="block text-[11px] text-white/55">
+          <span className="block text-paycard-label text-paycard-ink/55">
             {s.program} · <span className="whitespace-nowrap">{formatMinutes(s.minutes)}</span>
             {flags.map((f) => (
               <span key={f} className="whitespace-nowrap">
@@ -945,7 +945,7 @@ function SessionRow({ s }: { s: LiveSession }) {
         <span className="block text-xs font-semibold tabular-nums">
           {s.status === "typed" ? "—" : formatCents((s.minutes * s.centsPerHour) / 60)}
         </span>
-        <span className={`block text-[11px] ${STATUS_TEXT[s.status]}`}>
+        <span className={`block text-paycard-label ${STATUS_TEXT[s.status]}`}>
           {STATUS_LABEL[s.status]}
         </span>
       </span>
@@ -971,19 +971,19 @@ function Footer({
     minute: "2-digit",
   });
   const rowClass =
-    "group flex items-center justify-between gap-2 rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-inset ring-white/[0.06] transition hover:bg-white/[0.12]";
+    "group flex items-center justify-between gap-2 rounded-xl bg-paycard-ink/[0.07] px-3 py-2.5 ring-1 ring-inset ring-paycard-ink/[0.06] transition hover:bg-paycard-ink/[0.12]";
   const row = next && next.salary > 0 && (
     <>
       <span>
-        <span className="block text-[11px] text-white/55">
+        <span className="block text-paycard-label text-paycard-ink/55">
           Next pay request{payroll.external ? " · FreshWeek" : ""}
         </span>
         <span className="block text-sm font-semibold tabular-nums">
           {formatDollars(next.salary)}{" "}
-          <span className="text-xs font-normal text-white/50">so far</span>
+          <span className="text-xs font-normal text-paycard-ink/50">so far</span>
         </span>
       </span>
-      <ChevronIcon className="h-4 w-4 text-white/50 transition group-hover:translate-x-0.5 group-hover:text-white" />
+      <ChevronIcon className="h-4 w-4 text-paycard-ink/50 transition group-hover:translate-x-0.5 group-hover:text-paycard-ink" />
     </>
   );
   return (
@@ -999,13 +999,13 @@ function Footer({
           </Link>
         ))}
       {next && next.salary < 0 && (
-        <p className="text-xs text-amber-200">
+        <p className="text-xs text-paycard-warn-soft">
           Corrections to sessions already paid come to more than your new hours
           ({formatDollars(next.salary)}). Finance settles that by hand.
         </p>
       )}
-      <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-white/45">
-        <span className="truncate" aria-live="polite">
+      <div className="mt-2.5 flex items-center justify-between gap-2 text-paycard-label text-paycard-ink/45">
+        <span className="min-w-0 truncate" aria-live="polite">
           {failed ? `Couldn’t refresh · as of ${time}` : `Updated ${time}`}
         </span>
         <button
@@ -1014,7 +1014,7 @@ function Footer({
           disabled={refreshing}
           aria-label="Refresh now"
           title="Refresh now"
-          className="-mr-1 shrink-0 rounded-md p-1 transition hover:bg-white/10 hover:text-white disabled:opacity-60"
+          className="-mr-1 shrink-0 rounded-md p-1 transition hover:bg-paycard-ink/10 hover:text-paycard-ink disabled:opacity-60"
         >
           <RefreshIcon className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
         </button>
