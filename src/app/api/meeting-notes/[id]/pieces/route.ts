@@ -20,6 +20,9 @@ import { transcribePiece } from "@/lib/meetingNotesJobs";
 // few minutes of compressed speech, well under 2 MB; anything near the cap is
 // not one of ours.
 const MAX_BYTES = 8 * 1024 * 1024;
+// Anyone can record, and every piece is paid transcription: a meeting stops
+// taking audio past this. Pieces close every 3-4 minutes, so 150 is ~9 hours.
+const MAX_PIECES = 150;
 
 export async function POST(
   req: Request,
@@ -62,6 +65,10 @@ export async function POST(
   if (existing) return Response.json({ ok: true, duplicate: true });
   if (meeting.status !== "RECORDING") {
     return new Response("This meeting has ended", { status: 409 });
+  }
+  const pieces = await prisma.meetingNotePiece.count({ where: { meetingNoteId: id } });
+  if (pieces >= MAX_PIECES) {
+    return new Response("This meeting has reached its length limit", { status: 413 });
   }
 
   try {

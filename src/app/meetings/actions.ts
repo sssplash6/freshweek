@@ -25,6 +25,13 @@ import {
 } from "@/lib/meetingNotes";
 import { STALE_MS, processMeeting } from "@/lib/meetingNotesJobs";
 
+// Limits that keep an open feature from becoming a mailer or a transcription
+// bill: every approved account can record, so caps stand in for the admin
+// gate this used to have. The key's spend cap in OpenRouter is the backstop.
+const MAX_GUESTS = 25;
+const MEETINGS_PER_DAY = 10;
+const RESEND_COOLDOWN_MS = 30 * 60 * 1000;
+
 async function requireUser() {
   const session = await auth();
   const user = session?.user;
@@ -75,7 +82,11 @@ async function cleanAttendees(userIds: string[], emails: string[]) {
   const bad = guests.find((e) => !isEmail(e));
   if (bad) throw new ActionError(`"${bad}" isn't a valid email address.`);
   // A guest email that belongs to an account is that person, not a guest.
-  return { ids, guests: guests.filter((e) => !taken.has(e)).slice(0, 100) };
+  const outside = guests.filter((e) => !taken.has(e));
+  if (outside.length > MAX_GUESTS) {
+    throw new ActionError(`At most ${MAX_GUESTS} guests per meeting.`);
+  }
+  return { ids, guests: outside };
 }
 
 /** Start a meeting: optional title and attendees. Returns its id. */
@@ -87,6 +98,14 @@ export async function createMeetingNote(input: {
   const { userId } = await requireUser();
   let id = "";
   const res = await actionResult(async () => {
+    const today = await prisma.meetingNote.count({
+      where: { createdById: userId, createdAt: { gt: new Date(Date.now() - 86_400_000) } },
+    });
+    if (today >= MEETINGS_PER_DAY) {
+      throw new ActionError(
+        `You've started ${MEETINGS_PER_DAY} meetings in the last 24 hours. Try again later.`,
+      );
+    }
     const { ids, guests } = await cleanAttendees(input.userIds, input.emails);
     const row = await prisma.meetingNote.create({
       data: {
@@ -358,8 +377,10 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
         title: true,
         status: true,
         report: true,
+        sentAt: true,
         createdAt: true,
         durationMs: true,
+        createdBy: { select: { name: true, email: true } },
         attendees: {
           select: { email: true, user: { select: { id: true, name: true, email: true } } },
         },
@@ -378,6 +399,15 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
     if (!m) throw new ActionError("That meeting is gone.");
     const report = readReport(m.report);
     if (m.status !== "READY" || !report) throw new ActionError("The notes aren't ready yet.");
+    // ponytail: one cooldown per meeting; track sends per attendee if people
+    // need "send to the newly added ones" sooner than this.
+    const since = m.sentAt ? Date.now() - m.sentAt.getTime() : Infinity;
+    if (since < RESEND_COOLDOWN_MS) {
+      const wait = Math.ceil((RESEND_COOLDOWN_MS - since) / 60_000);
+      throw new ActionError(
+        `The notes went out a moment ago. You can send them again in ${wait} min.`,
+      );
+    }
 
     const people = m.attendees.flatMap((a) => (a.user?.email ? [a.user] : []));
     const guests = m.attendees.flatMap((a) => (a.email ? [a.email] : []));
@@ -388,7 +418,11 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
     const title = m.title ?? report.title;
     const base = {
       title,
-      when: `${formatDateTimeTz(m.createdAt)} (Tashkent), ${formatDuration(m.durationMs)}`,
+      when: [
+        `${formatDateTimeTz(m.createdAt)} (Tashkent)`,
+        formatDuration(m.durationMs),
+        `recorded by ${m.createdBy?.name ?? m.createdBy?.email ?? "a FreshWeek user"}`,
+      ].join(", "),
       attendees: [...people.map((p) => p.name ?? p.email!), ...guests],
       report,
       todos: m.todos.map((t) => ({
