@@ -38,8 +38,13 @@ export async function POST(
   const seq = Number(url.searchParams.get("seq"));
   const ms = Number(url.searchParams.get("ms"));
   const mimeType = (req.headers.get("content-type") ?? "").slice(0, 100);
-  if (!Number.isInteger(seq) || seq < 0 || seq > 10_000) {
+  // The cap rides on seq, which is unique per meeting, so parallel uploads
+  // can't slip past it the way a count-then-insert could.
+  if (!Number.isInteger(seq) || seq < 0) {
     return new Response("Bad seq", { status: 400 });
+  }
+  if (seq >= MAX_PIECES) {
+    return new Response("This meeting has reached its length limit", { status: 413 });
   }
   if (!Number.isFinite(ms) || ms < 0) return new Response("Bad ms", { status: 400 });
   if (!audioFormat(mimeType)) return new Response("Unsupported audio", { status: 415 });
@@ -65,10 +70,6 @@ export async function POST(
   if (existing) return Response.json({ ok: true, duplicate: true });
   if (meeting.status !== "RECORDING") {
     return new Response("This meeting has ended", { status: 409 });
-  }
-  const pieces = await prisma.meetingNotePiece.count({ where: { meetingNoteId: id } });
-  if (pieces >= MAX_PIECES) {
-    return new Response("This meeting has reached its length limit", { status: 413 });
   }
 
   try {

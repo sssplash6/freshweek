@@ -31,6 +31,9 @@ import { STALE_MS, processMeeting } from "@/lib/meetingNotesJobs";
 const MAX_GUESTS = 25;
 const MEETINGS_PER_DAY = 10;
 const RESEND_COOLDOWN_MS = 30 * 60 * 1000;
+// Serialises one person's meeting starts, so parallel requests can't all pass
+// the daily count before any of them lands (pattern from payroll/actions.ts).
+const MEETING_LOCK_NAMESPACE = 6_310_417;
 
 async function requireUser() {
   const session = await auth();
@@ -98,29 +101,34 @@ export async function createMeetingNote(input: {
   const { userId } = await requireUser();
   let id = "";
   const res = await actionResult(async () => {
-    const today = await prisma.meetingNote.count({
-      where: { createdById: userId, createdAt: { gt: new Date(Date.now() - 86_400_000) } },
-    });
-    if (today >= MEETINGS_PER_DAY) {
-      throw new ActionError(
-        `You've started ${MEETINGS_PER_DAY} meetings in the last 24 hours. Try again later.`,
-      );
-    }
     const { ids, guests } = await cleanAttendees(input.userIds, input.emails);
-    const row = await prisma.meetingNote.create({
-      data: {
-        title: input.title.trim().slice(0, 120) || null,
-        createdById: userId,
-        attendees: {
-          create: [
-            ...ids.map((u) => ({ userId: u })),
-            ...guests.map((email) => ({ email })),
-          ],
+    // ponytail: the daily count reads live rows, so deleting meetings frees
+    // starts; it guards against accidents, while spend is capped on the key.
+    id = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(${MEETING_LOCK_NAMESPACE}::int4, hashtext(${userId}))) AS _lock`;
+      const today = await tx.meetingNote.count({
+        where: { createdById: userId, createdAt: { gt: new Date(Date.now() - 86_400_000) } },
+      });
+      if (today >= MEETINGS_PER_DAY) {
+        throw new ActionError(
+          `You've started ${MEETINGS_PER_DAY} meetings in the last 24 hours. Try again later.`,
+        );
+      }
+      const row = await tx.meetingNote.create({
+        data: {
+          title: input.title.trim().slice(0, 120) || null,
+          createdById: userId,
+          attendees: {
+            create: [
+              ...ids.map((u) => ({ userId: u })),
+              ...guests.map((email) => ({ email })),
+            ],
+          },
         },
-      },
-      select: { id: true },
+        select: { id: true },
+      });
+      return row.id;
     });
-    id = row.id;
   });
   refresh();
   return res.ok ? { ok: true, id } : res;
@@ -399,15 +407,6 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
     if (!m) throw new ActionError("That meeting is gone.");
     const report = readReport(m.report);
     if (m.status !== "READY" || !report) throw new ActionError("The notes aren't ready yet.");
-    // ponytail: one cooldown per meeting; track sends per attendee if people
-    // need "send to the newly added ones" sooner than this.
-    const since = m.sentAt ? Date.now() - m.sentAt.getTime() : Infinity;
-    if (since < RESEND_COOLDOWN_MS) {
-      const wait = Math.ceil((RESEND_COOLDOWN_MS - since) / 60_000);
-      throw new ActionError(
-        `The notes went out a moment ago. You can send them again in ${wait} min.`,
-      );
-    }
 
     const people = m.attendees.flatMap((a) => (a.user?.email ? [a.user] : []));
     const guests = m.attendees.flatMap((a) => (a.email ? [a.email] : []));
@@ -433,21 +432,41 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
     };
     const link = `${process.env.AUTH_URL ?? "https://www.freshweek.org"}/meetings/${id}`;
     const subject = `Meeting notes: ${title}`;
+    // Claim the send in one write before any mail goes out, so two clicks (or
+    // two tabs) can't both pass the cooldown. ponytail: one cooldown per
+    // meeting; track sends per attendee if "send to the newly added ones"
+    // is needed sooner than this.
+    const claimed = await prisma.meetingNote.updateMany({
+      where: {
+        id,
+        status: "READY",
+        OR: [{ sentAt: null }, { sentAt: { lt: new Date(Date.now() - RESEND_COOLDOWN_MS) } }],
+      },
+      data: { sentAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      const since = m.sentAt ? Date.now() - m.sentAt.getTime() : 0;
+      const wait = Math.max(1, Math.ceil((RESEND_COOLDOWN_MS - since) / 60_000));
+      throw new ActionError(
+        `The notes went out a moment ago. You can send them again in ${wait} min.`,
+      );
+    }
+
     const ok = await sendEmails([
       ...people.map((p) => ({ to: p.email!, subject, text: notesEmailText({ ...base, link }) })),
       ...guests.map((to) => ({ to, subject, text: notesEmailText(base) })),
     ]);
-    if (!ok) throw new ActionError("Some emails didn't go out. Try sending again.");
+    if (!ok) {
+      await prisma.meetingNote.update({ where: { id }, data: { sentAt: m.sentAt } });
+      throw new ActionError("Some emails didn't go out. Try sending again.");
+    }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.meetingNote.update({ where: { id }, data: { sentAt: new Date() } });
-      await notify(
-        tx,
-        people.map((p) => p.id),
-        "MEETING",
-        `Notes from the meeting "${title}" are in your email and on the Meetings page.`,
-      );
-    });
+    await notify(
+      prisma,
+      people.map((p) => p.id),
+      "MEETING",
+      `Notes from the meeting "${title}" are in your email and on the Meetings page.`,
+    );
   });
   refresh(id);
   return res;
