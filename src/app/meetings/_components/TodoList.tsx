@@ -21,21 +21,25 @@ export type TodoView = {
 };
 
 /**
- * The meeting's to-dos. Admins confirm or change the suggested owner and due
- * date and delegate each one (it becomes a weekly task on that person's
- * dashboard); everyone else sees the list.
+ * The meeting's to-dos. The recorder edits them and, for the people they may
+ * assign to (`assignable`), confirms the suggested owner and due date and
+ * delegates each one (it becomes a weekly task on that person's dashboard).
+ * Attendees, and a recorder with nobody to assign to, see the list.
  */
 export function TodoList({
   meetingId,
   todos,
   people,
+  assignable,
   canEdit,
 }: {
   meetingId: string;
   todos: TodoView[];
   people: Person[];
+  assignable: Person[];
   canEdit: boolean;
 }) {
+  const canDelegate = canEdit && assignable.length > 0;
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -47,7 +51,10 @@ export function TodoList({
     choice[id] ?? { userId: null, title: todos.find((t) => t.id === id)?.title ?? "", due: null };
 
   const open = todos.filter((t) => !t.delegated);
-  const ready = open.filter((t) => pick(t.id).userId);
+  const mayAssign = new Set(assignable.map((p) => p.id));
+  const ready = canDelegate
+    ? open.filter((t) => mayAssign.has(pick(t.id).userId ?? ""))
+    : [];
 
   function run(fn: () => Promise<{ ok: boolean; error?: string } | void>) {
     setError(null);
@@ -85,7 +92,7 @@ export function TodoList({
     <section>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-fg">To-dos</h2>
-        {canEdit && ready.length > 1 && (
+        {canDelegate && ready.length > 1 && (
           <button
             type="button"
             onClick={delegateAll}
@@ -162,13 +169,19 @@ export function TodoList({
                 </button>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 pl-1">
-                <Picker
-                  buttonLabel={chosen ?? "Owner"}
-                  searchPlaceholder="Who does it?"
-                  side="down"
-                  items={people.map((p) => ({ id: p.id, label: p.name }))}
-                  onPick={(id) => save(t.id, { ...c, userId: id })}
-                />
+                {canDelegate ? (
+                  <Picker
+                    buttonLabel={chosen ?? "Owner"}
+                    searchPlaceholder="Who does it?"
+                    side="down"
+                    items={assignable.map((p) => ({ id: p.id, label: p.name }))}
+                    onPick={(id) => save(t.id, { ...c, userId: id })}
+                  />
+                ) : (
+                  (chosen ?? t.ownerName) && (
+                    <span className="text-xs text-muted-fg">{chosen ?? t.ownerName}</span>
+                  )
+                )}
                 <input
                   type="date"
                   value={c.due ?? ""}
@@ -176,15 +189,17 @@ export function TodoList({
                   aria-label="Due date"
                   className="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none"
                 />
-                <button
-                  type="button"
-                  onClick={() => delegate(t.id)}
-                  disabled={pending || !c.userId}
-                  className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
-                >
-                  Assign
-                </button>
-                {!chosen && t.ownerName && (
+                {canDelegate && (
+                  <button
+                    type="button"
+                    onClick={() => delegate(t.id)}
+                    disabled={pending || !mayAssign.has(c.userId ?? "")}
+                    className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+                  >
+                    Assign
+                  </button>
+                )}
+                {canDelegate && !chosen && t.ownerName && (
                   <span className="text-xs text-muted-fg">Heard: {t.ownerName}</span>
                 )}
               </div>
@@ -223,7 +238,7 @@ export function TodoList({
         )}
       </ul>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
-      {canEdit && open.length > 0 && (
+      {canDelegate && open.length > 0 && (
         <p className="mt-2 text-xs text-muted-fg">
           Assigning makes it a weekly task on that person&apos;s dashboard and notifies them.
         </p>

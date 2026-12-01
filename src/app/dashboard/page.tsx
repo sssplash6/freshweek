@@ -103,7 +103,6 @@ import { HoursWidgetSlot } from "./_components/HoursWidgetSlot";
 import { HOURS_CARD_COOKIE } from "@/lib/hoursLive";
 import { freshlogConfigured } from "@/lib/freshlog/client";
 import { PENALTY_LABEL } from "@/lib/penalties";
-import { showMeetingsNav } from "@/lib/meetingNotesJobs";
 
 // Render by the UTC calendar date the bounds were stored at, so the week label
 // doesn't drift by the viewer's timezone.
@@ -230,10 +229,6 @@ export default async function DashboardPage({
     (m) => m.department.name.toLowerCase() === MARKETING_DEPARTMENT.toLowerCase(),
   );
   const viewerIsMarketing = viewerIsAdmin || viewerInMarketing;
-  // The Meetings entry in the profile menu (this page has no site nav).
-  const showMeetings = await showMeetingsNav({ id: userId, email: session!.user.email }).catch(
-    () => false,
-  );
   if (viewerIsMarketing) {
     await reconcileShootReminders().catch(() => {});
   }
@@ -890,7 +885,6 @@ export default async function DashboardPage({
               isAdmin={isAdmin(session!.user.email)}
               isLead={viewerIsLead}
               isMarketing={viewerIsMarketing || viewerIsLead}
-              showMeetings={showMeetings}
             />
           </div>
         </div>

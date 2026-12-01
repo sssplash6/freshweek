@@ -8,7 +8,6 @@
 // is still missing. A meeting stuck in PROCESSING past STALE_MS can be retried.
 
 import { prisma } from "@/lib/prisma";
-import { isAdmin } from "@/lib/admin";
 import { isCompanyEmail } from "@/lib/company";
 import { notify } from "@/lib/notifications";
 import { chatJson, isRejected, transcribeAudio } from "@/lib/openrouter";
@@ -38,38 +37,37 @@ export function isStale(status: string, updatedAt: Date): boolean {
   return status === "PROCESSING" && Date.now() - updatedAt.getTime() > STALE_MS;
 }
 
-/** Recording, editing and delegating are admin powers. */
-export function canRecordMeetings(email: string | null | undefined): boolean {
-  return isAdmin(email);
-}
-
 /**
- * What this person may do with one meeting: "admin" (everything), "attendee"
- * (read it, once the notes were sent), or null (nothing; the page 404s).
+ * What this person may do with one meeting, by presence: "owner" for whoever
+ * recorded it (manages everything), "attendee" for someone on its list (reads
+ * it once the notes were sent), null for everyone else, admins included (the
+ * page 404s). Anyone on the platform may record a meeting of their own.
  */
 export async function meetingAccess(
-  user: { id: string; email?: string | null },
+  userId: string,
   meetingNoteId: string,
-): Promise<"admin" | "attendee" | null> {
-  if (canRecordMeetings(user.email)) return "admin";
-  const row = await prisma.meetingNoteAttendee.findFirst({
-    where: { meetingNoteId, userId: user.id, meetingNote: { sentAt: { not: null } } },
-    select: { id: true },
+): Promise<"owner" | "attendee" | null> {
+  const m = await prisma.meetingNote.findUnique({
+    where: { id: meetingNoteId },
+    select: {
+      createdById: true,
+      sentAt: true,
+      attendees: { where: { userId }, select: { id: true } },
+    },
   });
-  return row ? "attendee" : null;
+  if (!m) return null;
+  if (m.createdById === userId) return "owner";
+  return m.sentAt && m.attendees.length > 0 ? "attendee" : null;
 }
 
-/** Whether to show the Meetings link: admins, and anyone sent notes. */
-export async function showMeetingsNav(user: {
-  id: string;
-  email?: string | null;
-}): Promise<boolean> {
-  if (canRecordMeetings(user.email)) return true;
-  const row = await prisma.meetingNoteAttendee.findFirst({
-    where: { userId: user.id, meetingNote: { sentAt: { not: null } } },
-    select: { id: true },
-  });
-  return !!row;
+/** The meetings this person may open: their own, and sent ones they attended. */
+export function visibleMeetingsWhere(userId: string) {
+  return {
+    OR: [
+      { createdById: userId },
+      { sentAt: { not: null }, attendees: { some: { userId } } },
+    ],
+  };
 }
 
 /** Everyone who can be named in a meeting: approved accounts with a name. */

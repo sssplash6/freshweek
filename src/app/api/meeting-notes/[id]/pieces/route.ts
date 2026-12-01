@@ -14,7 +14,7 @@ import { auth } from "@/auth";
 import { isApprovedUser } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
 import { audioFormat } from "@/lib/meetingNotes";
-import { canRecordMeetings, transcribePiece } from "@/lib/meetingNotesJobs";
+import { transcribePiece } from "@/lib/meetingNotesJobs";
 
 // The proxy buffers request bodies up to 10 MB (Next's default). A piece is a
 // few minutes of compressed speech, well under 2 MB; anything near the cap is
@@ -28,9 +28,7 @@ export async function POST(
   const session = await auth();
   const user = session?.user;
   if (!user?.id) return new Response("Sign in required", { status: 401 });
-  if (!(await isApprovedUser(user)) || !canRecordMeetings(user.email)) {
-    return new Response("Not allowed", { status: 403 });
-  }
+  if (!(await isApprovedUser(user))) return new Response("Not allowed", { status: 403 });
 
   const { id } = await params;
   const url = new URL(req.url);
@@ -43,17 +41,19 @@ export async function POST(
   if (!Number.isFinite(ms) || ms < 0) return new Response("Bad ms", { status: 400 });
   if (!audioFormat(mimeType)) return new Response("Unsupported audio", { status: 415 });
 
+  const meeting = await prisma.meetingNote.findUnique({
+    where: { id },
+    select: { status: true, createdById: true },
+  });
+  if (!meeting) return new Response("No such meeting", { status: 404 });
+  // Only the person recording the meeting adds audio to it.
+  if (meeting.createdById !== user.id) return new Response("Not allowed", { status: 403 });
+
   const audio = new Uint8Array(await req.arrayBuffer());
   if (audio.length === 0) return new Response("Empty", { status: 400 });
   if (audio.length > MAX_BYTES) return new Response("Too large", { status: 413 });
   // Never more than the piece could physically hold (10 min).
   const durationMs = Math.min(Math.round(ms), 10 * 60 * 1000);
-
-  const meeting = await prisma.meetingNote.findUnique({
-    where: { id },
-    select: { status: true },
-  });
-  if (!meeting) return new Response("No such meeting", { status: 404 });
 
   const existing = await prisma.meetingNotePiece.findUnique({
     where: { meetingNoteId_seq: { meetingNoteId: id, seq } },

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { formatDateTimeTz, formatYmd, toYmd } from "@/lib/dates";
 import { formatDuration, readReport } from "@/lib/meetingNotes";
 import { UNREADABLE, isStale, meetingAccess, meetingPeople } from "@/lib/meetingNotesJobs";
+import { manageableUserIds } from "@/lib/manage";
 import { BackLink } from "@/app/_components/BackLink";
 import { AttendeesPanel } from "../_components/AttendeesPanel";
 import { ProcessingState } from "../_components/ProcessingState";
@@ -18,8 +19,8 @@ export const metadata: Metadata = { title: "Meeting" };
 /**
  * One meeting, whatever stage it's at: the recorder while it's being
  * recorded, progress while the notes are written, then the notes with their
- * to-dos and the transcript. Admins see and do everything; attendees see the
- * notes once they were sent.
+ * to-dos and the transcript. Whoever recorded it manages it; attendees read
+ * the notes once they were sent; nobody else, admins included, gets in.
  */
 export default async function MeetingPage({
   params,
@@ -31,9 +32,9 @@ export default async function MeetingPage({
   await assertApproved(session.user);
 
   const { id } = await params;
-  const access = await meetingAccess(session.user, id);
+  const access = await meetingAccess(session.user.id, id);
   if (!access) notFound();
-  const isAdminView = access === "admin";
+  const isOwner = access === "owner";
 
   const m = await prisma.meetingNote.findUnique({
     where: { id },
@@ -71,6 +72,12 @@ export default async function MeetingPage({
   if (!m) notFound();
 
   const people = await meetingPeople();
+  // Who the recorder may delegate a to-do to: the same rule as Assign on the
+  // dashboard (admins anyone, a lead their members, everyone else nobody).
+  const scope = isOwner
+    ? await manageableUserIds({ id: session.user.id, email: session.user.email })
+    : new Set<string>();
+  const assignable = scope === "all" ? people : people.filter((p) => scope.has(p.id));
   const report = readReport(m.report);
   const title = m.title ?? report?.title ?? "Untitled meeting";
   const userIds = m.attendees.flatMap((a) => (a.userId ? [a.userId] : []));
@@ -133,11 +140,11 @@ export default async function MeetingPage({
           people={people}
           userIds={userIds}
           emails={emails}
-          canEdit={isAdminView}
+          canEdit={isOwner}
         />
       </div>
 
-      {m.status === "RECORDING" && isAdminView && (
+      {m.status === "RECORDING" && isOwner && (
         <Recorder meetingId={id} nextSeq={nextSeq} savedMs={m.durationMs} />
       )}
 
@@ -147,7 +154,7 @@ export default async function MeetingPage({
           failed={m.status === "FAILED"}
           error={m.error}
           stale={stale}
-          canRetry={isAdminView}
+          canRetry={isOwner}
         />
       )}
 
@@ -166,7 +173,7 @@ export default async function MeetingPage({
             meetingId={id}
             title={title}
             report={report}
-            canEdit={isAdminView}
+            canEdit={isOwner}
             sentAtLabel={m.sentAt ? formatDateTimeTz(m.sentAt) : null}
             recipients={m.attendees.length}
           />
@@ -175,7 +182,8 @@ export default async function MeetingPage({
             meetingId={id}
             todos={todos}
             people={people}
-            canEdit={isAdminView}
+            assignable={assignable}
+            canEdit={isOwner}
           />
         </div>
       )}

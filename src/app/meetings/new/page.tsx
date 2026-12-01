@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
-import { canRecordMeetings, meetingPeople } from "@/lib/meetingNotesJobs";
+import { meetingPeople } from "@/lib/meetingNotesJobs";
 import { BackLink } from "@/app/_components/BackLink";
 import { NewMeetingForm } from "../_components/NewMeetingForm";
 
@@ -12,7 +12,6 @@ export default async function NewMeetingPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/signin");
   await assertApproved(session.user);
-  if (!canRecordMeetings(session.user.email)) redirect("/meetings");
 
   const people = await meetingPeople();
 
@@ -27,7 +26,7 @@ export default async function NewMeetingPage() {
         </div>
         <BackLink href="/meetings" label="Meetings" />
       </header>
-      <NewMeetingForm people={people} />
+      <NewMeetingForm people={people} me={session.user.id} />
     </div>
   );
 }

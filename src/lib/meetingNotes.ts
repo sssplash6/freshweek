@@ -164,7 +164,7 @@ export function readReport(json: unknown): MeetingReport | null {
  * The platform account a spoken owner name refers to: an exact full-name
  * match first, then a first name that only one person has. Attendees are
  * tried before everyone else, so "Doston" means the Doston who was there.
- * Null when it is ambiguous or unknown (the admin picks by hand).
+ * Null when it is ambiguous or unknown (the recorder picks by hand).
  */
 export function matchOwner(
   owner: string,

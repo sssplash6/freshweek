@@ -5,11 +5,17 @@ import { useRouter } from "next/navigation";
 import { createMeetingNote } from "../actions";
 import { AttendeePicker, type Person } from "./AttendeePicker";
 
-/** Step one of a meeting: an optional title and who is present. */
-export function NewMeetingForm({ people }: { people: Person[] }) {
+/**
+ * Step one of a meeting: an optional title and who is present. The recorder
+ * starts on the list (they're there, and the notes go to them too); they can
+ * take themselves off, and still manage the meeting either way.
+ */
+export function NewMeetingForm({ people, me }: { people: Person[]; me: string }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [userIds, setUserIds] = useState<string[]>([]);
+  const [userIds, setUserIds] = useState<string[]>(() =>
+    people.some((p) => p.id === me) ? [me] : [],
+  );
   const [emails, setEmails] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();

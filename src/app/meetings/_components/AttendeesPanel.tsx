@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { setMeetingAttendees } from "../actions";
 import { AttendeePicker, type Person } from "./AttendeePicker";
 
-/** The attendee list on a meeting's page; admins can change it any time. */
+/** The attendee list on a meeting's page; its recorder can change it any time. */
 export function AttendeesPanel({
   meetingId,
   people,

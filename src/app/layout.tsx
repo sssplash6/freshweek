@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { auth } from "@/auth";
 import { isDailyReporter, isDailyReportRecipient } from "@/lib/dailyReports";
 import { isMarketingUser } from "@/lib/marketingAccess";
-import { showMeetingsNav } from "@/lib/meetingNotesJobs";
 import { SiteNav } from "./_components/SiteNav";
 import { Toaster } from "./_components/Toaster";
 import "./globals.css";
@@ -46,9 +45,6 @@ export default async function RootLayout({
   const showMarketing = session?.user?.id
     ? await isMarketingUser(session.user).catch(() => false)
     : false;
-  const showMeetings = session?.user?.id
-    ? await showMeetingsNav(session.user).catch(() => false)
-    : false;
 
   return (
     <html
@@ -61,11 +57,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <SiteNav
-          showDailyReports={showDailyReports}
-          showMarketing={showMarketing}
-          showMeetings={showMeetings}
-        />
+        <SiteNav showDailyReports={showDailyReports} showMarketing={showMarketing} />
         {children}
         <Toaster />
       </body>

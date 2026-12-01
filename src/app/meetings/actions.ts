@@ -1,15 +1,16 @@
 "use server";
 
-// Meeting notes: everything an admin does to a meeting besides uploading
-// audio (that is the route handler under /api/meeting-notes). Expected
-// refusals come back as { ok: false, error } so the page can show them.
+// Meeting notes: everything the person who recorded a meeting does to it
+// besides uploading audio (that is the route handler under /api/meeting-notes).
+// Anyone on the platform may record; only the recorder manages a meeting.
+// Expected refusals come back as { ok: false, error } so the page can show them.
 
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isApprovedUser } from "@/lib/approval";
-import { requireCanManage } from "@/lib/manage";
+import { manageableUserIds } from "@/lib/manage";
 import { notify } from "@/lib/notifications";
 import { sendEmails } from "@/lib/email";
 import { formatDateTimeTz, formatYmd, toYmd } from "@/lib/dates";
@@ -22,16 +23,38 @@ import {
   readReport,
   type MeetingReport,
 } from "@/lib/meetingNotes";
-import { STALE_MS, canRecordMeetings, processMeeting } from "@/lib/meetingNotesJobs";
+import { STALE_MS, processMeeting } from "@/lib/meetingNotesJobs";
 
-async function requireRecorder() {
+async function requireUser() {
   const session = await auth();
   const user = session?.user;
   if (!user?.id) throw new Error("Not authenticated");
-  if (!(await isApprovedUser(user)) || !canRecordMeetings(user.email)) {
-    throw new Error("Not authorized");
-  }
+  if (!(await isApprovedUser(user))) throw new Error("Not authorized");
   return { session: session!, userId: user.id };
+}
+
+/** Only the person who recorded a meeting manages it. */
+async function requireOwner(meetingId: string) {
+  const me = await requireUser();
+  const m = await prisma.meetingNote.findUnique({
+    where: { id: meetingId },
+    select: { createdById: true },
+  });
+  if (!m || m.createdById !== me.userId) throw new Error("Not authorized");
+  return me;
+}
+
+/** The same, reached through one of the meeting's to-dos (null if it's gone). */
+async function requireTodoOwner(todoId: string) {
+  const todo = await prisma.meetingNoteTodo.findUnique({
+    where: { id: todoId },
+    select: { meetingNoteId: true },
+  });
+  if (!todo) {
+    await requireUser();
+    return null;
+  }
+  return { ...(await requireOwner(todo.meetingNoteId)), meetingId: todo.meetingNoteId };
 }
 
 function refresh(id?: string) {
@@ -61,7 +84,7 @@ export async function createMeetingNote(input: {
   userIds: string[];
   emails: string[];
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const { userId } = await requireRecorder();
+  const { userId } = await requireUser();
   let id = "";
   const res = await actionResult(async () => {
     const { ids, guests } = await cleanAttendees(input.userIds, input.emails);
@@ -90,7 +113,7 @@ export async function setMeetingAttendees(
   userIds: string[],
   emails: string[],
 ): Promise<ActionResult> {
-  await requireRecorder();
+  await requireOwner(id);
   const res = await actionResult(async () => {
     const { ids, guests } = await cleanAttendees(userIds, emails);
     await prisma.$transaction([
@@ -108,7 +131,7 @@ export async function setMeetingAttendees(
 }
 
 export async function renameMeetingNote(id: string, title: string): Promise<ActionResult> {
-  await requireRecorder();
+  await requireOwner(id);
   await prisma.meetingNote.update({
     where: { id },
     data: { title: title.trim().slice(0, 120) || null },
@@ -119,7 +142,7 @@ export async function renameMeetingNote(id: string, title: string): Promise<Acti
 
 /** Recording is over: claim the meeting and write the notes in the background. */
 export async function endMeetingNote(id: string): Promise<ActionResult> {
-  await requireRecorder();
+  await requireOwner(id);
   const res = await actionResult(async () => {
     const pieces = await prisma.meetingNotePiece.count({ where: { meetingNoteId: id } });
     if (pieces === 0) throw new ActionError("Nothing was recorded yet.");
@@ -136,7 +159,7 @@ export async function endMeetingNote(id: string): Promise<ActionResult> {
 
 /** Try again after a failure, or after a restart cut the work short. */
 export async function retryMeetingNote(id: string): Promise<ActionResult> {
-  await requireRecorder();
+  await requireOwner(id);
   const res = await actionResult(async () => {
     const claimed = await prisma.meetingNote.updateMany({
       where: {
@@ -157,7 +180,7 @@ export async function retryMeetingNote(id: string): Promise<ActionResult> {
 
 /** Write the notes again from the transcript. Undelegated to-dos are replaced. */
 export async function regenerateMeetingNotes(id: string): Promise<ActionResult> {
-  await requireRecorder();
+  await requireOwner(id);
   const res = await actionResult(async () => {
     const claimed = await prisma.meetingNote.updateMany({
       where: { id, status: "READY" },
@@ -175,7 +198,7 @@ export async function saveMeetingReport(
   id: string,
   report: MeetingReport,
 ): Promise<ActionResult> {
-  await requireRecorder();
+  await requireOwner(id);
   const res = await actionResult(async () => {
     let clean: MeetingReport;
     try {
@@ -202,7 +225,7 @@ function parseDue(due: string | null | undefined): Date | null {
 }
 
 export async function addMeetingTodo(id: string, title: string): Promise<ActionResult> {
-  await requireRecorder();
+  await requireOwner(id);
   const res = await actionResult(async () => {
     const clean = title.trim().slice(0, 300);
     if (!clean) throw new ActionError("Write the to-do first.");
@@ -224,18 +247,18 @@ export async function updateMeetingTodo(
   todoId: string,
   data: { title: string; due: string | null; suggestedUserId: string | null },
 ): Promise<ActionResult> {
-  await requireRecorder();
-  let meetingId: string | undefined;
+  const owner = await requireTodoOwner(todoId);
+  if (!owner) return { ok: false, error: "That to-do is gone." };
+  const meetingId = owner.meetingId;
   const res = await actionResult(async () => {
     const title = data.title.trim().slice(0, 300);
     if (!title) throw new ActionError("A to-do needs a title.");
     const todo = await prisma.meetingNoteTodo.findUnique({
       where: { id: todoId },
-      select: { meetingNoteId: true, assignedTaskId: true },
+      select: { assignedTaskId: true },
     });
     if (!todo) throw new ActionError("That to-do is gone.");
     if (todo.assignedTaskId) throw new ActionError("It's already been delegated.");
-    meetingId = todo.meetingNoteId;
     await prisma.meetingNoteTodo.update({
       where: { id: todoId },
       data: { title, due: parseDue(data.due), suggestedUserId: data.suggestedUserId || null },
@@ -246,21 +269,19 @@ export async function updateMeetingTodo(
 }
 
 export async function deleteMeetingTodo(todoId: string): Promise<ActionResult> {
-  await requireRecorder();
-  const todo = await prisma.meetingNoteTodo.findUnique({
-    where: { id: todoId },
-    select: { meetingNoteId: true },
-  });
+  const owner = await requireTodoOwner(todoId);
+  if (!owner) return { ok: true }; // already gone
   // Deleting a delegated to-do only drops the row; the task stays assigned.
   await prisma.meetingNoteTodo.deleteMany({ where: { id: todoId } });
-  refresh(todo?.meetingNoteId);
+  refresh(owner.meetingId);
   return { ok: true };
 }
 
 /**
  * Delegate a to-do: assign it to someone as a weekly task (the same kind the
- * dashboard's Assign creates, with the same permission check), notify them,
- * and link the task to the to-do so it can't be delegated twice.
+ * dashboard's Assign creates, with the same permission check: admins may
+ * assign to anyone, a lead to their members, nobody else to anyone), notify
+ * them, and link the task to the to-do so it can't be delegated twice.
  */
 export async function delegateMeetingTodo(
   todoId: string,
@@ -268,11 +289,16 @@ export async function delegateMeetingTodo(
   title: string,
   due: string | null,
 ): Promise<ActionResult> {
-  const { session, userId } = await requireRecorder();
+  const owner = await requireTodoOwner(todoId);
+  if (!owner) return { ok: false, error: "That to-do is gone." };
+  const { session, userId } = owner;
   let meetingId: string | undefined;
   const res = await actionResult(async () => {
     if (!assigneeId) throw new ActionError("Pick who it goes to.");
-    await requireCanManage(session, [assigneeId]);
+    const scope = await manageableUserIds({ id: userId, email: session.user?.email });
+    if (scope !== "all" && !scope.has(assigneeId)) {
+      throw new ActionError("You can only assign to people you manage.");
+    }
     const clean = title.trim().slice(0, 300);
     if (!clean) throw new ActionError("A to-do needs a title.");
     const deadline = parseDue(due);
@@ -324,7 +350,7 @@ export async function delegateMeetingTodo(
 
 /** Email the notes to every attendee and notify the ones on the platform. */
 export async function sendMeetingNotes(id: string): Promise<ActionResult> {
-  await requireRecorder();
+  await requireOwner(id);
   const res = await actionResult(async () => {
     const m = await prisma.meetingNote.findUnique({
       where: { id },
@@ -394,7 +420,7 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
 }
 
 export async function deleteMeetingNote(id: string): Promise<ActionResult> {
-  await requireRecorder();
+  await requireOwner(id);
   await prisma.meetingNote.deleteMany({ where: { id } });
   refresh();
   return { ok: true };

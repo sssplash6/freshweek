@@ -6,7 +6,7 @@ import { assertApproved } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
 import { formatDateTimeTz } from "@/lib/dates";
 import { formatDuration, readReport } from "@/lib/meetingNotes";
-import { canRecordMeetings } from "@/lib/meetingNotesJobs";
+import { visibleMeetingsWhere } from "@/lib/meetingNotesJobs";
 import { openRouterConfigured } from "@/lib/openrouter";
 import { BackLink } from "@/app/_components/BackLink";
 
@@ -24,24 +24,23 @@ const STATUS: Record<string, { label: string; className: string }> = {
 };
 
 /**
- * The meeting archive. Admins see every meeting and can start a new one;
- * everyone else sees the meetings they attended whose notes were sent.
+ * The meeting archive, by presence: the meetings you recorded, and the ones
+ * you attended once their notes were sent. Anyone can start a new one.
  */
 export default async function MeetingsPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/signin");
   await assertApproved(session.user);
-  const admin = canRecordMeetings(session.user.email);
+  const me = session.user.id;
 
   const meetings = await prisma.meetingNote.findMany({
-    where: admin
-      ? {}
-      : { sentAt: { not: null }, attendees: { some: { userId: session.user.id } } },
+    where: visibleMeetingsWhere(me),
     orderBy: { createdAt: "desc" },
     take: LIMIT,
     select: {
       id: true,
       title: true,
+      createdById: true,
       status: true,
       report: true,
       durationMs: true,
@@ -50,7 +49,6 @@ export default async function MeetingsPage() {
       _count: { select: { attendees: true, todos: true } },
     },
   });
-  if (!admin && meetings.length === 0) redirect("/dashboard");
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -58,25 +56,22 @@ export default async function MeetingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-ink">Meetings</h1>
           <p className="mt-1 text-sm text-muted-fg">
-            {admin
-              ? "Record a meeting and get English notes with to-dos you can assign. Every meeting stays here."
-              : "Notes from the meetings you were in."}
+            Record a meeting and get English notes with to-dos. You see the meetings you
+            recorded and the ones you were in.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {admin && (
-            <Link
-              href="/meetings/new"
-              className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
-            >
-              New meeting
-            </Link>
-          )}
+          <Link
+            href="/meetings/new"
+            className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
+          >
+            New meeting
+          </Link>
           <BackLink href="/dashboard" label="Dashboard" />
         </div>
       </header>
 
-      {admin && !openRouterConfigured() && (
+      {!openRouterConfigured() && (
         <p className="mb-4 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-ink">
           Transcription isn&apos;t set up on this server (OPENROUTER_API_KEY is missing), so
           recordings can&apos;t be turned into notes yet.
@@ -113,7 +108,7 @@ export default async function MeetingsPage() {
                     <p className="truncate text-sm font-semibold text-ink">{title}</p>
                     <p className="mt-0.5 text-xs text-muted-fg">{meta.join(" · ")}</p>
                   </div>
-                  {admin && (
+                  {m.createdById === me && (
                     <span
                       className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${status.className}`}
                     >

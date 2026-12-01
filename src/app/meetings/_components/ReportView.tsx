@@ -23,7 +23,7 @@ const LISTS = [
   ["openQuestions", "Open questions"],
 ] as const;
 
-/** The written notes, with the admin's edit / send / rewrite / delete. */
+/** The written notes, with the recorder's edit / send / rewrite / delete. */
 export function ReportView({
   meetingId,
   title,
