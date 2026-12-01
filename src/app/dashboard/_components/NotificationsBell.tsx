@@ -81,30 +81,33 @@ export function NotificationsBell({
             </span>
           </div>
 
-          {updates.length === 0 ? (
-            <p className="px-4 py-3 text-xs text-muted-fg">
-              Nothing new in the last 48 hours.
-            </p>
-          ) : (
-            <ul className="max-h-80 overflow-y-auto px-4 py-2">
-              {updates.map((u) => (
-                <UpdateRow key={u.id} update={u} />
-              ))}
-            </ul>
-          )}
-
-          {olderUnread.length > 0 && (
-            <div className="border-t border-line px-4 py-2">
-              <p className="py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
-                Earlier unread
+          {/* One scroll area for both lists, so the dropdown never outgrows the screen. */}
+          <div className="max-h-96 overflow-y-auto px-4 pb-2">
+            {updates.length === 0 ? (
+              <p className="py-2 text-xs text-muted-fg">
+                Nothing new in the last 48 hours.
               </p>
+            ) : (
               <ul>
-                {olderUnread.map((u) => (
+                {updates.map((u) => (
                   <UpdateRow key={u.id} update={u} />
                 ))}
               </ul>
-            </div>
-          )}
+            )}
+
+            {olderUnread.length > 0 && (
+              <>
+                <p className="mt-2 border-t border-line pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+                  Earlier unread
+                </p>
+                <ul>
+                  {olderUnread.map((u) => (
+                    <UpdateRow key={u.id} update={u} />
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
 
           <div className="flex items-stretch gap-1 border-t border-line p-1">
             {unreadCount > 0 && (
@@ -131,24 +134,24 @@ export function NotificationsBell({
   );
 }
 
-/** One notification line: type dot, message (bold while unread), timestamp. */
+/** One notification line: type dot, message clamped to two lines, timestamp below. */
 function UpdateRow({ update: u }: { update: UpdateView }) {
   return (
-    <li className="flex items-baseline gap-2 py-1 text-xs">
+    <li className="flex items-start gap-2 py-1.5 text-xs" title={u.message}>
       <span
-        className={`h-1.5 w-1.5 shrink-0 translate-y-px rounded-full ${NOTIFICATION_DOT[u.type]}`}
+        className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${NOTIFICATION_DOT[u.type]}`}
         aria-hidden="true"
       />
-      <span
-        className={`min-w-0 flex-1 break-words text-ink ${
-          u.unread ? "font-semibold" : ""
-        }`}
-      >
-        {u.message}
-        <span className="font-normal text-muted-fg">
-          {` · ${u.dateLabel}`}
-        </span>
-      </span>
+      <div className="min-w-0 flex-1">
+        <p
+          className={`line-clamp-2 break-words leading-snug ${
+            u.unread ? "font-medium text-ink" : "text-muted-fg"
+          }`}
+        >
+          {u.message}
+        </p>
+        <p className="mt-0.5 text-[11px] text-muted-fg">{u.dateLabel}</p>
+      </div>
     </li>
   );
 }
