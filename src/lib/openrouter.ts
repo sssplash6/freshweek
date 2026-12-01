@@ -20,12 +20,33 @@ const NOTES_MODEL =
 
 /** An OpenRouter refusal; `status` tells a bad request (4xx) from an outage. */
 export class OpenRouterError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
+  readonly status: number;
+  constructor(message: string, status: number) {
     super(message);
     this.name = "OpenRouterError";
+    this.status = status;
+  }
+}
+
+// OpenRouter holds back credit for every request in flight, so a burst (a
+// backlog of pieces at End, several meetings at once) can be refused with
+// 402 while one at a time would go through: seen in the 2026-12-01 stress
+// test. Transcriptions queue for a slot instead.
+// ponytail: per-process limit; the app runs as one process.
+const MAX_TRANSCRIBING = 2;
+let transcribing = 0;
+const waiting: (() => void)[] = [];
+
+async function inSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (transcribing < MAX_TRANSCRIBING) transcribing++;
+  else await new Promise<void>((resolve) => waiting.push(resolve));
+  try {
+    return await fn();
+  } finally {
+    // Hand the slot straight to the next in line, or give it back.
+    const next = waiting.shift();
+    if (next) next();
+    else transcribing--;
   }
 }
 
@@ -94,13 +115,15 @@ export async function transcribeAudio(
       180_000,
     ).then((j) => String(j.text ?? "").trim());
 
-  try {
-    return await call(TRANSCRIBE_MODEL);
-  } catch (e) {
-    if (TRANSCRIBE_MODEL === TRANSCRIBE_FALLBACK) throw e;
-    console.error("transcribeAudio: primary model failed, trying fallback", e);
-    return call(TRANSCRIBE_FALLBACK);
-  }
+  return inSlot(async () => {
+    try {
+      return await call(TRANSCRIBE_MODEL);
+    } catch (e) {
+      if (TRANSCRIBE_MODEL === TRANSCRIBE_FALLBACK) throw e;
+      console.error("transcribeAudio: primary model failed, trying fallback", e);
+      return call(TRANSCRIBE_FALLBACK);
+    }
+  });
 }
 
 /**
