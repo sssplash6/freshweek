@@ -19,8 +19,9 @@ export const metadata: Metadata = { title: "Meeting" };
 /**
  * One meeting, whatever stage it's at: the recorder while it's being
  * recorded, progress while the notes are written, then the notes with their
- * to-dos and the transcript. Whoever recorded it manages it; attendees read
- * the notes once they were sent; nobody else, admins included, gets in.
+ * to-dos and the transcript. Whoever recorded it runs it; everyone on its
+ * attendee list reads and edits the notes and to-dos once they're written;
+ * nobody else, admins included, gets in.
  */
 export default async function MeetingPage({
   params,
@@ -72,11 +73,9 @@ export default async function MeetingPage({
   if (!m) notFound();
 
   const people = await meetingPeople();
-  // Who the recorder may delegate a to-do to: the same rule as Assign on the
+  // Who this viewer may delegate a to-do to: the same rule as Assign on the
   // dashboard (admins anyone, a lead their members, everyone else nobody).
-  const scope = isOwner
-    ? await manageableUserIds({ id: session.user.id, email: session.user.email })
-    : new Set<string>();
+  const scope = await manageableUserIds({ id: session.user.id, email: session.user.email });
   const assignable = scope === "all" ? people : people.filter((p) => scope.has(p.id));
   const report = readReport(m.report);
   const title = m.title ?? report?.title ?? "Untitled meeting";
@@ -173,7 +172,9 @@ export default async function MeetingPage({
             meetingId={id}
             title={title}
             report={report}
-            canEdit={isOwner}
+            version={m.updatedAt.toISOString()}
+            canEdit
+            canManage={isOwner}
             sentAtLabel={m.sentAt ? formatDateTimeTz(m.sentAt) : null}
             recipients={m.attendees.length}
           />
@@ -183,7 +184,7 @@ export default async function MeetingPage({
             todos={todos}
             people={people}
             assignable={assignable}
-            canEdit={isOwner}
+            canEdit
           />
         </div>
       )}

@@ -1,8 +1,9 @@
 "use server";
 
-// Meeting notes: everything the person who recorded a meeting does to it
-// besides uploading audio (that is the route handler under /api/meeting-notes).
-// Anyone on the platform may record; only the recorder manages a meeting.
+// Meeting notes: everything done to a meeting besides uploading audio (that is
+// the route handler under /api/meeting-notes). Anyone on the platform may
+// record. Whoever recorded a meeting runs it (attendees, sending, rewriting,
+// deleting); everyone in it may edit the notes and the to-dos.
 // Expected refusals come back as { ok: false, error } so the page can show them.
 
 import { after } from "next/server";
@@ -23,7 +24,7 @@ import {
   readReport,
   type MeetingReport,
 } from "@/lib/meetingNotes";
-import { STALE_MS, processMeeting } from "@/lib/meetingNotesJobs";
+import { STALE_MS, meetingAccess, processMeeting } from "@/lib/meetingNotesJobs";
 
 // Limits that keep an open feature from becoming a mailer or a transcription
 // bill: every approved account can record, so caps stand in for the admin
@@ -54,8 +55,15 @@ async function requireOwner(meetingId: string) {
   return me;
 }
 
+/** The recorder or anyone on the attendee list, once the notes exist. */
+async function requireMember(meetingId: string) {
+  const me = await requireUser();
+  if (!(await meetingAccess(me.userId, meetingId))) throw new Error("Not authorized");
+  return me;
+}
+
 /** The same, reached through one of the meeting's to-dos (null if it's gone). */
-async function requireTodoOwner(todoId: string) {
+async function requireTodoMember(todoId: string) {
   const todo = await prisma.meetingNoteTodo.findUnique({
     where: { id: todoId },
     select: { meetingNoteId: true },
@@ -64,7 +72,7 @@ async function requireTodoOwner(todoId: string) {
     await requireUser();
     return null;
   }
-  return { ...(await requireOwner(todo.meetingNoteId)), meetingId: todo.meetingNoteId };
+  return { ...(await requireMember(todo.meetingNoteId)), meetingId: todo.meetingNoteId };
 }
 
 function refresh(id?: string) {
@@ -158,7 +166,7 @@ export async function setMeetingAttendees(
 }
 
 export async function renameMeetingNote(id: string, title: string): Promise<ActionResult> {
-  await requireOwner(id);
+  await requireMember(id);
   await prisma.meetingNote.update({
     where: { id },
     data: { title: title.trim().slice(0, 120) || null },
@@ -220,12 +228,17 @@ export async function regenerateMeetingNotes(id: string): Promise<ActionResult> 
   return res;
 }
 
-/** Save hand edits to the notes. */
+/**
+ * Save hand edits to the notes. `version` is the updatedAt the editor opened
+ * (ISO): several people may edit, and a save over someone else's newer one
+ * is refused instead of silently discarding it.
+ */
 export async function saveMeetingReport(
   id: string,
   report: MeetingReport,
+  version: string,
 ): Promise<ActionResult> {
-  await requireOwner(id);
+  await requireMember(id);
   const res = await actionResult(async () => {
     let clean: MeetingReport;
     try {
@@ -234,10 +247,14 @@ export async function saveMeetingReport(
       throw new ActionError("Keep at least a summary or one discussion topic.");
     }
     const updated = await prisma.meetingNote.updateMany({
-      where: { id, status: "READY" },
+      where: { id, status: "READY", updatedAt: new Date(version) },
       data: { report: clean },
     });
-    if (updated.count === 0) throw new ActionError("These notes are being rewritten. Try again shortly.");
+    if (updated.count === 0) {
+      throw new ActionError(
+        "Someone changed these notes while you were editing. Copy your changes, reload the page and edit again.",
+      );
+    }
   });
   refresh(id);
   return res;
@@ -252,7 +269,7 @@ function parseDue(due: string | null | undefined): Date | null {
 }
 
 export async function addMeetingTodo(id: string, title: string): Promise<ActionResult> {
-  await requireOwner(id);
+  await requireMember(id);
   const res = await actionResult(async () => {
     const clean = title.trim().slice(0, 300);
     if (!clean) throw new ActionError("Write the to-do first.");
@@ -274,7 +291,7 @@ export async function updateMeetingTodo(
   todoId: string,
   data: { title: string; due: string | null; suggestedUserId: string | null },
 ): Promise<ActionResult> {
-  const owner = await requireTodoOwner(todoId);
+  const owner = await requireTodoMember(todoId);
   if (!owner) return { ok: false, error: "That to-do is gone." };
   const meetingId = owner.meetingId;
   const res = await actionResult(async () => {
@@ -296,7 +313,7 @@ export async function updateMeetingTodo(
 }
 
 export async function deleteMeetingTodo(todoId: string): Promise<ActionResult> {
-  const owner = await requireTodoOwner(todoId);
+  const owner = await requireTodoMember(todoId);
   if (!owner) return { ok: true }; // already gone
   // Deleting a delegated to-do only drops the row; the task stays assigned.
   await prisma.meetingNoteTodo.deleteMany({ where: { id: todoId } });
@@ -316,7 +333,7 @@ export async function delegateMeetingTodo(
   title: string,
   due: string | null,
 ): Promise<ActionResult> {
-  const owner = await requireTodoOwner(todoId);
+  const owner = await requireTodoMember(todoId);
   if (!owner) return { ok: false, error: "That to-do is gone." };
   const { session, userId } = owner;
   let meetingId: string | undefined;

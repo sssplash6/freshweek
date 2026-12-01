@@ -23,19 +23,27 @@ const LISTS = [
   ["openQuestions", "Open questions"],
 ] as const;
 
-/** The written notes, with the recorder's edit / send / rewrite / delete. */
+/**
+ * The written notes. Everyone in the meeting may edit them (`canEdit`); only
+ * whoever recorded it sends, rewrites or deletes (`canManage`). `version` is
+ * the row's updatedAt, so a save over someone else's newer edit is refused.
+ */
 export function ReportView({
   meetingId,
   title,
   report,
+  version,
   canEdit,
+  canManage,
   sentAtLabel,
   recipients,
 }: {
   meetingId: string;
   title: string;
   report: MeetingReport;
+  version: string;
   canEdit: boolean;
+  canManage: boolean;
   sentAtLabel: string | null;
   recipients: number;
 }) {
@@ -67,7 +75,7 @@ export function ReportView({
     };
     run(
       async () => {
-        const saved = await saveMeetingReport(meetingId, next);
+        const saved = await saveMeetingReport(meetingId, next, version);
         if (!saved.ok || draft.title.trim() === title) return saved;
         return renameMeetingNote(meetingId, draft.title);
       },
@@ -142,6 +150,7 @@ export function ReportView({
     <div className="space-y-6">
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
+          {canManage && (
           <button
             type="button"
             disabled={pending}
@@ -158,6 +167,7 @@ export function ReportView({
           >
             {sentAtLabel ? "Send again" : "Send to attendees"}
           </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -168,7 +178,7 @@ export function ReportView({
           >
             Edit notes
           </button>
-          {confirm === "rewrite" ? (
+          {!canManage ? null : confirm === "rewrite" ? (
             <ConfirmPair
               label="Rewrite from the transcript? Your edits and unassigned to-dos are replaced."
               go="Rewrite"
@@ -205,7 +215,7 @@ export function ReportView({
           )}
         </div>
       )}
-      {canEdit && (message || sentAtLabel) && (
+      {canEdit && (message || (canManage && sentAtLabel)) && (
         <p className={`-mt-3 text-xs ${message?.bad ? "text-red-600" : "text-muted-fg"}`}>
           {message?.text ?? `Last sent ${sentAtLabel}.`}
         </p>

@@ -40,8 +40,8 @@ export function isStale(status: string, updatedAt: Date): boolean {
 /**
  * What this person may do with one meeting, by presence: "owner" for whoever
  * recorded it (manages everything), "attendee" for someone on its list (reads
- * it once the notes were sent), null for everyone else, admins included (the
- * page 404s). Anyone on the platform may record a meeting of their own.
+ * and edits the notes and to-dos once they're written), null for everyone
+ * else, admins included (the page 404s). Anyone may record a meeting.
  */
 export async function meetingAccess(
   userId: string,
@@ -51,21 +51,26 @@ export async function meetingAccess(
     where: { id: meetingNoteId },
     select: {
       createdById: true,
+      status: true,
       sentAt: true,
       attendees: { where: { userId }, select: { id: true } },
     },
   });
   if (!m) return null;
   if (m.createdById === userId) return "owner";
-  return m.sentAt && m.attendees.length > 0 ? "attendee" : null;
+  const written = m.status === "READY" || m.sentAt != null;
+  return written && m.attendees.length > 0 ? "attendee" : null;
 }
 
-/** The meetings this person may open: their own, and sent ones they attended. */
+/** The meetings this person may open: their own, and written ones they attended. */
 export function visibleMeetingsWhere(userId: string) {
   return {
     OR: [
       { createdById: userId },
-      { sentAt: { not: null }, attendees: { some: { userId } } },
+      {
+        attendees: { some: { userId } },
+        OR: [{ status: "READY" as const }, { sentAt: { not: null } }],
+      },
     ],
   };
 }
