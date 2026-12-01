@@ -1,0 +1,280 @@
+// Server-only: the database side of meeting notes. Who may record and read,
+// transcribing an uploaded piece, and the end-of-meeting pass that turns the
+// transcript into notes and to-dos.
+//
+// Both jobs run in `after()`, inside the web process, so a restart (every
+// deploy) can cut one short. They are written to be re-run: a piece keeps its
+// audio until its transcript is saved, and the end pass only transcribes what
+// is still missing. A meeting stuck in PROCESSING past STALE_MS can be retried.
+
+import { prisma } from "@/lib/prisma";
+import { isAdmin } from "@/lib/admin";
+import { isCompanyEmail } from "@/lib/company";
+import { notify } from "@/lib/notifications";
+import { chatJson, isRejected, transcribeAudio } from "@/lib/openrouter";
+import {
+  REPORT_SCHEMA,
+  audioFormat,
+  matchOwner,
+  notesPrompt,
+  parseAiReport,
+} from "@/lib/meetingNotes";
+
+/** Below this a piece is a bare file header: nothing was captured. */
+const EMPTY_PIECE_BYTES = 1024;
+
+/** Marks a piece both models refused as unreadable; it is left out of the notes. */
+export const UNREADABLE = "Unreadable audio, left out of the notes.";
+
+/** How long PROCESSING may sit untouched before it counts as interrupted. */
+export const STALE_MS = 10 * 60 * 1000;
+
+/** A PROCESSING meeting nobody has touched for STALE_MS was cut short. */
+export function isStale(status: string, updatedAt: Date): boolean {
+  return status === "PROCESSING" && Date.now() - updatedAt.getTime() > STALE_MS;
+}
+
+/** Recording, editing and delegating are admin powers. */
+export function canRecordMeetings(email: string | null | undefined): boolean {
+  return isAdmin(email);
+}
+
+/**
+ * What this person may do with one meeting: "admin" (everything), "attendee"
+ * (read it, once the notes were sent), or null (nothing; the page 404s).
+ */
+export async function meetingAccess(
+  user: { id: string; email?: string | null },
+  meetingNoteId: string,
+): Promise<"admin" | "attendee" | null> {
+  if (canRecordMeetings(user.email)) return "admin";
+  const row = await prisma.meetingNoteAttendee.findFirst({
+    where: { meetingNoteId, userId: user.id, meetingNote: { sentAt: { not: null } } },
+    select: { id: true },
+  });
+  return row ? "attendee" : null;
+}
+
+/** Whether to show the Meetings link: admins, and anyone sent notes. */
+export async function showMeetingsNav(user: {
+  id: string;
+  email?: string | null;
+}): Promise<boolean> {
+  if (canRecordMeetings(user.email)) return true;
+  const row = await prisma.meetingNoteAttendee.findFirst({
+    where: { userId: user.id, meetingNote: { sentAt: { not: null } } },
+    select: { id: true },
+  });
+  return !!row;
+}
+
+/** Everyone who can be named in a meeting: approved accounts with a name. */
+export async function meetingPeople() {
+  const users = await prisma.user.findMany({
+    where: { name: { not: null } },
+    select: { id: true, name: true, email: true, approvedAt: true },
+    orderBy: { name: "asc" },
+  });
+  return users
+    .filter((u) => u.approvedAt != null || isCompanyEmail(u.email))
+    .map((u) => ({ id: u.id, name: u.name!, email: u.email }));
+}
+
+/** Attendee names (people) and emails (guests), for prompts and key terms. */
+async function attendeeInfo(meetingNoteId: string) {
+  const rows = await prisma.meetingNoteAttendee.findMany({
+    where: { meetingNoteId },
+    select: { email: true, user: { select: { id: true, name: true } } },
+  });
+  return {
+    users: rows.flatMap((r) => (r.user ? [r.user] : [])),
+    guests: rows.flatMap((r) => (r.email ? [r.email] : [])),
+  };
+}
+
+/**
+ * Transcribe one stored piece, if it still needs it. Saves the text and drops
+ * the audio in the same write; on failure records the error and keeps the
+ * audio for a retry. Returns whether the piece now has a transcript.
+ */
+export async function transcribePiece(pieceId: string): Promise<boolean> {
+  const piece = await prisma.meetingNotePiece.findUnique({
+    where: { id: pieceId },
+    select: {
+      meetingNoteId: true,
+      mimeType: true,
+      audio: true,
+      transcript: true,
+    },
+  });
+  if (!piece) return false;
+  if (piece.transcript != null) return true;
+
+  const format = audioFormat(piece.mimeType);
+  if (!piece.audio || !format) {
+    await prisma.meetingNotePiece.update({
+      where: { id: pieceId },
+      data: { error: piece.audio ? "Unsupported audio format." : "Audio missing." },
+    });
+    return false;
+  }
+
+  if (piece.audio.length < EMPTY_PIECE_BYTES) {
+    await prisma.meetingNotePiece.update({
+      where: { id: pieceId },
+      data: { transcript: "", audio: null, error: null },
+    });
+    return true;
+  }
+
+  try {
+    const [{ users }, everyone] = await Promise.all([
+      attendeeInfo(piece.meetingNoteId),
+      meetingPeople(),
+    ]);
+    const names = [
+      ...users.map((u) => u.name ?? ""),
+      ...everyone.map((u) => u.name),
+      "Freshman Academy",
+      "FreshWeek",
+    ];
+    const text = await transcribeAudio(piece.audio, format, names);
+    await prisma.meetingNotePiece.update({
+      where: { id: pieceId },
+      data: { transcript: text, audio: null, error: null },
+    });
+    return true;
+  } catch (e) {
+    console.error(`transcribePiece ${pieceId} failed`, e);
+    if (isRejected(e)) {
+      // Both models refused this file as such; retrying can't change that, so
+      // the meeting goes on without it and the page says a part is missing.
+      await prisma.meetingNotePiece.update({
+        where: { id: pieceId },
+        data: { transcript: "", error: UNREADABLE },
+      });
+      return true;
+    }
+    await prisma.meetingNotePiece.update({
+      where: { id: pieceId },
+      data: { error: String(e instanceof Error ? e.message : e).slice(0, 500) },
+    });
+    return false;
+  }
+}
+
+/** "Tuesday, 2026-12-01" for the meeting's Tashkent calendar day. */
+function meetingDay(at: Date): string {
+  const tash = new Date(at.getTime() + 5 * 3_600_000);
+  const weekday = tash.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  return `${weekday}, ${tash.toISOString().slice(0, 10)}`;
+}
+
+async function fail(id: string, error: string) {
+  await prisma.meetingNote.update({
+    where: { id },
+    data: { status: "FAILED", error: error.slice(0, 500) },
+  });
+}
+
+/**
+ * The end-of-meeting pass, for a meeting already claimed as PROCESSING:
+ * transcribe what is missing, write the notes, replace the to-dos nobody has
+ * delegated yet (delegated ones stay), mark it READY and tell its recorder.
+ */
+export async function processMeeting(id: string): Promise<void> {
+  try {
+    const pieces = await prisma.meetingNotePiece.findMany({
+      where: { meetingNoteId: id },
+      orderBy: { seq: "asc" },
+      select: { id: true, transcript: true },
+    });
+    if (pieces.length === 0) return fail(id, "Nothing was recorded.");
+
+    for (const [i, p] of pieces.entries()) {
+      if (p.transcript != null) continue;
+      const ok = (await transcribePiece(p.id)) || (await transcribePiece(p.id));
+      if (!ok) {
+        return fail(
+          id,
+          `Couldn't transcribe part ${i + 1} of ${pieces.length}. Its audio is kept, so Retry picks up from there.`,
+        );
+      }
+      // Touch the row so a long backlog doesn't look stalled.
+      await prisma.meetingNote.update({ where: { id }, data: { error: null } });
+    }
+
+    const texts = await prisma.meetingNotePiece.findMany({
+      where: { meetingNoteId: id },
+      orderBy: { seq: "asc" },
+      select: { transcript: true },
+    });
+    const transcript = texts
+      .map((t) => t.transcript?.trim() ?? "")
+      .filter(Boolean)
+      .join("\n\n");
+    if (!transcript) return fail(id, "No speech was picked up in the recording.");
+
+    const meeting = await prisma.meetingNote.findUniqueOrThrow({
+      where: { id },
+      select: { createdAt: true, createdById: true, title: true },
+    });
+    const [{ users, guests }, everyone] = await Promise.all([
+      attendeeInfo(id),
+      meetingPeople(),
+    ]);
+    const prompt = notesPrompt({
+      transcript,
+      attendees: [...users.map((u) => u.name ?? "").filter(Boolean), ...guests],
+      meetingDay: meetingDay(meeting.createdAt),
+    });
+    const ask = () =>
+      chatJson({ ...prompt, schemaName: "meeting_notes", schema: REPORT_SCHEMA }).then(
+        parseAiReport,
+      );
+    const { report, todos } = await ask().catch((e) => {
+      console.error(`processMeeting ${id}: notes attempt 1 failed`, e);
+      return ask();
+    });
+
+    await prisma.$transaction(async (tx) => {
+      const kept = await tx.meetingNoteTodo.findMany({
+        where: { meetingNoteId: id, assignedTaskId: { not: null } },
+        select: { title: true },
+      });
+      const keptTitles = new Set(kept.map((k) => k.title.trim().toLowerCase()));
+      await tx.meetingNoteTodo.deleteMany({
+        where: { meetingNoteId: id, assignedTaskId: null },
+      });
+      const fresh = todos.filter((t) => !keptTitles.has(t.task.toLowerCase()));
+      await tx.meetingNoteTodo.createMany({
+        data: fresh.map((t, i) => ({
+          meetingNoteId: id,
+          position: kept.length + i,
+          title: t.task,
+          ownerName: t.owner || null,
+          suggestedUserId: matchOwner(t.owner, users, everyone),
+          due: t.due ? new Date(`${t.due}T00:00:00Z`) : null,
+        })),
+      });
+      await tx.meetingNote.update({
+        where: { id },
+        data: { report, status: "READY", error: null },
+      });
+      if (meeting.createdById) {
+        await notify(
+          tx,
+          meeting.createdById,
+          "MEETING",
+          `Notes are ready for "${meeting.title ?? report.title}". Review them on the Meetings page and send them to the attendees.`,
+        );
+      }
+    });
+  } catch (e) {
+    console.error(`processMeeting ${id} failed`, e);
+    await fail(
+      id,
+      `Couldn't write the notes: ${e instanceof Error ? e.message : String(e)}`,
+    ).catch(() => {});
+  }
+}

@@ -9,6 +9,7 @@ export type NotificationType =
   | "REPORT"
   | "PAYROLL"
   | "MARKETING"
+  | "MEETING"
   | "OTHER";
 
 // Dot color per type, shared by the bell dropdown and the notifications page:
@@ -23,5 +24,7 @@ export const NOTIFICATION_DOT: Record<NotificationType, string> = {
   REPORT: "bg-brand",
   PAYROLL: "bg-accent",
   MARKETING: "bg-amber-500",
+  // Meeting notes ready or sent: something to read, like a report.
+  MEETING: "bg-brand",
   OTHER: "bg-line",
 };

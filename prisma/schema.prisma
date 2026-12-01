@@ -167,6 +167,10 @@ model User {
   reportsClosed   ColleagueReport[] @relation("ReportsClosed")
   reportedIn      ColleagueReportSubject[]
 
+  meetingNotesCreated   MeetingNote[]
+  meetingNotesAttended  MeetingNoteAttendee[]
+  meetingTodosSuggested MeetingNoteTodo[] @relation("MeetingTodoSuggested")
+
   // The signup queue reads waiting accounts by the department they named.
   @@index([requestedDepartmentId])
 }
@@ -353,6 +357,9 @@ model AssignedTask {
   user       User  @relation("AssignedReceived", fields: [userId], references: [id], onDelete: Cascade)
   assignedBy User? @relation("AssignedIssued", fields: [assignedById], references: [id], onDelete: SetNull)
 
+  // The meeting to-do this task was delegated from, if any.
+  meetingTodo MeetingNoteTodo?
+
   @@index([userId])
 }
 
@@ -364,6 +371,7 @@ enum NotificationType {
   REPORT
   PAYROLL
   MARKETING
+  MEETING
   OTHER
 }
 
@@ -1274,4 +1282,106 @@ model PayrollHoursAdjustment {
   decidedBy   User?             @relation("HoursAdjustmentDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
 
   @@index([submissionId, status])
+}
+
+// ----- Meeting notes -----
+//
+// A meeting recorded in the browser and turned into notes: the admin picks
+// who is present (platform people and/or guest emails, both optional), records,
+// and the audio becomes a transcript and then an English report with to-dos
+// the admin can delegate as AssignedTasks. Unrelated to `Meeting` above, which
+// is the Monday sync's attendance slot that fines key off: nothing here ever
+// writes to Meeting or Attendance.
+
+enum MeetingNoteStatus {
+  RECORDING // audio pieces still arriving
+  PROCESSING // ended: transcribing what is left, then writing the report
+  READY
+  FAILED // see `error`; the admin can retry, nothing is lost
+}
+
+model MeetingNote {
+  id          String            @id @default(cuid())
+  // What the admin typed; null = use the report's suggested title.
+  title       String?
+  createdById String?
+  status      MeetingNoteStatus @default(RECORDING)
+  error       String?
+  // Recorded time (pauses excluded): the sum of the pieces' durations.
+  durationMs  Int               @default(0)
+  // Structured notes (see lib/meetingNotes.ts MeetingReport), null until READY.
+  report      Json?
+  // When the notes were last emailed to the attendees. Attendees who aren't
+  // admins only see a meeting once this is set (admins review first).
+  sentAt      DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  attendees MeetingNoteAttendee[]
+  pieces    MeetingNotePiece[]
+  todos     MeetingNoteTodo[]
+
+  @@index([createdAt])
+}
+
+// Who was present: a platform account (userId) or a guest (email only).
+model MeetingNoteAttendee {
+  id            String   @id @default(cuid())
+  meetingNoteId String
+  userId        String?
+  email         String? // guests only, lowercased
+  createdAt     DateTime @default(now())
+
+  meetingNote MeetingNote @relation(fields: [meetingNoteId], references: [id], onDelete: Cascade)
+  user        User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingNoteId, userId])
+  @@unique([meetingNoteId, email])
+  @@index([userId])
+}
+
+// A few minutes of audio, uploaded while the meeting is still going so a
+// closed tab loses at most the piece in progress. The bytes are dropped as
+// soon as the piece is transcribed (they would otherwise bloat every nightly
+// dump); unique on (meeting, seq) so a retried upload is idempotent.
+model MeetingNotePiece {
+  id            String   @id @default(cuid())
+  meetingNoteId String
+  seq           Int
+  mimeType      String
+  durationMs    Int
+  audio         Bytes?
+  transcript    String?
+  error         String?
+  createdAt     DateTime @default(now())
+
+  meetingNote MeetingNote @relation(fields: [meetingNoteId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingNoteId, seq])
+}
+
+// One action item from the meeting. The report suggests an owner and a due
+// date; an admin confirms and delegates it, which creates an AssignedTask and
+// links it here (unique, so a to-do can't be delegated twice). Deleting that
+// task frees the to-do again.
+model MeetingNoteTodo {
+  id              String    @id @default(cuid())
+  meetingNoteId   String
+  position        Int
+  title           String
+  // The owner as the report heard it ("Doston", a guest's name), and the
+  // platform account it matched, if any.
+  ownerName       String?
+  suggestedUserId String?
+  due             DateTime? // date-only, UTC midnight, like AssignedTask.deadline
+  assignedTaskId  String?   @unique
+  createdAt       DateTime  @default(now())
+
+  meetingNote   MeetingNote   @relation(fields: [meetingNoteId], references: [id], onDelete: Cascade)
+  suggestedUser User?         @relation("MeetingTodoSuggested", fields: [suggestedUserId], references: [id], onDelete: SetNull)
+  assignedTask  AssignedTask? @relation(fields: [assignedTaskId], references: [id], onDelete: SetNull)
+
+  @@index([meetingNoteId, position])
 }

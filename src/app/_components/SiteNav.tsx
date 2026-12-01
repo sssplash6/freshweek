@@ -27,9 +27,12 @@ const HIDDEN = new Set(["/", "/dashboard", "/signin", "/onboarding", "/pending"]
 export function SiteNav({
   showDailyReports = false,
   showMarketing = false,
+  showMeetings = false,
 }: {
   showDailyReports?: boolean;
   showMarketing?: boolean;
+  /** Admins (they record) and anyone who has been sent meeting notes. */
+  showMeetings?: boolean;
 }) {
   const pathname = usePathname();
   if (HIDDEN.has(pathname)) return null;
@@ -40,6 +43,7 @@ export function SiteNav({
       ? [{ href: "/daily-reports", label: "Daily reports" }]
       : []),
     ...(showMarketing ? [{ href: "/marketing", label: "Content plan" }] : []),
+    ...(showMeetings ? [{ href: "/meetings", label: "Meetings" }] : []),
     ...LINKS.slice(1),
   ];
 

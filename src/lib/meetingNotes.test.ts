@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import {
+  audioFormat,
+  isEmail,
+  matchOwner,
+  parseAiReport,
+  textToList,
+  textToTopics,
+  topicsToText,
+} from "./meetingNotes";
+
+const people = [
+  { id: "d1", name: "Doston Rajabov" },
+  { id: "d2", name: "Doston Karimov" },
+  { id: "s1", name: "Shakhzod Akhmedov" },
+  { id: "v1", name: "Valera Kim" },
+  { id: "x", name: null },
+];
+
+describe("matchOwner", () => {
+  it("matches a full name, then a unique first name", () => {
+    expect(matchOwner("Shakhzod Akhmedov", [], people)).toBe("s1");
+    expect(matchOwner("valera", [], people)).toBe("v1");
+  });
+  it("refuses an ambiguous first name unless an attendee settles it", () => {
+    expect(matchOwner("Doston", [], people)).toBeNull();
+    expect(matchOwner("Doston", [people[1]], people)).toBe("d2");
+    expect(matchOwner("Doston Rajabov", [], people)).toBe("d1");
+  });
+  it("returns null for nobody or a stranger", () => {
+    expect(matchOwner("", people, people)).toBeNull();
+    expect(matchOwner("Sanjar", people, people)).toBeNull();
+  });
+});
+
+describe("parseAiReport", () => {
+  it("tidies the model's answer and keeps only real dates", () => {
+    const { report, todos } = parseAiReport({
+      title: "  Weekly  sync ",
+      summary: "We met \u2014 and decided.",
+      topics: [{ title: "Payroll", points: ["Due Thursday", " "] }, { title: "", points: [] }],
+      decisions: ["Move sync", ""],
+      takeaways: [],
+      openQuestions: [42],
+      todos: [
+        { task: "Send report", owner: "Valera", due: "2026-12-03" },
+        { task: "Book room", owner: "", due: "next week" },
+        { task: " ", owner: "x", due: "" },
+      ],
+    });
+    expect(report.title).toBe("Weekly sync");
+    expect(report.summary).toBe("We met, and decided.");
+    expect(report.topics).toEqual([{ title: "Payroll", points: ["Due Thursday"] }]);
+    expect(report.decisions).toEqual(["Move sync"]);
+    expect(report.openQuestions).toEqual([]);
+    expect(todos).toEqual([
+      { task: "Send report", owner: "Valera", due: "2026-12-03" },
+      { task: "Book room", owner: "", due: "" },
+    ]);
+  });
+  it("throws when there is nothing to show", () => {
+    expect(() => parseAiReport({ summary: "", topics: [] })).toThrow();
+    expect(() => parseAiReport(null)).toThrow();
+  });
+});
+
+describe("editing text round trips", () => {
+  it("topics", () => {
+    const topics = [
+      { title: "Payroll", points: ["Send by Thursday", "Check invoices"] },
+      { title: "Sync", points: [] },
+    ];
+    expect(textToTopics(topicsToText(topics))).toEqual(topics);
+    expect(textToTopics("- orphan point\nTitle\n* star point")).toEqual([
+      { title: "", points: ["orphan point"] },
+      { title: "Title", points: ["star point"] },
+    ]);
+  });
+  it("lists", () => {
+    expect(textToList("- one\n\n\u2022 two\nthree ")).toEqual(["one", "two", "three"]);
+  });
+});
+
+describe("small helpers", () => {
+  it("maps recorder MIME types to transcription formats", () => {
+    expect(audioFormat("audio/webm;codecs=opus")).toBe("webm");
+    expect(audioFormat("audio/mp4")).toBe("m4a");
+    expect(audioFormat("video/webm")).toBeNull();
+  });
+  it("checks guest emails", () => {
+    expect(isEmail("guest@newuu.uz")).toBe(true);
+    expect(isEmail("not an email")).toBe(false);
+    expect(isEmail("a@b")).toBe(false);
+  });
+});

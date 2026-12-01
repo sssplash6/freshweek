@@ -17,6 +17,8 @@ type Props = {
   isLead?: boolean;
   /** In the Marketing department (or an admin) — unlocks the content plan. */
   isMarketing?: boolean;
+  /** Admins, and anyone who has been sent meeting notes. */
+  showMeetings?: boolean;
 };
 
 // Changing your animal lives on /profile (see ProfileAnimal) — the roster is
@@ -28,6 +30,7 @@ export function ProfileMenu({
   isAdmin,
   isLead,
   isMarketing,
+  showMeetings,
 }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -123,6 +126,15 @@ export function ProfileMenu({
               className="block rounded-lg px-3 py-2 text-left text-sm font-medium text-brand transition hover:bg-canvas"
             >
               Content plan
+            </Link>
+          )}
+          {showMeetings && (
+            <Link
+              href="/meetings"
+              onClick={() => setOpen(false)}
+              className="block rounded-lg px-3 py-2 text-left text-sm font-medium text-brand transition hover:bg-canvas"
+            >
+              Meetings
             </Link>
           )}
           {isLead && (
