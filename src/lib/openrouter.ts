@@ -29,9 +29,13 @@ export class OpenRouterError extends Error {
   }
 }
 
-/** The provider will never accept this input (as opposed to a passing outage). */
+/**
+ * The provider refused the input itself (a corrupt or unsupported file), as
+ * opposed to an outage or an account problem. Only these codes: a 401 bad
+ * key, 402 out of credits or 404 retired model must stay retryable.
+ */
 export function isRejected(e: unknown): boolean {
-  return e instanceof OpenRouterError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429;
+  return e instanceof OpenRouterError && [400, 413, 415, 422].includes(e.status);
 }
 
 export function openRouterConfigured(): boolean {

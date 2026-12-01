@@ -23,8 +23,12 @@ import {
 /** Below this a piece is a bare file header: nothing was captured. */
 const EMPTY_PIECE_BYTES = 1024;
 
-/** Marks a piece both models refused as unreadable; it is left out of the notes. */
-export const UNREADABLE = "Unreadable audio, left out of the notes.";
+/**
+ * Starts the error of a piece both models refused as a file. It keeps its
+ * audio and no transcript, so every Retry tries it again, but it doesn't hold
+ * up the notes: they are written without it and the page says so.
+ */
+export const UNREADABLE = "Unreadable audio:";
 
 /** How long PROCESSING may sit untouched before it counts as interrupted. */
 export const STALE_MS = 10 * 60 * 1000;
@@ -95,9 +99,11 @@ async function attendeeInfo(meetingNoteId: string) {
 /**
  * Transcribe one stored piece, if it still needs it. Saves the text and drops
  * the audio in the same write; on failure records the error and keeps the
- * audio for a retry. Returns whether the piece now has a transcript.
+ * audio for a retry. "refused" means the providers rejected the file itself.
  */
-export async function transcribePiece(pieceId: string): Promise<boolean> {
+export async function transcribePiece(
+  pieceId: string,
+): Promise<"ok" | "refused" | "failed"> {
   const piece = await prisma.meetingNotePiece.findUnique({
     where: { id: pieceId },
     select: {
@@ -107,8 +113,8 @@ export async function transcribePiece(pieceId: string): Promise<boolean> {
       transcript: true,
     },
   });
-  if (!piece) return false;
-  if (piece.transcript != null) return true;
+  if (!piece) return "failed";
+  if (piece.transcript != null) return "ok";
 
   const format = audioFormat(piece.mimeType);
   if (!piece.audio || !format) {
@@ -116,7 +122,7 @@ export async function transcribePiece(pieceId: string): Promise<boolean> {
       where: { id: pieceId },
       data: { error: piece.audio ? "Unsupported audio format." : "Audio missing." },
     });
-    return false;
+    return "failed";
   }
 
   if (piece.audio.length < EMPTY_PIECE_BYTES) {
@@ -124,7 +130,7 @@ export async function transcribePiece(pieceId: string): Promise<boolean> {
       where: { id: pieceId },
       data: { transcript: "", audio: null, error: null },
     });
-    return true;
+    return "ok";
   }
 
   try {
@@ -143,23 +149,16 @@ export async function transcribePiece(pieceId: string): Promise<boolean> {
       where: { id: pieceId },
       data: { transcript: text, audio: null, error: null },
     });
-    return true;
+    return "ok";
   } catch (e) {
     console.error(`transcribePiece ${pieceId} failed`, e);
-    if (isRejected(e)) {
-      // Both models refused this file as such; retrying can't change that, so
-      // the meeting goes on without it and the page says a part is missing.
-      await prisma.meetingNotePiece.update({
-        where: { id: pieceId },
-        data: { transcript: "", error: UNREADABLE },
-      });
-      return true;
-    }
+    const message = String(e instanceof Error ? e.message : e).slice(0, 400);
+    const refused = isRejected(e);
     await prisma.meetingNotePiece.update({
       where: { id: pieceId },
-      data: { error: String(e instanceof Error ? e.message : e).slice(0, 500) },
+      data: { error: refused ? `${UNREADABLE} ${message}` : message },
     });
-    return false;
+    return refused ? "refused" : "failed";
   }
 }
 
@@ -191,10 +190,16 @@ export async function processMeeting(id: string): Promise<void> {
     });
     if (pieces.length === 0) return fail(id, "Nothing was recorded.");
 
+    let refused = 0;
     for (const [i, p] of pieces.entries()) {
       if (p.transcript != null) continue;
-      const ok = (await transcribePiece(p.id)) || (await transcribePiece(p.id));
-      if (!ok) {
+      let result = await transcribePiece(p.id);
+      if (result === "failed") result = await transcribePiece(p.id);
+      if (result === "refused") {
+        refused++;
+        continue;
+      }
+      if (result === "failed") {
         return fail(
           id,
           `Couldn't transcribe part ${i + 1} of ${pieces.length}. Its audio is kept, so Retry picks up from there.`,
@@ -207,13 +212,21 @@ export async function processMeeting(id: string): Promise<void> {
     const texts = await prisma.meetingNotePiece.findMany({
       where: { meetingNoteId: id },
       orderBy: { seq: "asc" },
-      select: { transcript: true },
+      select: { transcript: true, error: true },
     });
     const transcript = texts
       .map((t) => t.transcript?.trim() ?? "")
       .filter(Boolean)
       .join("\n\n");
-    if (!transcript) return fail(id, "No speech was picked up in the recording.");
+    if (!transcript) {
+      const why = texts.find((t) => t.error?.startsWith(UNREADABLE))?.error;
+      return fail(
+        id,
+        refused > 0 && why
+          ? `The transcription service couldn't read the recording. ${why}`
+          : "No speech was picked up in the recording.",
+      );
+    }
 
     const meeting = await prisma.meetingNote.findUniqueOrThrow({
       where: { id },

@@ -50,6 +50,9 @@ export function Recorder({
   savedMs: number;
 }) {
   const router = useRouter();
+  // Fixed at mount: saving attendees mid-meeting re-renders the page with a
+  // savedMs that already includes pieces this session is counting itself.
+  const [baseMs] = useState(savedMs);
   const [phase, setPhase] = useState<Phase>("idle");
   const [elapsed, setElapsed] = useState(0); // this session
   const [level, setLevel] = useState(0);
@@ -135,10 +138,17 @@ export function Recorder({
   /** Start a recorder for a new piece; its chunks collect in s.chunks. */
   function openPiece() {
     const s = r.current;
-    const rec = new MediaRecorder(s.stream!, {
-      ...(s.mime ? { mimeType: s.mime } : {}),
-      audioBitsPerSecond: 32_000,
-    });
+    let rec: MediaRecorder;
+    try {
+      rec = new MediaRecorder(s.stream!, {
+        ...(s.mime ? { mimeType: s.mime } : {}),
+        audioBitsPerSecond: 32_000,
+      });
+    } catch {
+      // Settings this browser won't take: let it pick its own format.
+      rec = new MediaRecorder(s.stream!);
+      s.mime = "";
+    }
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => {
       if (e.data.size > 0) chunks.push(e.data);
@@ -260,7 +270,14 @@ export function Recorder({
     } catch {
       s.analyser = null; // no meter, pieces then close at PIECE_MAX_MS
     }
-    openPiece();
+    try {
+      openPiece();
+    } catch {
+      teardown();
+      go("idle");
+      setError("This browser couldn't start recording. Try Chrome or Safari.");
+      return;
+    }
     s.lastTick = performance.now();
     s.ticker = setInterval(tick, TICK_MS);
     void keepAwake();
@@ -334,7 +351,7 @@ export function Recorder({
 
   // --- view ----------------------------------------------------------------
 
-  const total = savedMs + elapsed;
+  const total = baseMs + elapsed;
   const live = phase === "recording" || phase === "paused";
   const unsentMs = Math.max(0, elapsed - uploadedMs);
 
@@ -407,17 +424,17 @@ export function Recorder({
             {waiting > 0
               ? `${waiting === 1 ? "1 part" : `${waiting} parts`} waiting to upload.`
               : unsentMs > 1000
-                ? `Saved up to ${clock(savedMs + uploadedMs)}. The rest uploads every few minutes.`
+                ? `Saved up to ${clock(baseMs + uploadedMs)}. The rest uploads every few minutes.`
                 : "Everything so far is saved."}{" "}
             Keep this page open.
           </p>
         </>
       ) : (
         <>
-          {savedMs > 0 ? (
+          {total > 0 ? (
             <>
               <p className="text-sm text-ink">
-                <span className="font-semibold">{clock(savedMs)}</span> recorded so far.
+                <span className="font-semibold">{clock(total)}</span> recorded so far.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 <button

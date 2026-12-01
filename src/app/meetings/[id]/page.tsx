@@ -104,7 +104,9 @@ export default async function MeetingPage({
       : null,
   }));
   const stale = isStale(m.status, m.updatedAt);
-  const unreadable = m.pieces.filter((p) => p.error === UNREADABLE).length;
+  const unreadable = m.pieces.filter(
+    (p) => p.transcript == null && p.error?.startsWith(UNREADABLE),
+  ).length;
   const nextSeq = m.pieces.length > 0 ? m.pieces[m.pieces.length - 1].seq + 1 : 0;
 
   return (
