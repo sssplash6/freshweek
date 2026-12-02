@@ -134,7 +134,10 @@ export default async function FreshlogHoursPage() {
                       {m.email} ·{" "}
                       {m.centsPerHour > 0 ? formatRate(m.centsPerHour) : "rate not started yet"} · paid by
                       the hour from {paidFrom} ·{" "}
-                      {formatMinutes(m.payableMinutes)} logged since {m.paidFrom}
+                      {formatMinutes(m.payableMinutes)} attended since {m.paidFrom}
+                      {m.missedMinutes > 0 && (
+                        <> · {formatMinutes(m.missedMinutes)} missed, not paid</>
+                      )}
                       {m.paidFrom < paidFrom && <> (anything before {paidFrom} isn&rsquo;t billed)</>}
                     </p>
                     {clash ? (

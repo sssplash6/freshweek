@@ -24,6 +24,13 @@
 // they accrue, priced the same way: minutes × the rate in force on the
 // session's day, summed exactly in minute-cents (minutes × cents per hour) and
 // divided by 60 only to display.
+//
+// MISSED SESSIONS ARE APART (2 December 2026). A session the student did not
+// attend is not paid for now — mentors are paid differently for missed hours
+// and that rate is not set yet. It has the status "missed", no rate, and is
+// in no figure of hours or money here: not a day's, not the month's, not the
+// chart's. Its minutes are counted on their own (`missedMinutes`) and the
+// card says them on their own.
 
 /** One rate row: from this day on, this many cents an hour. */
 export type LiveRate = { effectiveFrom: string; centsPerHour: number };
@@ -35,13 +42,15 @@ export type LiveRate = { effectiveFrom: string; centsPerHour: number };
  *   open   not on any request yet — it goes on the next one
  *   typed  in a month this person filed by hand, so it is never billed
  *          by the hour (lib/hoursBilling.ts billFor) and isn't counted here
+ *   missed the student did not attend: not paid for now, counted apart
  */
-export type LiveSessionStatus = "paid" | "filed" | "open" | "typed";
+export type LiveSessionStatus = "paid" | "filed" | "open" | "typed" | "missed";
 
 export type LiveSession = {
   id: string;
   date: string; // YYYY-MM-DD
   minutes: number;
+  /** 0 for a missed session, which has no rate. */
   centsPerHour: number;
   student: string;
   program: string;
@@ -59,7 +68,7 @@ export type LiveHoursData = {
   /** The first day this mentor's hours count: their first rate, never before 1 Dec 2026. */
   startsOn: string;
   rates: LiveRate[];
-  /** Sessions held on or after `startsOn`, ascending by date. */
+  /** Sessions on or after `startsOn`, ascending by date; missed ones included. */
   sessions: LiveSession[];
   /**
    * What a pay request filed right now would put in base salary (whole USD),
@@ -129,10 +138,13 @@ export function rateOnDay(rates: readonly LiveRate[], day: string): number | nul
 export type LiveDay = {
   date: string; // YYYY-MM-DD
   day: number; // 1–31
-  /** Counted minutes (typed-month sessions excluded). */
+  /** Counted minutes (typed-month and missed sessions excluded). */
   minutes: number;
   /** Σ minutes × centsPerHour of the counted sessions. */
   minuteCents: number;
+  /** Minutes of the day's missed sessions: unpaid, and not in `minutes`. */
+  missedMinutes: number;
+  /** Every session of the day, missed and typed ones included. */
   sessions: LiveSession[];
   future: boolean;
   today: boolean;
@@ -146,8 +158,12 @@ export type LiveMonth = {
   minutes: number;
   minuteCents: number;
   /** minute-cents by where they stand. */
-  byStatus: Record<Exclude<LiveSessionStatus, "typed">, number>;
+  byStatus: Record<Exclude<LiveSessionStatus, "typed" | "missed">, number>;
+  /** Counted sessions; a missed one is in `missedCount` instead. */
   sessionCount: number;
+  /** The month's missed sessions and their minutes: in no figure above. */
+  missedCount: number;
+  missedMinutes: number;
   /** Distinct rates the month's counted sessions were priced at, ascending. */
   rates: number[];
 };
@@ -165,14 +181,21 @@ export function monthView(data: LiveHoursData, key: string): LiveMonth {
   const byStatus = { paid: 0, filed: 0, open: 0 };
   const rates = new Set<number>();
   let sessionCount = 0;
+  let missedCount = 0;
   const days: LiveDay[] = [];
   for (let d = 1; d <= length; d++) {
     const date = `${key}-${String(d).padStart(2, "0")}`;
     const sessions = byDate.get(date) ?? [];
     let minutes = 0;
     let minuteCents = 0;
+    let missedMinutes = 0;
     for (const s of sessions) {
       if (s.status === "typed") continue;
+      if (s.status === "missed") {
+        missedMinutes += s.minutes;
+        missedCount += 1;
+        continue;
+      }
       minutes += s.minutes;
       minuteCents += s.minutes * s.centsPerHour;
       byStatus[s.status] += s.minutes * s.centsPerHour;
@@ -184,6 +207,7 @@ export function monthView(data: LiveHoursData, key: string): LiveMonth {
       day: d,
       minutes,
       minuteCents,
+      missedMinutes,
       sessions,
       future: date > data.today,
       today: date === data.today,
@@ -197,6 +221,8 @@ export function monthView(data: LiveHoursData, key: string): LiveMonth {
     minuteCents: days.reduce((s, d) => s + d.minuteCents, 0),
     byStatus,
     sessionCount,
+    missedCount,
+    missedMinutes: days.reduce((s, d) => s + d.missedMinutes, 0),
     rates: [...rates].sort((a, b) => a - b),
   };
 }
@@ -287,7 +313,7 @@ export function formatRate(centsPerHour: number): string {
 export class LiveHoursUnreadable extends Error {}
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const STATUSES: readonly LiveSessionStatus[] = ["paid", "filed", "open", "typed"];
+const STATUSES: readonly LiveSessionStatus[] = ["paid", "filed", "open", "typed", "missed"];
 
 function fail(what: string): never {
   throw new LiveHoursUnreadable(`Unreadable live hours (${what}).`);

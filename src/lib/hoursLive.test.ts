@@ -15,6 +15,7 @@ vi.mock("@/lib/payrollTypes", async (importOriginal) => ({
 import { prisma } from "@/lib/prisma";
 import { submitPayroll } from "@/app/payroll/actions";
 import { processSubmission } from "@/lib/payroll";
+import { hoursPayCheck } from "@/lib/hoursBilling";
 import { liveHoursFor } from "@/lib/hoursLive";
 import { monthView } from "@/shared/hours-live/view";
 import { GET } from "@/app/api/hours/live/route";
@@ -139,6 +140,65 @@ describe("the figures", () => {
     expect((await processSubmission({ submissionId: req.id, actorId: mentor.id })).ok).toBe(true);
     data = ok(await liveHoursFor(mentor));
     expect(data.sessions.map((s) => [s.id, s.status])).toEqual([["a", "paid"], ["b", "paid"], ["c", "open"]]);
+  });
+
+  it("counts a missed session apart: in no hours, no money and no pay request", async () => {
+    const { mentor } = await setup();
+    freshlog.install().rate(MENTOR, 2000);
+    freshlog.log(MENTOR, { id: "a", date: "2026-12-02", minutes: 60 });
+    freshlog.miss(MENTOR, { id: "m", date: "2026-12-03", minutes: 45 });
+
+    const data = ok(await liveHoursFor(mentor));
+    expect(data.sessions.map((s) => [s.id, s.status, s.centsPerHour])).toEqual([
+      ["a", "open", 2000],
+      ["m", "missed", 0],
+    ]);
+    const dec = monthView(data, "2026-12");
+    // $20 for the hour that was held; the 45 missed minutes add nothing.
+    expect(dec.minutes).toBe(60);
+    expect(dec.minuteCents / 60).toBe(2000);
+    expect(dec.byStatus).toEqual({ open: 120_000, filed: 0, paid: 0 });
+    expect(dec.missedMinutes).toBe(45);
+    expect(dec.missedCount).toBe(1);
+    expect(data.next).toEqual({ salary: 20, minutes: 60 });
+
+    // Filing bills the attended session and nothing else.
+    vi.setSystemTime(DEC_WINDOW);
+    await signInAs(mentor);
+    expect(await submitPayroll(filingForm({}))).toEqual({ ok: true });
+    const sub = await prisma.payrollSubmission.findFirstOrThrow({
+      where: { userId: mentor.id },
+      select: { hoursSalary: true, hoursLines: { select: { sessionId: true, minutes: true } } },
+    });
+    expect(sub.hoursSalary).toBe(20);
+    expect(sub.hoursLines).toEqual([{ sessionId: "a", minutes: 60 }]);
+    // Still missed, still apart, once the rest is filed.
+    const after = ok(await liveHoursFor(mentor));
+    expect(after.sessions.map((s) => [s.id, s.status])).toEqual([["a", "filed"], ["m", "missed"]]);
+    expect(after.next).toEqual({ salary: 0, minutes: 0 });
+  });
+
+  it("takes back a session billed as attended once it is marked missed", async () => {
+    const { mentor } = await setup();
+    freshlog.install().rate(MENTOR, 2000);
+    freshlog.log(MENTOR, { id: "a", date: "2026-12-02", minutes: 60 });
+    freshlog.log(MENTOR, { id: "b", date: "2026-12-09", minutes: 30 });
+    vi.setSystemTime(DEC_WINDOW);
+    await signInAs(mentor);
+    expect(await submitPayroll(filingForm({}))).toEqual({ ok: true });
+    const sub = await prisma.payrollSubmission.findFirstOrThrow({ where: { userId: mentor.id } });
+    expect(await hoursPayCheck(sub.id)).toEqual([]);
+
+    // The mentor corrects "a": the student never came.
+    freshlog.miss(MENTOR, { id: "a", date: "2026-12-02", minutes: 60 });
+    // Paying the request as filed would pay for it, so that is refused…
+    const reasons = await hoursPayCheck(sub.id);
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toMatch(/missed by the student/);
+    // …and the next request carries the hour back.
+    const data = ok(await liveHoursFor(mentor));
+    expect(data.sessions.map((s) => [s.id, s.status])).toEqual([["a", "missed"], ["b", "filed"]]);
+    expect(data.next).toEqual({ salary: -20, minutes: -60 });
   });
 
   it("leaves out a month filed by hand, which is never billed by the hour", async () => {

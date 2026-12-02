@@ -4,7 +4,7 @@
 
 import { vi } from "vitest";
 import { prisma } from "@/lib/prisma";
-import type { HoursMentor, PayableSession } from "@/lib/freshlog/contract";
+import type { HoursMentor, MissedSession, PayableSession } from "@/lib/freshlog/contract";
 
 export async function makeUser(email: string, name: string) {
   return prisma.user.create({
@@ -64,6 +64,7 @@ export class FakeFreshlog {
       name: email.split("@")[0],
       rates: [{ effectiveFrom: from, centsPerHour }],
       sessions: [],
+      missed: [],
     });
     return this;
   }
@@ -85,12 +86,38 @@ export class FakeFreshlog {
     m.sessions = [...m.sessions.filter((x) => x.id !== s.id), session].sort(
       (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
     );
+    // Attended now, whatever it was: a session is in one list or the other.
+    m.missed = m.missed.filter((x) => x.id !== s.id);
+    return this;
+  }
+
+  /**
+   * The student missed session `id`: Freshlog lists it apart, unpaid, and no
+   * longer among the payable ones — whether it was logged that way or marked
+   * missed after it had been logged as attended.
+   */
+  miss(email: string, s: Partial<MissedSession> & { id: string; minutes: number }) {
+    const m = this.mentors.get(email)!;
+    const missed: MissedSession = {
+      date: "2026-12-02",
+      loggedAt: "2026-12-02T10:00:00.000Z",
+      student: `Student ${s.id}`,
+      program: "SAT",
+      extra: false,
+      disputed: false,
+      ...s,
+    };
+    m.sessions = m.sessions.filter((x) => x.id !== s.id);
+    m.missed = [...m.missed.filter((x) => x.id !== s.id), missed].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
+    );
     return this;
   }
 
   void(email: string, id: string) {
     const m = this.mentors.get(email)!;
     m.sessions = m.sessions.filter((x) => x.id !== id);
+    m.missed = m.missed.filter((x) => x.id !== id);
     return this;
   }
 }

@@ -6,7 +6,9 @@
 // A mentor's pay by the hour, live, as a navy "pay card": this month's
 // sessions priced as they are logged, the month's earnings as a line to slide
 // along day by day, where the money stands (not filed, filed, paid), and what
-// the next pay request would carry. The page hands it a first `LiveHours`;
+// the next pay request would carry. Sessions a student missed are not paid for
+// now: the card says their time on a line of its own and puts it in no figure
+// of hours or money (see ./view.ts). The page hands it a first `LiveHours`;
 // after that it polls `endpoint` every minute while the tab is visible.
 // Figures roll to new values rather than jump, so a session landing
 // mid-glance is noticed.
@@ -572,6 +574,8 @@ function MonthBody({
                 </span>{" "}
                 that day · {formatMinutes(scrub.minutes)}
               </>
+            ) : scrub.missedMinutes > 0 ? (
+              "Nothing paid that day"
             ) : scrub.beforeStart ? (
               "Before hourly pay started"
             ) : scrub.future ? (
@@ -589,6 +593,18 @@ function MonthBody({
             </>
           )}
         </p>
+        {/* Missed time on a line of its own, never in the hours above it. */}
+        {(scrub ? scrub.missedMinutes : view.missedMinutes) > 0 && (
+          <p className="mt-1 text-xs text-paycard-ink/60">
+            <span className="font-semibold text-paycard-warn-ink">
+              {formatMinutes(scrub ? scrub.missedMinutes : view.missedMinutes)} missed
+            </span>
+            {!scrub && (
+              <> · {view.missedCount} session{view.missedCount === 1 ? "" : "s"}</>
+            )}{" "}
+            · not paid
+          </p>
+        )}
       </div>
 
       <div className="[grid-area:chart]">
@@ -827,23 +843,29 @@ const STATUS_LABEL: Record<LiveSessionStatus, string> = {
   filed: "Filed",
   open: "Not filed yet",
   typed: "Typed salary",
+  missed: "Missed, not paid",
 };
 const STATUS_DOT: Record<LiveSessionStatus, string> = {
   paid: "bg-paycard-paid",
   filed: "bg-paycard-filed",
   open: "bg-paycard-accent",
   typed: "bg-paycard-ink/30",
+  missed: "bg-paycard-warn",
 };
 const STATUS_TEXT: Record<LiveSessionStatus, string> = {
   paid: "text-paycard-paid-ink",
   filed: "text-paycard-filed",
   open: "text-paycard-accent",
   typed: "text-paycard-ink/50",
+  missed: "text-paycard-warn-ink",
 };
 
-/** Where the month's money stands: a split bar, then the figures. */
+/**
+ * Where the month's money stands: a split bar, then the figures. Missed time
+ * is the last row and is time, not money: it is in no part of the bar.
+ */
 function StatusSplit({ view, name }: { view: LiveMonth; name: string }) {
-  if (view.sessionCount === 0) {
+  if (view.sessionCount === 0 && view.missedCount === 0) {
     return (
       <p className="max-w-prose text-xs leading-relaxed text-paycard-ink/60">
         Nothing logged in {name} yet. Sessions you log in Freshlog show up
@@ -861,15 +883,17 @@ function StatusSplit({ view, name }: { view: LiveMonth; name: string }) {
   const sum = parts.reduce((s, [, v]) => s + v, 0);
   return (
     <div>
-      <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-paycard-ink/10 @2xl:hidden">
-        {parts.map(([status, v]) => (
-          <span
-            key={status}
-            className={`${STATUS_DOT[status]} rounded-full transition-[width] duration-500 ease-paycard`}
-            style={{ width: `${(v / sum) * 100}%` }}
-          />
-        ))}
-      </div>
+      {parts.length > 0 && (
+        <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-paycard-ink/10 @2xl:hidden">
+          {parts.map(([status, v]) => (
+            <span
+              key={status}
+              className={`${STATUS_DOT[status]} rounded-full transition-[width] duration-500 ease-paycard`}
+              style={{ width: `${(v / sum) * 100}%` }}
+            />
+          ))}
+        </div>
+      )}
       <ul className="mt-2.5 flex flex-col gap-1 @2xl:mt-0 @2xl:flex-row @2xl:flex-wrap @2xl:gap-x-6">
         {parts.map(([status, v]) => (
           <li key={status} className="flex items-center justify-between gap-2 text-xs @2xl:justify-start">
@@ -880,6 +904,15 @@ function StatusSplit({ view, name }: { view: LiveMonth; name: string }) {
             <span className="font-semibold tabular-nums">{formatCents(v / 60)}</span>
           </li>
         ))}
+        {view.missedMinutes > 0 && (
+          <li className="flex items-center justify-between gap-2 text-xs @2xl:justify-start">
+            <span className="flex items-center gap-2 text-paycard-ink/70">
+              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT.missed}`} />
+              {STATUS_LABEL.missed}
+            </span>
+            <span className="font-semibold tabular-nums">{formatMinutes(view.missedMinutes)}</span>
+          </li>
+        )}
       </ul>
       <p className="mt-2.5 text-paycard-label text-paycard-ink/45 @2xl:hidden">Slide along the chart to see any day.</p>
     </div>
@@ -917,7 +950,9 @@ function DayPanel({ day, startsOn }: { day: LiveDay; startsOn: string }) {
 }
 
 function SessionRow({ s }: { s: LiveSession }) {
-  const flags = [s.noShow && "no-show", s.extra && "extra", s.disputed && "disputed"].filter(
+  // A missed session says so as its status; "no-show" beside it would say it twice.
+  const missed = s.status === "missed";
+  const flags = [s.noShow && !missed && "no-show", s.extra && "extra", s.disputed && "disputed"].filter(
     (f): f is string => !!f,
   );
   return (
@@ -943,7 +978,7 @@ function SessionRow({ s }: { s: LiveSession }) {
       </span>
       <span className="shrink-0 text-right">
         <span className="block text-xs font-semibold tabular-nums">
-          {s.status === "typed" ? "—" : formatCents((s.minutes * s.centsPerHour) / 60)}
+          {s.status === "typed" || missed ? "—" : formatCents((s.minutes * s.centsPerHour) / 60)}
         </span>
         <span className={`block text-paycard-label ${STATUS_TEXT[s.status]}`}>
           {STATUS_LABEL[s.status]}

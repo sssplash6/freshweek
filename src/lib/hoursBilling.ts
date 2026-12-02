@@ -3,6 +3,11 @@
 // already billed (PayrollHoursLine), and hands both to the pure arithmetic in
 // lib/hoursPay.ts. Nothing here decides an amount on its own.
 //
+// Missed sessions are not paid for now: Freshlog keeps them out of
+// `mentor.sessions`, so nothing below can bill one. `mentor.missed` is read
+// only to show them apart (lib/hoursLive.ts, lib/hoursViews.ts) and to word
+// the pay-time refusal.
+//
 // Who is paid by the hour: MENTORS with a rate in Freshlog, and nobody else.
 // Finance, tech and everyone who doesn't mentor have no rate and file exactly
 // as before. Department leads keep a typed salary even when they mentor (the
@@ -354,6 +359,7 @@ export async function hoursPayCheck(submissionId: string): Promise<string[]> {
     throw e;
   }
   const payable = mentor?.sessions ?? [];
+  const missed = new Set((mentor?.missed ?? []).map((s) => s.id));
   const billed = await liveBilledLines(prisma, {
     userId: sub.user.id,
     sessionIds: positive.map((l) => l.sessionId),
@@ -368,6 +374,7 @@ export async function hoursPayCheck(submissionId: string): Promise<string[]> {
     })),
     payable,
     billed.filter((b) => ids.has(b.sessionId)),
+    missed,
   );
 }
 

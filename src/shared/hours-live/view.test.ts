@@ -115,6 +115,31 @@ describe("monthView", () => {
     expect(view.days[10]).toMatchObject({ future: true });
   });
 
+  it("counts a missed session apart: in no hours, no money, no status", () => {
+    const sessions = [
+      session({ id: "a", date: "2026-12-02", minutes: 60, status: "open" }),
+      session({ id: "m1", date: "2026-12-02", minutes: 45, centsPerHour: 0, noShow: true, status: "missed" }),
+      session({ id: "m2", date: "2026-12-05", minutes: 30, centsPerHour: 0, noShow: true, status: "missed" }),
+    ];
+    const view = monthView(data(sessions), "2026-12");
+    const paidOnly = monthView(data(sessions.slice(0, 1)), "2026-12");
+    // Every figure of hours and money is what it would be without them.
+    expect(view.minutes).toBe(60);
+    expect(view.minuteCents).toBe(paidOnly.minuteCents);
+    expect(view.byStatus).toEqual(paidOnly.byStatus);
+    expect(view.sessionCount).toBe(1);
+    expect(view.rates).toEqual([2000]);
+    // And they are counted on their own.
+    expect(view.missedCount).toBe(2);
+    expect(view.missedMinutes).toBe(75);
+    expect(view.days[1]).toMatchObject({ minutes: 60, minuteCents: 120_000, missedMinutes: 45 });
+    expect(view.days[1].sessions.map((s) => s.id)).toEqual(["a", "m1"]);
+    // A day with only a missed session earned nothing.
+    expect(view.days[4]).toMatchObject({ minutes: 0, minuteCents: 0, missedMinutes: 30 });
+    expect(paidOnly.missedCount).toBe(0);
+    expect(paidOnly.missedMinutes).toBe(0);
+  });
+
   it("knows the days before a mid-month start", () => {
     const d = { ...data([]), startsOn: "2026-12-15" };
     const view = monthView(d, "2026-12");
@@ -140,6 +165,15 @@ describe("the month's line", () => {
     // A past month runs to its end; a later one hasn't started.
     expect(lineEnd(monthView(data(sessions, "2027-01-05"), "2026-12"))).toBe(30);
     expect(lineEnd(monthView(data([], "2026-11-30"), "2026-12"))).toBe(-1);
+  });
+
+  it("does not move for a missed session", async () => {
+    const { lineEnd, runningTotals } = await import("@/shared/hours-live/view");
+    const missed = session({ id: "m", date: "2026-12-12", minutes: 90, centsPerHour: 0, noShow: true, status: "missed" });
+    const view = monthView(data([...sessions, missed]), "2026-12");
+    expect(runningTotals(view)).toEqual(runningTotals(monthView(data(sessions), "2026-12")));
+    // Logged past today, but it earned nothing, so the line still ends today.
+    expect(lineEnd(view)).toBe(9);
   });
 });
 
@@ -174,6 +208,12 @@ describe("parseLiveHours", () => {
     expect(parseLiveHours({ state: "unavailable", message: "Down." })).toEqual({ state: "unavailable", message: "Down." });
     expect(parseLiveHours(JSON.parse(JSON.stringify(ok)))).toEqual(ok);
     expect(parseLiveHours({ ...ok, data: { ...ok.data, next: null } })).toMatchObject({ data: { next: null } });
+  });
+
+  it("reads a missed session, which has no rate", () => {
+    const missed = session({ id: "m", date: "2026-12-03", minutes: 45, centsPerHour: 0, noShow: true, status: "missed" });
+    const withMissed = { ...ok, data: { ...ok.data, sessions: [...ok.data.sessions, missed] } };
+    expect(parseLiveHours(JSON.parse(JSON.stringify(withMissed)))).toEqual(withMissed);
   });
 
   it("refuses anything malformed rather than showing it", () => {

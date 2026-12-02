@@ -3,6 +3,10 @@
 // the whole dollars it rounds to once. Read-only everywhere — the filing form
 // (a live preview), the filer's own request, the lead's desk and the finance
 // panel all render this same breakdown, so everyone checks the same numbers.
+//
+// Sessions a student missed are not paid for now, so no line here is one. The
+// filing form also lists the month's missed sessions under the breakdown, in a
+// box of their own: counted apart, and in neither the hours nor the salary.
 
 import {
   formatCents,
@@ -39,11 +43,20 @@ export type HoursAdjustmentView = {
   decidedBy: string | null;
 };
 
+/** One month's missed sessions, read live from Freshlog (lib/hoursViews.ts). */
+export type HoursMissedView = {
+  /** "December" */
+  month: string;
+  sessions: { key: string; date: string; student: string; program: string; minutes: number }[];
+};
+
 export type HoursView = {
   /** Whole USD: the lines summed exactly, rounded once. */
   salary: number;
   lines: HoursLineView[];
   adjustments?: HoursAdjustmentView[];
+  /** Only on the filing form's live preview; never part of `salary` or `lines`. */
+  missed?: HoursMissedView;
 };
 
 function dayLabel(ymd: string): string {
@@ -77,7 +90,8 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
       <p className="mt-0.5 text-[11px] text-muted-fg">
         Every session you logged in Freshlog that no earlier request paid, at
         the rate in force on its day. Corrections to sessions already paid show
-        as negative lines.
+        as negative lines. Sessions a student missed aren&rsquo;t paid for now,
+        so none of them is counted here.
       </p>
       {(disputed > 0 || corrections > 0) && (
         <p className="mt-1.5 text-[11px] font-semibold text-amber-700">
@@ -129,6 +143,7 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
       <p className="mt-2 border-t border-line pt-1.5 text-right text-[11px] text-muted-fg tabular-nums">
         Exact {formatCents(exact)}, rounded once to {formatMoney(hours.salary)}
       </p>
+      {hours.missed && hours.missed.sessions.length > 0 && <MissedSessions missed={hours.missed} />}
       {approved.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
           {approved.map((a) => (
@@ -144,6 +159,41 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/**
+ * The month's missed sessions, in a box of their own under the bill: time
+ * only, no rate and no amount, because none of it is paid for now.
+ */
+function MissedSessions({ missed }: { missed: HoursMissedView }) {
+  const minutes = missed.sessions.reduce((s, l) => s + l.minutes, 0);
+  return (
+    <div className="mt-3 rounded-lg border border-dashed border-line p-2.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h5 className="text-xs font-semibold text-ink">Missed in {missed.month} · not paid</h5>
+        <span className="shrink-0 text-xs font-semibold tabular-nums text-muted-fg">
+          {formatMinutes(minutes)}
+        </span>
+      </div>
+      <p className="mt-0.5 text-[11px] text-muted-fg">
+        Sessions a student missed aren&rsquo;t paid for now. They are counted
+        here on their own and are not in the hours or the salary above.
+      </p>
+      <ul className="mt-1.5 flex flex-col">
+        {missed.sessions.map((l) => (
+          <li
+            key={l.key}
+            className="flex items-start justify-between gap-3 border-t border-line py-1.5 text-xs text-muted-fg first:border-t-0"
+          >
+            <span className="min-w-0">
+              {dayLabel(l.date)} · {l.student} · {l.program}
+            </span>
+            <span className="shrink-0 tabular-nums">{formatMinutes(l.minutes)}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

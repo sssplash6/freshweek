@@ -4,9 +4,11 @@
 
 import type {
   HoursAdjustmentView,
+  HoursMissedView,
   HoursView,
 } from "@/app/payroll/_components/HoursBreakdown";
-import type { HoursLineKind } from "@/lib/hoursPay";
+import type { HoursMentor } from "@/lib/freshlog/contract";
+import { hoursStartFor, type HoursLineKind } from "@/lib/hoursPay";
 
 /** Spread into a PayrollSubmission `select`. */
 export const HOURS_VIEW_SELECT = {
@@ -132,5 +134,34 @@ export function hoursViewOfBill(bill: {
       disputed: l.disputed,
       kind: l.kind,
     })),
+  };
+}
+
+/**
+ * The sessions a student missed in one payroll month, for the filing form to
+ * show apart from the bill. They are not paid for now, so they are on no
+ * request and nothing is stored: this is read live from Freshlog's answer, for
+ * the month being filed, from the day this mentor's hours started counting.
+ */
+export function missedViewOf(
+  mentor: Pick<HoursMentor, "rates" | "missed">,
+  period: { year: number; month: number },
+): HoursMissedView {
+  const key = `${period.year}-${String(period.month).padStart(2, "0")}`;
+  const from = hoursStartFor(mentor.rates);
+  return {
+    month: new Date(Date.UTC(period.year, period.month - 1, 1)).toLocaleDateString("en-US", {
+      month: "long",
+      timeZone: "UTC",
+    }),
+    sessions: mentor.missed
+      .filter((s) => s.date.startsWith(key) && from !== null && s.date >= from)
+      .map((s) => ({
+        key: s.id,
+        date: s.date,
+        student: s.student,
+        program: s.program,
+        minutes: s.minutes,
+      })),
   };
 }

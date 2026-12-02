@@ -12,7 +12,9 @@ describe("the contract sample", () => {
   it("parses exactly as written", () => {
     const parsed = parseHoursResponse(sample);
     expect(parsed).toEqual(sample);
-    expect(parsed.mentor!.sessions.map((s) => s.id)).toEqual(["s-dec02", "s-dec10", "s-dec16", "s-dec20"]);
+    expect(parsed.mentor!.sessions.map((s) => s.id)).toEqual(["s-dec02", "s-dec16", "s-dec20"]);
+    // The one the student missed is apart, and never among the payable.
+    expect(parsed.mentor!.missed.map((s) => s.id)).toEqual(["s-dec10"]);
   });
 });
 
@@ -31,6 +33,16 @@ describe("parseHoursResponse refuses what it can't trust", () => {
     ["sessions with no rate", (r) => (r.mentor.rates = [])],
     ["a missing flag", (r) => delete r.mentor.sessions[0].disputed],
     ["an empty id", (r) => (r.mentor.sessions[0].id = "")],
+    // An answer from before missed sessions were split off: billing from it
+    // would pay for them.
+    ["no list of missed sessions", (r) => delete r.mentor.missed],
+    ["a session both payable and missed", (r) => (r.mentor.missed[0].id = r.mentor.sessions[0].id)],
+    ["a missed session before the first rate", (r) => (r.mentor.missed[0].date = "2026-11-30")],
+    ["a missed session with zero minutes", (r) => (r.mentor.missed[0].minutes = 0)],
+    ["a missed session with no rate at all", (r) => {
+      r.mentor.rates = [];
+      r.mentor.sessions = [];
+    }],
   ];
   for (const [name, mutate] of cases) {
     it(`refuses ${name}`, () => {
@@ -49,9 +61,20 @@ describe("parseMentorsResponse", () => {
     const r = parseMentorsResponse({
       version: 1,
       generatedAt: "2026-12-28T10:00:00.000Z",
-      mentors: [{ email: "A@Freshman.Academy", name: null, centsPerHour: 2000, paidFrom: "2026-12-01", payableMinutes: 90 }],
+      mentors: [{ email: "A@Freshman.Academy", name: null, centsPerHour: 2000, paidFrom: "2026-12-01", payableMinutes: 90, missedMinutes: 45 }],
     });
     expect(r.mentors[0].email).toBe("a@freshman.academy");
+    expect(r.mentors[0]).toMatchObject({ payableMinutes: 90, missedMinutes: 45 });
+  });
+
+  it("refuses a list that doesn't say the missed minutes", () => {
+    expect(() =>
+      parseMentorsResponse({
+        version: 1,
+        generatedAt: "2026-12-28T10:00:00.000Z",
+        mentors: [{ email: "a@freshman.academy", name: null, centsPerHour: 2000, paidFrom: "2026-12-01", payableMinutes: 90 }],
+      }),
+    ).toThrow(FreshlogUnavailable);
   });
 });
 
@@ -67,7 +90,8 @@ describe("fetchMentorHours", () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify(sample)));
     vi.stubGlobal("fetch", fetchMock);
     const mentor = await fetchMentorHours(" Mentor@Freshman.Academy ");
-    expect(mentor!.sessions).toHaveLength(4);
+    expect(mentor!.sessions).toHaveLength(3);
+    expect(mentor!.missed).toHaveLength(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
     expect(String(url)).toBe("https://freshlog.test/api/payroll/v1/hours?email=mentor%40freshman.academy");
     expect((init.headers as Record<string, string>).authorization).toBe("Bearer s3cret");

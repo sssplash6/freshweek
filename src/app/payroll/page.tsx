@@ -51,7 +51,7 @@ import { AskHoursChange } from "./_components/HoursChangeForms";
 import { billFor, hoursSourceFor } from "@/lib/hoursBilling";
 import { adjustmentDeciders, openForAdjustment } from "@/lib/hoursAdjust";
 import { freshlogConfigured } from "@/lib/freshlog/client";
-import { HOURS_VIEW_SELECT, hoursViewOf, hoursViewOfBill } from "@/lib/hoursViews";
+import { HOURS_VIEW_SELECT, hoursViewOf, hoursViewOfBill, missedViewOf } from "@/lib/hoursViews";
 import type { LedgerLineView } from "./_components/LedgerBreakdown";
 import { EditableSubmission } from "./_components/EditableSubmission";
 import {
@@ -315,7 +315,9 @@ export default async function PayrollPage() {
         if (bill.salary < 0) {
           hoursBlocked = `Corrections to sessions you were already paid for come to more than your new hours this month (${formatMoney(bill.salary)}). Tell finance — this one is settled by hand.`;
         } else {
-          hoursPreview = hoursViewOfBill(bill);
+          // The month's missed sessions ride along to be shown apart; the
+          // bill above has none of them in it.
+          hoursPreview = { ...hoursViewOfBill(bill), missed: missedViewOf(source.mentor, period) };
         }
       } catch (e) {
         console.error("[payroll] hours preview failed", e);

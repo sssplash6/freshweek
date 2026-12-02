@@ -2,6 +2,11 @@
 // hours (the contract is ./contract.ts). Every field is checked before use —
 // this is money, and a malformed answer must refuse, never bill.
 //
+// Missed sessions arrive in a list of their own (`missed`) and are not paid
+// for now. The list is REQUIRED: an answer without it comes from a Freshlog
+// that still sends missed sessions among the payable ones, and billing from
+// it would pay for them — so it is refused, like anything else unreadable.
+//
 // Configured by two env vars; with either unset the feature is OFF and payroll
 // behaves exactly as it did before (everyone types their own base salary):
 //
@@ -13,6 +18,7 @@ import type {
   HoursResponse,
   MentorSummary,
   MentorsResponse,
+  MissedSession,
   PayRate,
   PayableSession,
 } from "@/lib/freshlog/contract";
@@ -63,7 +69,7 @@ async function get(path: string): Promise<unknown> {
   throw new FreshlogUnavailable("Couldn't reach Freshlog.");
 }
 
-/** One mentor's rates and payable sessions; `null` = no Freshlog account. */
+/** One mentor's rates, payable sessions and missed ones; `null` = no Freshlog account. */
 export async function fetchMentorHours(email: string): Promise<HoursMentor | null> {
   const raw = await get(`api/payroll/v1/hours?email=${encodeURIComponent(email.trim().toLowerCase())}`);
   return parseHoursResponse(raw).mentor;
@@ -142,6 +148,20 @@ function parseSession(v: unknown): PayableSession {
   };
 }
 
+function parseMissed(v: unknown): MissedSession {
+  const s = obj(v, "missed session");
+  return {
+    id: str(s.id, "missed session id") || bad("missed session id"),
+    date: day(s.date, "missed session date"),
+    loggedAt: instant(s.loggedAt, "missed session logged time"),
+    minutes: int(s.minutes, "missed session length", 1, MAX_SESSION_MINUTES),
+    student: str(s.student, "student").slice(0, 200),
+    program: str(s.program, "program").slice(0, 200),
+    extra: bool(s.extra, "extra"),
+    disputed: bool(s.disputed, "disputed"),
+  };
+}
+
 export function parseHoursResponse(raw: unknown): HoursResponse {
   const r = obj(raw, "response");
   if (r.version !== 1) bad("version");
@@ -150,12 +170,15 @@ export function parseHoursResponse(raw: unknown): HoursResponse {
   const m = obj(r.mentor, "mentor");
   const rates = arr(m.rates, "rates").map(parseRate);
   const sessions = arr(m.sessions, "sessions").map(parseSession);
-  const ids = new Set(sessions.map((s) => s.id));
-  if (ids.size !== sessions.length) bad("a session listed twice");
-  if (rates.length === 0 && sessions.length > 0) bad("sessions without a rate");
+  const missed = arr(m.missed, "missed sessions").map(parseMissed);
+  // One id, one place: a session both payable and missed would be billed
+  // while the card called it unpaid.
+  const ids = new Set([...sessions, ...missed].map((s) => s.id));
+  if (ids.size !== sessions.length + missed.length) bad("a session listed twice");
+  if (rates.length === 0 && sessions.length + missed.length > 0) bad("sessions without a rate");
   if (rates.length > 0) {
     const from = rates[0].effectiveFrom;
-    if (sessions.some((s) => s.date < from)) bad("a session before the first rate");
+    if ([...sessions, ...missed].some((s) => s.date < from)) bad("a session before the first rate");
   }
   return {
     version: 1,
@@ -165,6 +188,7 @@ export function parseHoursResponse(raw: unknown): HoursResponse {
       name: m.name === null ? null : str(m.name, "name"),
       rates,
       sessions,
+      missed,
     },
   };
 }
@@ -183,6 +207,7 @@ export function parseMentorsResponse(raw: unknown): MentorsResponse {
         centsPerHour: int(m.centsPerHour, "rate", 0, MAX_CENTS_PER_HOUR),
         paidFrom: day(m.paidFrom, "paid from"),
         payableMinutes: int(m.payableMinutes, "minutes", 0, Number.MAX_SAFE_INTEGER),
+        missedMinutes: int(m.missedMinutes, "missed minutes", 0, Number.MAX_SAFE_INTEGER),
       };
     }),
   };

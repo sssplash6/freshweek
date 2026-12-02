@@ -6,6 +6,10 @@
 // up as they log. Read-only: nothing here bills or stores anything — filing
 // does that (lib/hoursBilling.ts), and works the amount out afresh.
 //
+// Sessions a student missed are not paid for now. Freshlog sends them in a
+// list of their own; here they go to the card with the status "missed" and no
+// rate, so the card can say their time apart and count it in nothing.
+//
 // Who sees it is who files by the hour: a mentor with a Freshlog rate who
 // leads no department (lib/hoursBilling.ts hoursSourceFor). A rate that
 // starts later still shows, as "starts counting on …".
@@ -93,9 +97,8 @@ export async function liveHoursFor(
       today: tashkentTodayYmd(now),
       startsOn,
       rates: mentor.rates,
-      sessions: mentor.sessions
-        .filter((s) => s.date >= startsOn)
-        .map((s) => ({
+      sessions: [
+        ...mentor.sessions.map((s) => ({
           id: s.id,
           date: s.date,
           minutes: s.minutes,
@@ -107,6 +110,21 @@ export async function liveHoursFor(
           disputed: s.disputed,
           status: sessionStatus(s, lines, typedMonths),
         })),
+        ...mentor.missed.map((s) => ({
+          id: s.id,
+          date: s.date,
+          minutes: s.minutes,
+          centsPerHour: 0,
+          student: s.student,
+          program: s.program,
+          noShow: true,
+          extra: s.extra,
+          disputed: s.disputed,
+          status: "missed" as const,
+        })),
+      ]
+        .filter((s) => s.date >= startsOn)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)),
       next,
     },
   };

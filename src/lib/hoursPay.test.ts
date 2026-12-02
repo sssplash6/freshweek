@@ -272,6 +272,18 @@ describe("hoursDrift", () => {
     expect(hoursDrift(bill.lines, [session("a", 60, 2500)], asBilled(bill.lines))[0]).toMatch(/rate/);
   });
 
+  it("says a billed session is now missed, which isn't paid", () => {
+    const bill = billHours([session("a", 60)], []);
+    // Freshlog moved "a" out of the payable sessions and into its missed list.
+    const [reason, ...rest] = hoursDrift(bill.lines, [], asBilled(bill.lines), new Set(["a"]));
+    expect(reason).toMatch(/missed by the student.*aren't paid for now/);
+    expect(rest).toEqual([]);
+    // And the next bill takes the whole hour back.
+    const next = billHours([], asBilled(bill.lines));
+    expect(next.lines.map((l) => [l.sessionId, l.minutes, l.kind])).toEqual([["a", -60, "REMOVED"]]);
+    expect(next.salary).toBe(-20);
+  });
+
   it("does not refuse a request whose line is itself the reversal", () => {
     const one = billHours([session("a", 60)], []);
     const two = billHours([], asBilled(one.lines));

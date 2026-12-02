@@ -17,6 +17,14 @@
 //     come back on the next request;
 //   • a payment undone → the request still holds its lines, nothing re-bills.
 //
+// A session the student MISSED is not paid for now (2 December 2026): mentors
+// are paid differently for missed hours and that rate is not set yet. Freshlog
+// keeps it out of the payable sessions and sends it in a list of its own
+// (lib/freshlog/contract.ts MissedSession), so here it is simply not payable:
+// it bills nothing, and one billed as attended and marked missed afterwards is
+// reversed exactly like a removed one. Nothing in this file adds missed
+// minutes to a bill, a salary or a total of hours.
+//
 // Minutes are tracked exactly, per session, so nothing drifts across months.
 // Money is summed exactly too: a line's value is minutes × centsPerHour / 60
 // cents, which is often fractional (7 min at $25/h = 291⅔¢), so totals are kept
@@ -253,12 +261,14 @@ function lastIndexOfRate(history: BilledLine[], rate: number): number {
  * shows. Returns the reasons, empty when it is safe to pay.
  *
  * `billed` is every live line for the request's sessions (this request's
- * included).
+ * included). `missed` is the ids Freshlog now lists as missed: such a session
+ * is not payable, so it is refused like a vanished one, but in its own words.
  */
 export function hoursDrift(
   requestLines: { sessionId: string; sessionDate: string; student: string }[],
   payable: PayableSession[],
   billed: BilledLine[],
+  missed: ReadonlySet<string> = new Set(),
 ): string[] {
   const now = new Map(payable.map((s) => [s.id, s]));
   const reasons: string[] = [];
@@ -271,7 +281,11 @@ export function hoursDrift(
     const held = lines.reduce((sum, b) => sum + b.minutes, 0);
     const what = `the ${line.sessionDate} session with ${line.student}`;
     if (held <= 0) continue; // a reversal: paying it can only pay less
-    if (!session) {
+    if (!session && missed.has(line.sessionId)) {
+      reasons.push(
+        `Freshlog now marks ${what} as missed by the student, and missed sessions aren't paid for now.`,
+      );
+    } else if (!session) {
       reasons.push(`Freshlog no longer shows ${what}.`);
     } else if (session.minutes < held) {
       reasons.push(
@@ -319,7 +333,7 @@ export const HOURS_LINE_KIND_LABEL: Record<HoursLineKind, string> = {
   NEW: "",
   MORE: "More minutes after it was billed",
   LESS: "Fewer minutes after it was billed",
-  REMOVED: "Voided or removed after it was billed",
+  REMOVED: "Voided, removed or marked missed after it was billed",
   REPRICE: "Rate changed after it was billed",
 };
 
