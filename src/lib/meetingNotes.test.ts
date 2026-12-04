@@ -4,6 +4,7 @@ import {
   isEmail,
   matchOwner,
   parseAiReport,
+  speakerTurns,
   textToList,
   textToTopics,
   topicsToText,
@@ -86,6 +87,15 @@ describe("small helpers", () => {
     expect(audioFormat("audio/webm;codecs=opus")).toBe("webm");
     expect(audioFormat("audio/mp4")).toBe("m4a");
     expect(audioFormat("video/webm")).toBeNull();
+  });
+  it("turns diarized words into speaker lines", () => {
+    const w = (word: string, speaker?: number) => ({ word, speaker });
+    expect(
+      speakerTurns([w("Uh"), w("Hi,", 2), w("Shakhzod."), w("Hello.", 0), w(" "), w("Bye.", 2)]),
+    ).toBe("Speaker 1: Uh Hi, Shakhzod.\nSpeaker 2: Hello.\nSpeaker 1: Bye.");
+    expect(speakerTurns([w("Hi")])).toBeNull();
+    expect(speakerTurns([])).toBeNull();
+    expect(speakerTurns(undefined)).toBeNull();
   });
   it("checks guest emails", () => {
     expect(isEmail("guest@newuu.uz")).toBe(true);

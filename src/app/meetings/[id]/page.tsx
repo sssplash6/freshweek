@@ -193,7 +193,7 @@ export default async function MeetingPage({
         <details className="mt-8 rounded-xl border border-line bg-surface">
           <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-ink">
             Transcript
-            <span className="ml-2 text-xs font-normal text-muted-fg">as spoken, machine-made</span>
+            <span className="ml-2 text-xs font-normal text-muted-fg">as spoken, machine-made; speaker numbers restart every few minutes</span>
           </summary>
           <p className="whitespace-pre-wrap border-t border-line px-4 py-3 text-sm leading-relaxed text-ink">
             {transcript}

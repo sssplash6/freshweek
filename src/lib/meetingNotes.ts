@@ -75,6 +75,7 @@ export function notesPrompt(opts: {
   const system = [
     "You write meeting notes for Freshman Academy, an education company in Tashkent.",
     "The transcript is machine-made from a recording. Speakers switch between Uzbek, Russian and English, sometimes mid-sentence, and the transcription has errors: read through them for the intended meaning.",
+    "Where the recording could tell voices apart, lines start with a label like 'Speaker 1:'. The numbering restarts with every part of the recording (parts are separated by a blank line), so Speaker 1 in one part may be someone else in the next. Use the labels only to follow who said what; work out who a speaker is from names and how people address each other. Never write a speaker label in the notes or as a to-do owner.",
     "Write EVERYTHING in clear, plain English, including the title, every point and every to-do, whatever language it was said in. Keep people's names as names (Latin script).",
     "Be faithful: only include what was actually said. Never invent facts, numbers, owners or dates. If something was unclear, leave it out or list it under openQuestions.",
     "title: at most 8 words, naming the meeting's main subject.",
@@ -222,6 +223,32 @@ export const textToList = (text: string) =>
 /** Tidy an edited report the same way the model's answer is tidied. */
 export function normalizeReport(r: MeetingReport): MeetingReport {
   return parseAiReport({ ...r, todos: [] }).report;
+}
+
+/**
+ * A diarized transcription's `words` as speaker turns, one line each
+ * ("Speaker 1: ..."), numbered in order of first appearance; null when the
+ * words carry no speaker numbers, so the caller keeps the plain text. A word
+ * without a number stays with the speaker around it. Each piece of a
+ * recording is diarized on its own, so numbers only hold within one piece.
+ */
+export function speakerTurns(words: unknown): string | null {
+  if (!Array.isArray(words)) return null;
+  // Words before the first number go with the first numbered speaker.
+  let last: unknown = words.find((w) => typeof w?.speaker === "number")?.speaker;
+  if (last === undefined) return null;
+  const order = new Map<unknown, number>();
+  const lines: string[] = [];
+  for (const w of words) {
+    const word = typeof w?.word === "string" ? w.word.trim() : "";
+    if (!word) continue;
+    const speaker = typeof w.speaker === "number" ? w.speaker : last;
+    if (!order.has(speaker)) order.set(speaker, order.size + 1);
+    if (speaker !== last || lines.length === 0) lines.push(`Speaker ${order.get(speaker)}:`);
+    lines[lines.length - 1] += ` ${word}`;
+    last = speaker;
+  }
+  return lines.length > 0 ? lines.join("\n") : null;
 }
 
 /** The transcription `format` for a recorded MIME type, or null if unsupported. */

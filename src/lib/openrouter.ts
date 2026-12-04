@@ -10,6 +10,8 @@
 // skipped Uzbek stretches and Gemini returned three words. Both models can be
 // swapped through env without a deploy of code.
 
+import { speakerTurns } from "@/lib/meetingNotes";
+
 const BASE = "https://openrouter.ai/api/v1";
 
 const TRANSCRIBE_MODEL =
@@ -87,6 +89,7 @@ async function post(path: string, body: unknown, timeoutMs: number) {
  * Audio bytes to text. `format` is the container ("webm", "ogg", "m4a"...).
  * `names` bias the spelling of people and terms: ElevenLabs takes them as key
  * terms, OpenAI as a prompt (each rejects or ignores the other's field).
+ * ElevenLabs also tells voices apart, so its text comes back as speaker turns.
  */
 export async function transcribeAudio(
   audio: Uint8Array,
@@ -105,15 +108,18 @@ export async function transcribeAudio(
         model,
         input_audio: { data, format },
         ...(model.startsWith("elevenlabs/")
-          ? terms.length > 0
-            ? { keyterms: terms }
-            : {}
+          ? {
+              // Speaker numbers per word (same price, checked 2026-12-04).
+              diarize: true,
+              response_format: "verbose_json",
+              ...(terms.length > 0 ? { keyterms: terms } : {}),
+            }
           : {
               prompt: `A Freshman Academy team meeting. Uzbek, Russian and English may be mixed. Names: ${terms.join(", ")}.`,
             }),
       },
       180_000,
-    ).then((j) => String(j.text ?? "").trim());
+    ).then((j) => speakerTurns(j.words) ?? String(j.text ?? "").trim());
 
   return inSlot(async () => {
     try {
