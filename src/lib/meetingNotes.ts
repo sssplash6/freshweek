@@ -18,6 +18,13 @@ export type AiTodo = { task: string; owner: string; due: string };
 
 const stringList = { type: "array", items: { type: "string" } };
 
+/**
+ * The MIME type of a "piece" that holds notes someone uploaded as text instead
+ * of recording: it arrives with its transcript already set, so the usual
+ * end-of-meeting pass turns it into notes without transcribing anything.
+ */
+export const WRITTEN_NOTES = "text/plain";
+
 /** The JSON schema the notes model must answer in (strict mode). */
 export const REPORT_SCHEMA = {
   type: "object",
@@ -65,17 +72,27 @@ export const REPORT_SCHEMA = {
 /**
  * The instructions for the notes model. `meetingDay` is the Tashkent calendar
  * day the meeting was held ("Monday, 2026-12-01"), so "by Thursday" can be
- * resolved to a date.
+ * resolved to a date. `written` when the text is uploaded notes, not a
+ * transcript of our own recording.
  */
 export function notesPrompt(opts: {
   transcript: string;
   attendees: string[];
   meetingDay: string;
+  written?: boolean;
 }): { system: string; user: string } {
+  const source = opts.written
+    ? [
+        "The text is what someone uploaded for this meeting: their own notes, or a transcript or summary from another tool. It may be in Uzbek, Russian or English, or a mix.",
+        "Reorganise it into the sections below without condensing: keep every point, number, decision and action it contains.",
+      ]
+    : [
+        "The transcript is machine-made from a recording. Speakers switch between Uzbek, Russian and English, sometimes mid-sentence, and the transcription has errors: read through them for the intended meaning.",
+        "Where the recording could tell voices apart, lines start with a label like 'Speaker 1:'. The numbering restarts with every part of the recording (parts are separated by a blank line), so Speaker 1 in one part may be someone else in the next. Use the labels only to follow who said what; work out who a speaker is from names and how people address each other. Never write a speaker label in the notes or as a to-do owner.",
+      ];
   const system = [
     "You write meeting notes for Freshman Academy, an education company in Tashkent.",
-    "The transcript is machine-made from a recording. Speakers switch between Uzbek, Russian and English, sometimes mid-sentence, and the transcription has errors: read through them for the intended meaning.",
-    "Where the recording could tell voices apart, lines start with a label like 'Speaker 1:'. The numbering restarts with every part of the recording (parts are separated by a blank line), so Speaker 1 in one part may be someone else in the next. Use the labels only to follow who said what; work out who a speaker is from names and how people address each other. Never write a speaker label in the notes or as a to-do owner.",
+    ...source,
     "Write EVERYTHING in clear, plain English, including the title, every point and every to-do, whatever language it was said in. Keep people's names as names (Latin script).",
     "Be faithful: only include what was actually said. Never invent facts, numbers, owners or dates. If something was unclear, leave it out or list it under openQuestions.",
     "title: at most 8 words, naming the meeting's main subject.",
@@ -90,7 +107,7 @@ export function notesPrompt(opts: {
     `Meeting day: ${opts.meetingDay}`,
     `Attendees: ${opts.attendees.length > 0 ? opts.attendees.join(", ") : "(not recorded)"}`,
     "",
-    "Transcript:",
+    opts.written ? "Uploaded notes:" : "Transcript:",
     opts.transcript,
   ].join("\n");
 
@@ -290,6 +307,7 @@ export function notesEmailText(opts: {
   report: MeetingReport;
   todos: { title: string; owner: string | null; due: string | null }[];
   link?: string;
+  uploaded?: boolean;
 }): string {
   const r = opts.report;
   const out: string[] = [opts.title, opts.when];
@@ -317,6 +335,9 @@ export function notesEmailText(opts: {
   );
   section("Open questions", r.openQuestions.map((d) => `- ${d}`));
   if (opts.link) out.push("", `Read them online: ${opts.link}`);
-  out.push("", "Notes written by FreshWeek from the meeting recording.");
+  out.push(
+    "",
+    `Notes written by FreshWeek from ${opts.uploaded ? "notes uploaded for" : "the recording of"} the meeting.`,
+  );
   return out.join("\n");
 }

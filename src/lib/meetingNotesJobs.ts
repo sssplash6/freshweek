@@ -13,6 +13,7 @@ import { notify } from "@/lib/notifications";
 import { chatJson, isRejected, transcribeAudio } from "@/lib/openrouter";
 import {
   REPORT_SCHEMA,
+  WRITTEN_NOTES,
   audioFormat,
   matchOwner,
   notesPrompt,
@@ -189,9 +190,10 @@ export async function processMeeting(id: string): Promise<void> {
     const pieces = await prisma.meetingNotePiece.findMany({
       where: { meetingNoteId: id },
       orderBy: { seq: "asc" },
-      select: { id: true, transcript: true },
+      select: { id: true, transcript: true, mimeType: true },
     });
     if (pieces.length === 0) return fail(id, "Nothing was recorded.");
+    const written = pieces.some((p) => p.mimeType === WRITTEN_NOTES);
 
     let refused = 0;
     for (const [i, p] of pieces.entries()) {
@@ -243,6 +245,7 @@ export async function processMeeting(id: string): Promise<void> {
       transcript,
       attendees: [...users.map((u) => u.name ?? "").filter(Boolean), ...guests],
       meetingDay: meetingDay(meeting.createdAt),
+      written,
     });
     const ask = () =>
       chatJson({ ...prompt, schemaName: "meeting_notes", schema: REPORT_SCHEMA }).then(

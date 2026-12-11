@@ -4,7 +4,7 @@ import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
 import { formatDateTimeTz, formatYmd, toYmd } from "@/lib/dates";
-import { formatDuration, readReport } from "@/lib/meetingNotes";
+import { WRITTEN_NOTES, formatDuration, readReport } from "@/lib/meetingNotes";
 import { UNREADABLE, isStale, meetingAccess, meetingPeople } from "@/lib/meetingNotesJobs";
 import { manageableUserIds } from "@/lib/manage";
 import { BackLink } from "@/app/_components/BackLink";
@@ -55,7 +55,7 @@ export default async function MeetingPage({
       },
       pieces: {
         orderBy: { seq: "asc" },
-        select: { seq: true, transcript: true, error: true },
+        select: { seq: true, mimeType: true, transcript: true, error: true },
       },
       todos: {
         orderBy: { position: "asc" },
@@ -109,6 +109,7 @@ export default async function MeetingPage({
         }
       : null,
   }));
+  const uploaded = m.pieces.some((p) => p.mimeType === WRITTEN_NOTES);
   const stale = isStale(m.status, m.updatedAt);
   const unreadable = m.pieces.filter(
     (p) => p.transcript == null && p.error?.startsWith(UNREADABLE),
@@ -124,7 +125,9 @@ export default async function MeetingPage({
             {[
               formatDateTimeTz(m.createdAt),
               m.durationMs > 0 ? formatDuration(m.durationMs) : null,
-              m.createdBy?.name ? `recorded by ${m.createdBy.name}` : null,
+              m.createdBy?.name
+                ? `${uploaded ? "uploaded" : "recorded"} by ${m.createdBy.name}`
+                : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -192,10 +195,12 @@ export default async function MeetingPage({
       {transcript && m.status !== "RECORDING" && (
         <details className="mt-8 rounded-xl border border-line bg-surface">
           <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-ink">
-            Transcript
+            {uploaded ? "Uploaded notes" : "Transcript"}
             <span className="ml-2 text-xs font-normal text-muted-fg">
-              as spoken, machine-made
-              {/^Speaker \d+:/m.test(transcript) && "; speaker numbers restart every few minutes"}
+              {uploaded ? "as uploaded" : "as spoken, machine-made"}
+              {!uploaded &&
+                /^Speaker \d+:/m.test(transcript) &&
+                "; speaker numbers restart every few minutes"}
             </span>
           </summary>
           <p className="whitespace-pre-wrap border-t border-line px-4 py-3 text-sm leading-relaxed text-ink">

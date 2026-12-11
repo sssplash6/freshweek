@@ -56,11 +56,17 @@ export default async function MeetingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-ink">Meetings</h1>
           <p className="mt-1 text-sm text-muted-fg">
-            Record a meeting and get English notes with to-dos. You see the meetings you
-            recorded and the ones you were in.
+            Record a meeting, or upload notes from one, and get English notes with to-dos.
+            You see the meetings you added and the ones you were in.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/meetings/new?upload"
+            className="rounded-lg border border-line px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
+          >
+            Upload notes
+          </Link>
           <Link
             href="/meetings/new"
             className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"

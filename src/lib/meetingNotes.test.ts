@@ -3,6 +3,7 @@ import {
   audioFormat,
   isEmail,
   matchOwner,
+  notesPrompt,
   parseAiReport,
   speakerTurns,
   textToList,
@@ -101,5 +102,18 @@ describe("small helpers", () => {
     expect(isEmail("guest@newuu.uz")).toBe(true);
     expect(isEmail("not an email")).toBe(false);
     expect(isEmail("a@b")).toBe(false);
+  });
+});
+
+describe("notesPrompt", () => {
+  const base = { transcript: "Doston: send the report", attendees: [], meetingDay: "Friday, 2026-12-11" };
+  it("treats uploaded notes as written text, not a recording", () => {
+    const written = notesPrompt({ ...base, written: true });
+    expect(written.system).not.toMatch(/machine-made|Speaker 1/);
+    expect(written.system).toMatch(/without condensing/);
+    expect(written.user).toMatch(/^Uploaded notes:$/m);
+    const recorded = notesPrompt(base);
+    expect(recorded.system).toMatch(/machine-made/);
+    expect(recorded.user).toMatch(/^Transcript:$/m);
   });
 });

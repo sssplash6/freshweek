@@ -2,7 +2,7 @@
 
 // Meeting notes: everything done to a meeting besides uploading audio (that is
 // the route handler under /api/meeting-notes). Anyone on the platform may
-// record. Whoever recorded a meeting runs it (attendees, sending, rewriting,
+// record, or upload notes written elsewhere. Whoever recorded a meeting runs it (attendees, sending, rewriting,
 // deleting); everyone in it may edit the notes and the to-dos.
 // Expected refusals come back as { ok: false, error } so the page can show them.
 
@@ -22,6 +22,7 @@ import {
   normalizeReport,
   notesEmailText,
   readReport,
+  WRITTEN_NOTES,
   type MeetingReport,
 } from "@/lib/meetingNotes";
 import { STALE_MS, meetingAccess, processMeeting } from "@/lib/meetingNotesJobs";
@@ -32,6 +33,8 @@ import { STALE_MS, meetingAccess, processMeeting } from "@/lib/meetingNotesJobs"
 const MAX_GUESTS = 25;
 const MEETINGS_PER_DAY = 10;
 const RESEND_COOLDOWN_MS = 30 * 60 * 1000;
+// Uploaded notes: a two-hour transcript is about 120k characters.
+const MAX_NOTES_CHARS = 200_000;
 // Serialises one person's meeting starts, so parallel requests can't all pass
 // the daily count before any of them lands (pattern from payroll/actions.ts).
 const MEETING_LOCK_NAMESPACE = 6_310_417;
@@ -100,15 +103,25 @@ async function cleanAttendees(userIds: string[], emails: string[]) {
   return { ids, guests: outside };
 }
 
-/** Start a meeting: optional title and attendees. Returns its id. */
+/**
+ * Start a meeting: optional title and attendees. Returns its id. With `notes`
+ * (text uploaded instead of a recording) it skips recording: the text is
+ * stored as the transcript and the notes are written from it right away.
+ */
 export async function createMeetingNote(input: {
   title: string;
   userIds: string[];
   emails: string[];
+  notes?: string;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const { userId } = await requireUser();
   let id = "";
   const res = await actionResult(async () => {
+    const notes = input.notes?.trim();
+    if (input.notes != null && !notes) throw new ActionError("Paste the notes or pick a file first.");
+    if (notes && notes.length > MAX_NOTES_CHARS) {
+      throw new ActionError("Those notes are too long. Split them into separate meetings.");
+    }
     const { ids, guests } = await cleanAttendees(input.userIds, input.emails);
     // ponytail: the daily count reads live rows, so deleting meetings frees
     // starts; it guards against accidents, while spend is capped on the key.
@@ -126,6 +139,12 @@ export async function createMeetingNote(input: {
         data: {
           title: input.title.trim().slice(0, 120) || null,
           createdById: userId,
+          ...(notes && {
+            status: "PROCESSING" as const,
+            pieces: {
+              create: { seq: 0, mimeType: WRITTEN_NOTES, durationMs: 0, transcript: notes },
+            },
+          }),
           attendees: {
             create: [
               ...ids.map((u) => ({ userId: u })),
@@ -137,6 +156,7 @@ export async function createMeetingNote(input: {
       });
       return row.id;
     });
+    if (notes) after(() => processMeeting(id));
   });
   refresh();
   return res.ok ? { ok: true, id } : res;
@@ -406,6 +426,7 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
         createdAt: true,
         durationMs: true,
         createdBy: { select: { name: true, email: true } },
+        pieces: { where: { mimeType: WRITTEN_NOTES }, select: { id: true }, take: 1 },
         attendees: {
           select: { email: true, user: { select: { id: true, name: true, email: true } } },
         },
@@ -432,13 +453,17 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
     }
 
     const title = m.title ?? report.title;
+    const uploaded = m.pieces.length > 0;
     const base = {
       title,
+      uploaded,
       when: [
         `${formatDateTimeTz(m.createdAt)} (Tashkent)`,
-        formatDuration(m.durationMs),
-        `recorded by ${m.createdBy?.name ?? m.createdBy?.email ?? "a FreshWeek user"}`,
-      ].join(", "),
+        m.durationMs > 0 ? formatDuration(m.durationMs) : null,
+        `${uploaded ? "uploaded" : "recorded"} by ${m.createdBy?.name ?? m.createdBy?.email ?? "a FreshWeek user"}`,
+      ]
+        .filter(Boolean)
+        .join(", "),
       attendees: [...people.map((p) => p.name ?? p.email!), ...guests],
       report,
       todos: m.todos.map((t) => ({
