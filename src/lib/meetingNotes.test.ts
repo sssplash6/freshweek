@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   audioFormat,
   isEmail,
+  isPdf,
   matchOwner,
   notesEmailText,
   notesPrompt,
@@ -125,5 +126,13 @@ describe("notesEmailText", () => {
     const opts = { title: "T", when: "w", attendees: [], report, todos: [] };
     expect(notesEmailText({ ...opts, uploaded: true })).toMatch(/from what was uploaded for the meeting\.$/);
     expect(notesEmailText(opts)).toMatch(/from the meeting recording\.$/);
+    const pdf = notesEmailText({ ...opts, report: null });
+    expect(pdf).toMatch(/attached PDF/);
+    expect(pdf).not.toMatch(/SUMMARY|Notes written by/);
+  });
+  it("recognises a PDF by its header, not its name", () => {
+    expect(isPdf(new TextEncoder().encode("%PDF-1.7\n..."))).toBe(true);
+    expect(isPdf(new TextEncoder().encode("<html>"))).toBe(false);
+    expect(isPdf(new Uint8Array())).toBe(false);
   });
 });

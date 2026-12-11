@@ -9,6 +9,7 @@ import { UNREADABLE, isStale, meetingAccess, meetingPeople } from "@/lib/meeting
 import { manageableUserIds } from "@/lib/manage";
 import { BackLink } from "@/app/_components/BackLink";
 import { AttendeesPanel } from "../_components/AttendeesPanel";
+import { PdfNotes } from "../_components/PdfNotes";
 import { ProcessingState } from "../_components/ProcessingState";
 import { Recorder } from "../_components/Recorder";
 import { ReportView } from "../_components/ReportView";
@@ -53,6 +54,7 @@ export default async function MeetingPage({
         orderBy: { createdAt: "asc" },
         select: { userId: true, email: true },
       },
+      file: { select: { filename: true, createdAt: true } },
       pieces: {
         orderBy: { seq: "asc" },
         select: { seq: true, mimeType: true, transcript: true, error: true },
@@ -78,7 +80,8 @@ export default async function MeetingPage({
   const scope = await manageableUserIds({ id: session.user.id, email: session.user.email });
   const assignable = scope === "all" ? people : people.filter((p) => scope.has(p.id));
   const report = readReport(m.report);
-  const title = m.title ?? report?.title ?? "Untitled meeting";
+  const title =
+    m.title ?? report?.title ?? m.file?.filename.replace(/\.pdf$/i, "") ?? "Untitled meeting";
   const userIds = m.attendees.flatMap((a) => (a.userId ? [a.userId] : []));
   const emails = m.attendees.flatMap((a) => (a.email ? [a.email] : []));
   // Attendees picked before someone left the team still show by name.
@@ -109,7 +112,7 @@ export default async function MeetingPage({
         }
       : null,
   }));
-  const uploaded = m.pieces.some((p) => p.mimeType === WRITTEN_NOTES);
+  const uploaded = m.file != null || m.pieces.some((p) => p.mimeType === WRITTEN_NOTES);
   const stale = isStale(m.status, m.updatedAt);
   const unreadable = m.pieces.filter(
     (p) => p.transcript == null && p.error?.startsWith(UNREADABLE),
@@ -166,6 +169,27 @@ export default async function MeetingPage({
             ? "One part of the recording (a few minutes) couldn't be read, so it's missing from these notes."
             : `${unreadable} parts of the recording (a few minutes each) couldn't be read, so they're missing from these notes.`}
         </p>
+      )}
+
+      {m.status === "READY" && m.file && !report && (
+        <div className="space-y-8">
+          <PdfNotes
+            meetingId={id}
+            title={title}
+            version={m.file.createdAt.toISOString()}
+            canManage={isOwner}
+            sentAtLabel={m.sentAt ? formatDateTimeTz(m.sentAt) : null}
+            recipients={m.attendees.length}
+          />
+          <TodoList
+            key={`todos-${m.updatedAt.toISOString()}`}
+            meetingId={id}
+            todos={todos}
+            people={people}
+            assignable={assignable}
+            canEdit
+          />
+        </div>
       )}
 
       {m.status === "READY" && report && (

@@ -46,6 +46,7 @@ export default async function MeetingsPage() {
       durationMs: true,
       sentAt: true,
       createdAt: true,
+      file: { select: { filename: true } },
       _count: { select: { attendees: true, todos: true } },
     },
   });
@@ -93,9 +94,14 @@ export default async function MeetingsPage() {
           {meetings.map((m) => {
             const status =
               m.status === "READY" ? (m.sentAt ? STATUS.SENT : STATUS.DRAFT) : STATUS[m.status];
-            const title = m.title ?? readReport(m.report)?.title ?? "Untitled meeting";
+            const title =
+              m.title ??
+              readReport(m.report)?.title ??
+              m.file?.filename.replace(/\.pdf$/i, "") ??
+              "Untitled meeting";
             const meta = [
               formatDateTimeTz(m.createdAt),
+              m.file ? "PDF" : null,
               m.durationMs > 0 ? formatDuration(m.durationMs) : null,
               m._count.attendees > 0
                 ? `${m._count.attendees} ${m._count.attendees === 1 ? "attendee" : "attendees"}`

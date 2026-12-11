@@ -297,7 +297,7 @@ function Bullets({ items }: { items: string[] }) {
   );
 }
 
-function ConfirmPair({
+export function ConfirmPair({
   label,
   go,
   danger,

@@ -2,7 +2,8 @@
 
 // Meeting notes: everything done to a meeting besides uploading audio (that is
 // the route handler under /api/meeting-notes). Anyone on the platform may
-// record, or upload notes written elsewhere. Whoever recorded a meeting runs it (attendees, sending, rewriting,
+// record, or upload notes from a meeting held elsewhere (a PDF, shown as it
+// is, or text that notes are written from). Whoever recorded a meeting runs it (attendees, sending, rewriting,
 // deleting); everyone in it may edit the notes and the to-dos.
 // Expected refusals come back as { ok: false, error } so the page can show them.
 
@@ -13,12 +14,14 @@ import { prisma } from "@/lib/prisma";
 import { isApprovedUser } from "@/lib/approval";
 import { manageableUserIds } from "@/lib/manage";
 import { notify } from "@/lib/notifications";
-import { sendEmails } from "@/lib/email";
+import { sendEmail, sendEmails } from "@/lib/email";
 import { formatDateTimeTz, formatYmd, toYmd } from "@/lib/dates";
 import { ActionError, actionResult, type ActionResult } from "@/lib/actionResult";
 import {
+  MAX_PDF_BYTES,
   formatDuration,
   isEmail,
+  isPdf,
   normalizeReport,
   notesEmailText,
   readReport,
@@ -103,20 +106,31 @@ async function cleanAttendees(userIds: string[], emails: string[]) {
   return { ids, guests: outside };
 }
 
+/** An uploaded notes file, checked: a real PDF under the cap. */
+async function readPdf(file: Blob, name: string) {
+  if (file.size > MAX_PDF_BYTES) throw new ActionError("That PDF is over 8 MB.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isPdf(bytes)) throw new ActionError("That file isn't a PDF.");
+  return { filename: name.trim().slice(0, 200) || "notes.pdf", size: bytes.length, bytes };
+}
+
 /**
- * Start a meeting: optional title and attendees. Returns its id. With `notes`
- * (text uploaded instead of a recording) it skips recording: the text is
- * stored as the transcript and the notes are written from it right away.
+ * Start a meeting: optional title and attendees. Returns its id. Uploads skip
+ * recording: a `pdf` is stored and the meeting is done (the PDF is its notes);
+ * `notes` text is stored as the transcript and notes are written from it.
  */
 export async function createMeetingNote(input: {
   title: string;
   userIds: string[];
   emails: string[];
   notes?: string;
+  pdf?: Blob;
+  pdfName?: string;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const { userId } = await requireUser();
   let id = "";
   const res = await actionResult(async () => {
+    const pdf = input.pdf ? await readPdf(input.pdf, input.pdfName ?? "") : null;
     // A UTF-16 file read as UTF-8 is full of NULs, which Postgres text refuses.
     const notes = input.notes?.replaceAll("\0", "").trim();
     if (input.notes != null && !notes) throw new ActionError("Paste the notes or pick a file first.");
@@ -138,8 +152,12 @@ export async function createMeetingNote(input: {
       }
       const row = await tx.meetingNote.create({
         data: {
-          title: input.title.trim().slice(0, 120) || null,
+          title:
+            input.title.trim().slice(0, 120) ||
+            pdf?.filename.replace(/\.pdf$/i, "").slice(0, 120) ||
+            null,
           createdById: userId,
+          ...(pdf && { status: "READY" as const, file: { create: pdf } }),
           ...(notes && {
             status: "PROCESSING" as const,
             pieces: {
@@ -196,6 +214,25 @@ export async function renameMeetingNote(id: string, title: string): Promise<Acti
   return { ok: true };
 }
 
+/** Swap a PDF meeting's file for a corrected one (anyone in the meeting). */
+export async function replaceMeetingPdf(
+  id: string,
+  file: Blob,
+  name: string,
+): Promise<ActionResult> {
+  await requireMember(id);
+  const res = await actionResult(async () => {
+    const pdf = await readPdf(file, name);
+    const updated = await prisma.meetingNoteFile.updateMany({
+      where: { meetingNoteId: id },
+      data: { ...pdf, createdAt: new Date() },
+    });
+    if (updated.count === 0) throw new ActionError("This meeting has no PDF to replace.");
+  });
+  refresh(id);
+  return res;
+}
+
 /** Recording is over: claim the meeting and write the notes in the background. */
 export async function endMeetingNote(id: string): Promise<ActionResult> {
   await requireOwner(id);
@@ -239,10 +276,10 @@ export async function regenerateMeetingNotes(id: string): Promise<ActionResult> 
   await requireOwner(id);
   const res = await actionResult(async () => {
     const claimed = await prisma.meetingNote.updateMany({
-      where: { id, status: "READY" },
+      where: { id, status: "READY", pieces: { some: {} } },
       data: { status: "PROCESSING", error: null },
     });
-    if (claimed.count === 0) throw new ActionError("The notes aren't ready yet.");
+    if (claimed.count === 0) throw new ActionError("There's nothing to rewrite the notes from.");
     after(() => processMeeting(id));
   });
   refresh(id);
@@ -428,6 +465,7 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
         durationMs: true,
         createdBy: { select: { name: true, email: true } },
         pieces: { where: { mimeType: WRITTEN_NOTES }, select: { id: true }, take: 1 },
+        file: { select: { filename: true, bytes: true } },
         attendees: {
           select: { email: true, user: { select: { id: true, name: true, email: true } } },
         },
@@ -445,7 +483,9 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
     });
     if (!m) throw new ActionError("That meeting is gone.");
     const report = readReport(m.report);
-    if (m.status !== "READY" || !report) throw new ActionError("The notes aren't ready yet.");
+    if (m.status !== "READY" || (!report && !m.file)) {
+      throw new ActionError("The notes aren't ready yet.");
+    }
 
     const people = m.attendees.flatMap((a) => (a.user?.email ? [a.user] : []));
     const guests = m.attendees.flatMap((a) => (a.email ? [a.email] : []));
@@ -453,8 +493,8 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
       throw new ActionError("Add the attendees first: the notes go to them.");
     }
 
-    const title = m.title ?? report.title;
-    const uploaded = m.pieces.length > 0;
+    const title = m.title ?? report?.title ?? m.file?.filename ?? "Meeting";
+    const uploaded = m.pieces.length > 0 || m.file != null;
     const base = {
       title,
       uploaded,
@@ -495,10 +535,23 @@ export async function sendMeetingNotes(id: string): Promise<ActionResult> {
       );
     }
 
-    const ok = await sendEmails([
+    const mails = [
       ...people.map((p) => ({ to: p.email!, subject, text: notesEmailText({ ...base, link }) })),
       ...guests.map((to) => ({ to, subject, text: notesEmailText(base) })),
-    ]);
+    ];
+    let ok = true;
+    if (m.file) {
+      // Resend's batch endpoint takes no attachments, so a PDF goes one mail
+      // at a time. ponytail: paced for Resend's 2 requests/s, about 30 s for
+      // a full 45-person list; one mail to everyone if lists grow past that.
+      const attachments = [{ filename: m.file.filename, bytes: m.file.bytes }];
+      for (const [i, mail] of mails.entries()) {
+        if (i > 0) await new Promise((r) => setTimeout(r, 600));
+        ok = (await sendEmail({ ...mail, attachments })) && ok;
+      }
+    } else {
+      ok = await sendEmails(mails);
+    }
     if (!ok) {
       await prisma.meetingNote.update({ where: { id }, data: { sentAt: m.sentAt } });
       throw new ActionError("Some emails didn't go out. Try sending again.");

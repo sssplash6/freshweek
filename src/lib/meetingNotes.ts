@@ -25,6 +25,17 @@ const stringList = { type: "array", items: { type: "string" } };
  */
 export const WRITTEN_NOTES = "text/plain";
 
+/**
+ * Notes uploaded as a PDF are stored and shown as they are. The cap stays
+ * under the 10 MB request body the proxy buffers (Next's default).
+ */
+export const MAX_PDF_BYTES = 8 * 1024 * 1024;
+
+/** Every PDF starts with "%PDF-"; a renamed file of another kind doesn't. */
+export function isPdf(bytes: Uint8Array): boolean {
+  return [0x25, 0x50, 0x44, 0x46, 0x2d].every((b, i) => bytes[i] === b);
+}
+
 /** The JSON schema the notes model must answer in (strict mode). */
 export const REPORT_SCHEMA = {
   type: "object",
@@ -299,12 +310,15 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
 }
 
-/** The notes as a plain-text email body. `link` only for platform accounts. */
+/**
+ * The notes as a plain-text email body. `link` only for platform accounts.
+ * No `report` means the notes are a PDF, attached to the email.
+ */
 export function notesEmailText(opts: {
   title: string;
   when: string;
   attendees: string[];
-  report: MeetingReport;
+  report: MeetingReport | null;
   todos: { title: string; owner: string | null; due: string | null }[];
   link?: string;
   uploaded?: boolean;
@@ -312,20 +326,21 @@ export function notesEmailText(opts: {
   const r = opts.report;
   const out: string[] = [opts.title, opts.when];
   if (opts.attendees.length > 0) out.push(`Attendees: ${opts.attendees.join(", ")}`);
+  if (!r) out.push("", "The notes are in the attached PDF.");
   const section = (name: string, lines: string[]) => {
     if (lines.length > 0) out.push("", name.toUpperCase(), ...lines);
   };
-  section("Summary", r.summary ? [r.summary] : []);
+  section("Summary", r?.summary ? [r.summary] : []);
   section(
     "Discussion",
-    r.topics.flatMap((t, i) => [
+    (r?.topics ?? []).flatMap((t, i) => [
       ...(i > 0 ? [""] : []),
       ...(t.title ? [t.title] : []),
       ...t.points.map((p) => `- ${p}`),
     ]),
   );
-  section("Decisions", r.decisions.map((d) => `- ${d}`));
-  section("Takeaways", r.takeaways.map((d) => `- ${d}`));
+  section("Decisions", (r?.decisions ?? []).map((d) => `- ${d}`));
+  section("Takeaways", (r?.takeaways ?? []).map((d) => `- ${d}`));
   section(
     "To-dos",
     opts.todos.map((t) => {
@@ -333,13 +348,15 @@ export function notesEmailText(opts: {
       return `- ${t.title}${meta.length > 0 ? ` (${meta.join(", ")})` : ""}`;
     }),
   );
-  section("Open questions", r.openQuestions.map((d) => `- ${d}`));
+  section("Open questions", (r?.openQuestions ?? []).map((d) => `- ${d}`));
   if (opts.link) out.push("", `Read them online: ${opts.link}`);
-  out.push(
-    "",
-    opts.uploaded
-      ? "Notes written by FreshWeek from what was uploaded for the meeting."
-      : "Notes written by FreshWeek from the meeting recording.",
-  );
+  if (r) {
+    out.push(
+      "",
+      opts.uploaded
+        ? "Notes written by FreshWeek from what was uploaded for the meeting."
+        : "Notes written by FreshWeek from the meeting recording.",
+    );
+  }
   return out.join("\n");
 }

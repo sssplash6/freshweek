@@ -1322,8 +1322,23 @@ model MeetingNote {
   attendees MeetingNoteAttendee[]
   pieces    MeetingNotePiece[]
   todos     MeetingNoteTodo[]
+  file      MeetingNoteFile?
 
   @@index([createdAt])
+}
+
+// The notes of a meeting that wasn't recorded here, uploaded as a PDF and
+// shown as they are (no notes are written from it). Its own table, like
+// PayrollReceipt, so meeting queries never haul the bytes.
+model MeetingNoteFile {
+  id            String   @id @default(cuid())
+  meetingNoteId String   @unique
+  filename      String
+  size          Int
+  bytes         Bytes
+  createdAt     DateTime @default(now())
+
+  meetingNote MeetingNote @relation(fields: [meetingNoteId], references: [id], onDelete: Cascade)
 }
 
 // Who was present: a platform account (userId) or a guest (email only).

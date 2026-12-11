@@ -27,7 +27,7 @@ export default async function NewMeetingPage({
           <h1 className="text-2xl font-bold text-ink">{upload ? "Upload notes" : "New meeting"}</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {upload
-              ? "For a meeting that wasn't recorded here. Note who was there, then add the notes. You can change the list later."
+              ? "For a meeting that wasn't recorded here. Note who was there, then add its notes as a PDF. You can change the list later."
               : "Note who's here, then record. You can change the list later."}
           </p>
         </div>
