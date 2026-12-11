@@ -57,7 +57,7 @@ export default async function MeetingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-ink">Meetings</h1>
           <p className="mt-1 text-sm text-muted-fg">
-            Record a meeting, or upload notes from one, and get English notes with to-dos.
+            Record a meeting to get English notes with to-dos, or upload a PDF of its notes.
             You see the meetings you added and the ones you were in.
           </p>
         </div>
