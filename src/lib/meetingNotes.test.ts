@@ -3,6 +3,7 @@ import {
   audioFormat,
   isEmail,
   matchOwner,
+  notesEmailText,
   notesPrompt,
   parseAiReport,
   speakerTurns,
@@ -110,10 +111,19 @@ describe("notesPrompt", () => {
   it("treats uploaded notes as written text, not a recording", () => {
     const written = notesPrompt({ ...base, written: true });
     expect(written.system).not.toMatch(/machine-made|Speaker 1/);
-    expect(written.system).toMatch(/without condensing/);
+    expect(written.system).toMatch(/keep every point/);
     expect(written.user).toMatch(/^Uploaded notes:$/m);
     const recorded = notesPrompt(base);
     expect(recorded.system).toMatch(/machine-made/);
     expect(recorded.user).toMatch(/^Transcript:$/m);
+  });
+});
+
+describe("notesEmailText", () => {
+  it("says where uploaded notes came from", () => {
+    const report = { title: "T", summary: "S", topics: [], decisions: [], takeaways: [], openQuestions: [] };
+    const opts = { title: "T", when: "w", attendees: [], report, todos: [] };
+    expect(notesEmailText({ ...opts, uploaded: true })).toMatch(/from what was uploaded for the meeting\.$/);
+    expect(notesEmailText(opts)).toMatch(/from the meeting recording\.$/);
   });
 });

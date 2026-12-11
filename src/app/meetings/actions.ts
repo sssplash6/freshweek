@@ -117,7 +117,8 @@ export async function createMeetingNote(input: {
   const { userId } = await requireUser();
   let id = "";
   const res = await actionResult(async () => {
-    const notes = input.notes?.trim();
+    // A UTF-16 file read as UTF-8 is full of NULs, which Postgres text refuses.
+    const notes = input.notes?.replaceAll("\0", "").trim();
     if (input.notes != null && !notes) throw new ActionError("Paste the notes or pick a file first.");
     if (notes && notes.length > MAX_NOTES_CHARS) {
       throw new ActionError("Those notes are too long. Split them into separate meetings.");

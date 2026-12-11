@@ -84,7 +84,7 @@ export function notesPrompt(opts: {
   const source = opts.written
     ? [
         "The text is what someone uploaded for this meeting: their own notes, or a transcript or summary from another tool. It may be in Uzbek, Russian or English, or a mix.",
-        "Reorganise it into the sections below without condensing: keep every point, number, decision and action it contains.",
+        "If it is already notes, reorganise them into the sections below and keep every point, number, decision and action. If it is a verbatim transcript (speaker names, timestamps, back-and-forth talk), write notes from it as from a recording: skip greetings and small talk, and never write a timestamp in the notes.",
       ]
     : [
         "The transcript is machine-made from a recording. Speakers switch between Uzbek, Russian and English, sometimes mid-sentence, and the transcription has errors: read through them for the intended meaning.",
@@ -337,7 +337,9 @@ export function notesEmailText(opts: {
   if (opts.link) out.push("", `Read them online: ${opts.link}`);
   out.push(
     "",
-    `Notes written by FreshWeek from ${opts.uploaded ? "notes uploaded for" : "the recording of"} the meeting.`,
+    opts.uploaded
+      ? "Notes written by FreshWeek from what was uploaded for the meeting."
+      : "Notes written by FreshWeek from the meeting recording.",
   );
   return out.join("\n");
 }
