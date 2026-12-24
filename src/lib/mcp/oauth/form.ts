@@ -3,7 +3,8 @@ import { OPEN_CORS } from "@/lib/mcp/oauth/metadata";
 
 /**
  * What /oauth/token and /oauth/revoke have in common: a form in, JSON out, no
- * cookie looked at, and an answer nobody keeps.
+ * cookie looked at, and an answer nobody keeps. /oauth/register answers the same
+ * way, though what comes in there is JSON.
  */
 
 const NO_STORE = {

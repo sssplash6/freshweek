@@ -49,6 +49,8 @@ export function authorizationServer(): Response {
     authorization_endpoint: `${origin}/oauth/authorize`,
     token_endpoint: `${origin}/oauth/token`,
     revocation_endpoint: `${origin}/oauth/revoke`,
+    // For an app with no document of its own. One that has both uses its document.
+    registration_endpoint: `${origin}/oauth/register`,
     response_types_supported: ["code"],
     response_modes_supported: ["query"],
     grant_types_supported: ["authorization_code", "refresh_token"],

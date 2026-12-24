@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 
-import { refused, type ToolResult } from "@/lib/mcp/define";
+import { unsure, type ToolResult } from "@/lib/mcp/define";
 import { safeError } from "@/lib/mcp/log";
 import { changedAfter } from "@/lib/mcp/turns";
 import { prisma } from "@/lib/prisma";
@@ -195,7 +195,7 @@ async function answerOf(
   let row: McpAnswer | null = first;
   while (row && row.doneAt === null) {
     if (clock() - row.startedAt.getTime() > patienceMs)
-      return refused(NOT_FINISHED);
+      return unsure(NOT_FINISHED);
     await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY_MS));
     row = await prisma.mcpAnswer.findUnique({ where: { id: first.id } });
   }
