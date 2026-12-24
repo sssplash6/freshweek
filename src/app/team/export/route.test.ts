@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
 import { session } from "@/test/auth";
@@ -8,8 +8,12 @@ import type { User } from "@/generated/prisma/client";
 import { GET } from "./route";
 
 vi.mock("@/auth", () => import("@/test/auth"));
+beforeEach(() => {
+  vi.stubEnv("MCP_ENABLED", "1");
+});
 afterEach(() => {
   session.mockResolvedValue(null);
+  vi.unstubAllEnvs();
 });
 
 const signIn = ({ id, email, name }: User) =>
@@ -39,6 +43,13 @@ describe("GET /team/export", () => {
     const sheet = await res.text();
     expect(sheet).toContain(one.email);
     expect(sheet).not.toContain(me.email);
+  });
+
+  it("isn't there while the connector is off, for anybody", async () => {
+    vi.stubEnv("MCP_ENABLED", "");
+    expect((await get("")).status).toBe(404);
+    signIn(await aPerson());
+    expect((await get("")).status).toBe(404);
   });
 
   it("turns away a stranger, and somebody not yet approved", async () => {
