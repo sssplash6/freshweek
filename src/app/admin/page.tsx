@@ -5,14 +5,29 @@ export const metadata: Metadata = { title: "Admin" };
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
-import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/admin";
 import { goalPercent, isGoalComplete, weekPercent } from "@/lib/progress";
-import { cycleWeeks, getWeekBounds } from "@/lib/weeks";
+import { getWeekBounds } from "@/lib/weeks";
 import { currentMeetingSlot } from "@/lib/meetings";
 import { currentSubmissionCycle } from "@/lib/lateness";
-import { reconcileSubmissionFines } from "@/lib/submissionFines";
-import { reconcileDailyReportFines } from "@/lib/dailyReportFines";
+import {
+  adminAssignedTasks,
+  adminTeam,
+  lastCycleWeek,
+  outstandingFines,
+  performanceHistory,
+  periodStats as statsOf,
+  recentBonuses as loadRecentBonuses,
+  recentFeedback,
+  recentFines,
+  recentLateWeeks,
+  recentMondayMeetings,
+  sweepTeamFines,
+  thisCycleWeek,
+  thisMondayMeeting,
+  type PeriodGoal,
+} from "@/lib/adminPanel";
+import { pendingSignups } from "@/lib/pendingSignups";
 import {
   formatDateTimeTz,
   formatStamp,
@@ -42,34 +57,6 @@ function fmtRange(start: Date, end: Date): string {
   return `${formatYmd(toYmd(start))} – ${formatYmd(toYmd(end))}`;
 }
 
-// The goal fields every period list needs — enough for goalPercent/weekPercent
-// and the expandable goal rows. Shared by the week and month selects.
-const goalSelect = {
-  orderBy: { position: "asc" },
-  select: {
-    id: true,
-    title: true,
-    completedAt: true,
-    deadline: true,
-    manualPercent: true,
-    incompleteReason: true,
-    subtasks: {
-      orderBy: { position: "asc" },
-      select: { title: true, isDone: true },
-    },
-  },
-} as const;
-
-type PeriodGoal = {
-  id: string;
-  title: string;
-  completedAt: Date | null;
-  deadline: Date | null;
-  manualPercent: number | null;
-  incompleteReason: string | null;
-  subtasks: { title: string; isDone: boolean }[];
-};
-
 export default async function AdminPage({
   searchParams,
 }: {
@@ -81,13 +68,8 @@ export default async function AdminPage({
   await assertApproved(session.user);
   if (!isAdmin(session.user.email)) redirect("/dashboard");
 
-  // Sweep the team's weekly submission fines up to date before rendering, so the
-  // admin view (and everyone's fines) reflect the deadline the moment it's
-  // opened. Idempotent and best-effort.
-  await reconcileSubmissionFines().catch(() => {});
-
-  // Daily-report fines get the same whole-roster sweep on admin loads.
-  await reconcileDailyReportFines().catch(() => {});
+  // Late fines are brought up to date first, so they show the moment it's opened.
+  await sweepTeamFines();
 
   const tabParam = (await searchParams).tab;
   const tab: AdminTab =
@@ -111,262 +93,23 @@ export default async function AdminPage({
     currentMeeting,
     recentMeetings,
     assignedTasks,
-    allPenalties,
+    finesTotal,
     pendingUsers,
     perfUsers,
   ] = await Promise.all([
-    prisma.user.findMany({
-      orderBy: [{ name: "asc" }, { email: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        memberships: {
-          select: {
-            role: true,
-            department: { select: { name: true, mini: true } },
-          },
-        },
-        avatar: true,
-        // The most recent weeks, newest first — enough to pick out the current
-        // and previous cycle weeks even when someone has reported ahead.
-        weeks: {
-          orderBy: { startDate: "desc" },
-          take: 4,
-          select: {
-            startDate: true,
-            endDate: true,
-            isCurrent: true,
-            submittedLate: true,
-            submittedAt: true,
-            goals: goalSelect,
-          },
-        },
-        // Months are created lazily, so a user may have no current month — they
-        // render as "no goals" on the This month tab.
-        months: {
-          where: { isCurrent: true },
-          select: {
-            startDate: true,
-            submittedAt: true,
-            goals: goalSelect,
-          },
-        },
-        // Only fines that are still open — the per-user total and list here
-        // mean "what they still owe", so a part-paid fine counts for its
-        // remainder. Settled fines live in the /penalties ledger.
-        penalties: {
-          where: { paidAt: null },
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            type: true,
-            amount: true,
-            paidAmount: true,
-            note: true,
-            createdAt: true,
-          },
-        },
-        bonuses: {
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            amount: true,
-            note: true,
-            createdAt: true,
-            // Set once a pay request paid it out — the row is then a record of
-            // money that moved, so the corrections lock (see editBonus).
-            payrollSubmissionId: true,
-          },
-        },
-      },
-    }),
-    prisma.feedback.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 20,
-      select: { id: true, message: true, userEmail: true, createdAt: true },
-    }),
-    prisma.week.findMany({
-      // Only leads owe the deadline; a member's historical Late flag (from
-      // before roles existed) shouldn't keep them on this list, and neither
-      // should a mini department's head, who owes no deadline at all.
-      where: {
-        submittedLate: true,
-        user: {
-          memberships: {
-            some: { role: "LEAD", department: { mini: false } },
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 25,
-      select: {
-        id: true,
-        startDate: true,
-        endDate: true,
-        createdAt: true,
-        user: { select: { name: true, email: true } },
-      },
-    }),
-    prisma.penalty.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 30,
-      select: {
-        id: true,
-        type: true,
-        amount: true,
-        note: true,
-        createdAt: true,
-        user: { select: { name: true, email: true } },
-      },
-    }),
-    prisma.bonus.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 30,
-      select: {
-        id: true,
-        amount: true,
-        note: true,
-        createdAt: true,
-        payrollSubmissionId: true,
-        user: { select: { name: true, email: true } },
-      },
-    }),
-    prisma.meeting.findUnique({
-      where: { scheduledAt: currentMeetingSlot() },
-      select: {
-        id: true,
-        attendances: { select: { userId: true, status: true } },
-        penalties: {
-          where: { type: { in: ["MEETING_SKIPPED", "MEETING_LATE"] } },
-          select: { userId: true, amount: true },
-        },
-      },
-    }),
-    // The last several Monday meetings, newest first, for the attendance-history
-    // strip.
-    prisma.meeting.findMany({
-      orderBy: { scheduledAt: "desc" },
-      take: 8,
-      select: {
-        scheduledAt: true,
-        attendances: { select: { userId: true, status: true } },
-      },
-    }),
-    // Admin-assigned tasks (all people), pending first, for the tracking list.
-    prisma.assignedTask.findMany({
-      orderBy: [{ completedAt: "asc" }, { createdAt: "desc" }],
-      select: {
-        id: true,
-        userId: true,
-        title: true,
-        note: true,
-        scope: true,
-        deadline: true,
-        completedAt: true,
-        createdAt: true,
-        user: { select: { name: true, email: true } },
-      },
-    }),
-    // Every still-open penalty, uncapped. Feeds the "Outstanding" stat, which
-    // must not miss entries the capped recent-penalties list drops.
-    prisma.penalty.findMany({
-      where: { paidAt: null },
-      select: { amount: true, paidAmount: true },
-    }),
-    // Sign-ups waiting for approval (non-company accounts) — shown above the
-    // tabs so they can't be missed on any of them. The department each named
-    // on /pending rides along: it is what makes the row reviewable.
-    prisma.user.findMany({
-      where: { approvedAt: null },
-      orderBy: { createdAt: "asc" },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        avatar: true,
-        createdAt: true,
-        requestedDepartment: { select: { name: true } },
-      },
-    }),
-    // Full per-user history for the Performance tab — every week and month with
-    // goals, plus attendance, fines, bonuses, assigned tasks and the daily focus
-    // list. Heavy, so only loaded when that tab is actually open; the three
-    // ranges (previous week / current week / all time) are then derived from it
-    // in one pass so the tab's toggle needs no further queries.
-    tab === "perf"
-      ? prisma.user.findMany({
-          orderBy: [{ name: "asc" }, { email: "asc" }],
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            memberships: {
-              select: {
-                role: true,
-                department: { select: { name: true, mini: true } },
-              },
-            },
-            avatar: true,
-            createdAt: true,
-            weeks: {
-              select: {
-                id: true,
-                startDate: true,
-                endDate: true,
-                submittedLate: true,
-                submittedAt: true,
-                goals: {
-                  select: {
-                    completedAt: true,
-                    manualPercent: true,
-                    deadline: true,
-                    priority: true,
-                    incompleteReason: true,
-                    subtasks: { select: { isDone: true } },
-                    // Delegation counts: goals handed to someone else, and goals
-                    // that arrived from a teammate.
-                    sharesOut: { select: { id: true } },
-                    shareIn: { select: { id: true } },
-                  },
-                },
-              },
-            },
-            months: {
-              select: {
-                startDate: true,
-                endDate: true,
-                submittedAt: true,
-                goals: {
-                  select: {
-                    completedAt: true,
-                    manualPercent: true,
-                    subtasks: { select: { isDone: true } },
-                  },
-                },
-              },
-            },
-            attendances: {
-              select: { status: true, meeting: { select: { scheduledAt: true } } },
-            },
-            penalties: {
-              select: {
-                type: true,
-                amount: true,
-                paidAmount: true,
-                weekId: true,
-                createdAt: true,
-                paidAt: true,
-              },
-            },
-            bonuses: { select: { amount: true, createdAt: true } },
-            assignedTasks: {
-              select: { deadline: true, completedAt: true, createdAt: true },
-            },
-            dayTasks: { select: { date: true, isDone: true } },
-          },
-        })
-      : null,
+    adminTeam(),
+    recentFeedback(),
+    recentLateWeeks(),
+    recentFines(),
+    loadRecentBonuses(),
+    thisMondayMeeting(),
+    recentMondayMeetings(),
+    adminAssignedTasks(),
+    outstandingFines(),
+    // Shown above the tabs so they can't be missed on any of them.
+    pendingSignups(),
+    // Heavy, so only loaded when that tab is actually open.
+    tab === "perf" ? performanceHistory() : null,
   ]);
 
   const perf = perfUsers ? buildPerformance(perfUsers, now) : null;
@@ -473,58 +216,28 @@ export default async function AdminPage({
     };
   }
 
-  // The week split is anchored to the Sunday 12:00 deadline (see the cycle
-  // computed above): weeks starting on/after it are "current"; earlier ones are
-  // "previous". Comparing against the deadline instant (not the Monday) keeps
-  // this robust to how week bounds are stored. lib/weeks.ts cycleWeeks has the
-  // tie-breaks; the goals PDF uses the same call.
-  const cutoff = cycle.submissionDeadline.getTime();
-  const currentWeekOf = (weeks: (typeof rawUsers)[number]["weeks"]) =>
-    cycleWeeks(weeks, cycle.submissionDeadline).current;
-  const previousWeekOf = (weeks: (typeof rawUsers)[number]["weeks"]) =>
-    cycleWeeks(weeks, cycle.submissionDeadline).previous;
-
   // Current week = the week people must have goals in for this cycle.
   const usersCurrentWeek = rawUsers.map((u) => {
-    const wk = currentWeekOf(u.weeks);
-    // Someone who reports ahead has already closed this cycle's week and moved
-    // on to a later one — the week their own dashboard shows. The goals below
-    // are then the closed week's outcome (completion rates and reflection
-    // reasons included), not live progress, so say so on the row.
-    const live = u.weeks.find((w) => w.isCurrent);
-    const ahead =
-      live && wk && live.startDate.getTime() > wk.startDate.getTime()
-        ? fmtRange(live.startDate, live.endDate)
-        : null;
-    // The mirror case: their live week is still one from before this cycle —
-    // they never closed it, so their dashboard is stuck on it.
-    const behind =
-      live && live.startDate.getTime() < cutoff
-        ? fmtRange(live.startDate, live.endDate)
-        : null;
+    const { week, late, ahead, behind } = thisCycleWeek(u, cycle);
     return baseUser(u, {
-      label: wk ? fmtRange(wk.startDate, wk.endDate) : null,
-      // Members owe no deadline, so nothing of theirs reads as late.
-      late: isExpectedLead(u.memberships) && (wk?.submittedLate ?? false),
-      submittedAt: wk?.submittedAt ?? null,
-      aheadLabel: ahead,
-      behindLabel: behind,
-      goals: wk?.goals ?? [],
+      label: week ? fmtRange(week.startDate, week.endDate) : null,
+      late,
+      submittedAt: week?.submittedAt ?? null,
+      aheadLabel: ahead ? fmtRange(ahead.startDate, ahead.endDate) : null,
+      behindLabel: behind ? fmtRange(behind.startDate, behind.endDate) : null,
+      goals: week?.goals ?? [],
     });
   });
 
-  // Previous week = the week that just wrapped. "Didn't close" = they never
-  // started the next week (no current-cycle week), so they're stuck on it.
+  // Previous week = the week that just wrapped.
   const usersPreviousWeek = rawUsers.map((u) => {
-    const wk = previousWeekOf(u.weeks);
-    const closed = currentWeekOf(u.weeks) != null;
+    const { week, late, notClosed } = lastCycleWeek(u, cycle);
     return baseUser(u, {
-      label: wk ? fmtRange(wk.startDate, wk.endDate) : null,
-      late: isExpectedLead(u.memberships) && (wk?.submittedLate ?? false),
-      submittedAt: wk?.submittedAt ?? null,
-      // "Didn't close" is a broken expectation, so it's a lead-only flag too.
-      notClosed: isExpectedLead(u.memberships) && wk != null && !closed,
-      goals: wk?.goals ?? [],
+      label: week ? fmtRange(week.startDate, week.endDate) : null,
+      late,
+      submittedAt: week?.submittedAt ?? null,
+      notClosed,
+      goals: week?.goals ?? [],
     });
   });
 
@@ -585,27 +298,6 @@ export default async function AdminPage({
       ),
     };
   });
-
-  // Outstanding fines across everyone — settled fines are excluded and
-  // part-paid ones count for their remainder, so this tracks what the team
-  // still owes. The paid side lives on /penalties.
-  const finesTotal = allPenalties.reduce(
-    (s, p) => s + (p.amount - p.paidAmount),
-    0,
-  );
-
-  // Per-tab aggregate stats. "Active" = has at least one goal in that period.
-  function statsOf(list: AdminUser[]) {
-    const active = list.filter((u) => u.goalCount > 0);
-    return {
-      activeCount: active.length,
-      totalGoals: list.reduce((s, u) => s + u.goalCount, 0),
-      totalCompleted: list.reduce((s, u) => s + u.completedCount, 0),
-      avg: active.length
-        ? Math.round(active.reduce((s, u) => s + u.percent, 0) / active.length)
-        : 0,
-    };
-  }
 
   // How many leads are still stuck on the previous week (never closed it) —
   // members aren't expected to run the weekly cycle, so they don't count, and
