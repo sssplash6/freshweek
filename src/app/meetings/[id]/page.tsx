@@ -2,18 +2,16 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
-import { prisma } from "@/lib/prisma";
-import { formatDateTimeTz, formatYmd, toYmd } from "@/lib/dates";
-import { WRITTEN_NOTES, formatDuration, readReport } from "@/lib/meetingNotes";
-import { UNREADABLE, isStale, meetingAccess, meetingPeople } from "@/lib/meetingNotesJobs";
-import { manageableUserIds } from "@/lib/manage";
+import { formatDateTimeTz } from "@/lib/dates";
+import { formatDuration } from "@/lib/meetingNotes";
+import { loadMeeting } from "@/lib/meetingViews";
 import { BackLink } from "@/app/_components/BackLink";
 import { AttendeesPanel } from "../_components/AttendeesPanel";
 import { PdfNotes } from "../_components/PdfNotes";
 import { ProcessingState } from "../_components/ProcessingState";
 import { Recorder } from "../_components/Recorder";
 import { ReportView } from "../_components/ReportView";
-import { TodoList, type TodoView } from "../_components/TodoList";
+import { TodoList } from "../_components/TodoList";
 
 export const metadata: Metadata = { title: "Meeting" };
 
@@ -34,90 +32,24 @@ export default async function MeetingPage({
   await assertApproved(session.user);
 
   const { id } = await params;
-  const access = await meetingAccess(session.user.id, id);
-  if (!access) notFound();
-  const isOwner = access === "owner";
-
-  const m = await prisma.meetingNote.findUnique({
-    where: { id },
-    select: {
-      title: true,
-      status: true,
-      error: true,
-      durationMs: true,
-      report: true,
-      sentAt: true,
-      createdAt: true,
-      updatedAt: true,
-      createdBy: { select: { name: true } },
-      attendees: {
-        orderBy: { createdAt: "asc" },
-        select: { userId: true, email: true },
-      },
-      file: { select: { filename: true, createdAt: true } },
-      pieces: {
-        orderBy: { seq: "asc" },
-        select: { seq: true, mimeType: true, transcript: true, error: true },
-      },
-      todos: {
-        orderBy: { position: "asc" },
-        select: {
-          id: true,
-          title: true,
-          ownerName: true,
-          suggestedUserId: true,
-          due: true,
-          assignedTask: { select: { deadline: true, user: { select: { name: true } } } },
-        },
-      },
-    },
-  });
-  if (!m) notFound();
-
-  const people = await meetingPeople();
-  // Who this viewer may delegate a to-do to: the same rule as Assign on the
-  // dashboard (admins anyone, a lead their members, everyone else nobody).
-  const scope = await manageableUserIds({ id: session.user.id, email: session.user.email });
-  const assignable = scope === "all" ? people : people.filter((p) => scope.has(p.id));
-  const report = readReport(m.report);
-  const title =
-    m.title ?? report?.title ?? m.file?.filename.replace(/\.pdf$/i, "") ?? "Untitled meeting";
-  const userIds = m.attendees.flatMap((a) => (a.userId ? [a.userId] : []));
-  const emails = m.attendees.flatMap((a) => (a.email ? [a.email] : []));
-  // Attendees picked before someone left the team still show by name.
-  const known = new Set(people.map((p) => p.id));
-  const missing = userIds.filter((u) => !known.has(u));
-  if (missing.length > 0) {
-    const gone = await prisma.user.findMany({
-      where: { id: { in: missing } },
-      select: { id: true, name: true, email: true },
-    });
-    people.push(...gone.map((g) => ({ id: g.id, name: g.name ?? g.email ?? "Unknown", email: g.email })));
-  }
-
-  const transcript = m.pieces
-    .map((p) => p.transcript?.trim() ?? "")
-    .filter(Boolean)
-    .join("\n\n");
-  const todos: TodoView[] = m.todos.map((t) => ({
-    id: t.id,
-    title: t.title,
-    ownerName: t.ownerName,
-    suggestedUserId: t.suggestedUserId,
-    due: t.due ? toYmd(t.due) : null,
-    delegated: t.assignedTask
-      ? {
-          name: t.assignedTask.user.name ?? "someone",
-          dueLabel: t.assignedTask.deadline ? formatYmd(toYmd(t.assignedTask.deadline)) : null,
-        }
-      : null,
-  }));
-  const uploaded = m.file != null || m.pieces.some((p) => p.mimeType === WRITTEN_NOTES);
-  const stale = isStale(m.status, m.updatedAt);
-  const unreadable = m.pieces.filter(
-    (p) => p.transcript == null && p.error?.startsWith(UNREADABLE),
-  ).length;
-  const nextSeq = m.pieces.length > 0 ? m.pieces[m.pieces.length - 1].seq + 1 : 0;
+  const meeting = await loadMeeting(session.user, id);
+  if (!meeting) notFound();
+  const {
+    m,
+    isOwner,
+    title,
+    report,
+    people,
+    assignable,
+    userIds,
+    emails,
+    transcript,
+    todos,
+    uploaded,
+    stale,
+    unreadable,
+    nextSeq,
+  } = meeting;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">

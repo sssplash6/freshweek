@@ -3,17 +3,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
-import { prisma } from "@/lib/prisma";
 import { formatDateTimeTz } from "@/lib/dates";
-import { formatDuration, readReport } from "@/lib/meetingNotes";
-import { visibleMeetingsWhere } from "@/lib/meetingNotesJobs";
+import { formatDuration } from "@/lib/meetingNotes";
+import { meetingTitle, meetingsOf } from "@/lib/meetingViews";
 import { openRouterConfigured } from "@/lib/openrouter";
 import { BackLink } from "@/app/_components/BackLink";
 
 export const metadata: Metadata = { title: "Meetings" };
-
-// ponytail: newest 300 only; add paging once the archive outgrows it.
-const LIMIT = 300;
 
 const STATUS: Record<string, { label: string; className: string }> = {
   RECORDING: { label: "Recording", className: "bg-red-50 text-red-700" },
@@ -33,23 +29,7 @@ export default async function MeetingsPage() {
   await assertApproved(session.user);
   const me = session.user.id;
 
-  const meetings = await prisma.meetingNote.findMany({
-    where: visibleMeetingsWhere(me),
-    orderBy: { createdAt: "desc" },
-    take: LIMIT,
-    select: {
-      id: true,
-      title: true,
-      createdById: true,
-      status: true,
-      report: true,
-      durationMs: true,
-      sentAt: true,
-      createdAt: true,
-      file: { select: { filename: true } },
-      _count: { select: { attendees: true, todos: true } },
-    },
-  });
+  const meetings = await meetingsOf(me);
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -94,11 +74,7 @@ export default async function MeetingsPage() {
           {meetings.map((m) => {
             const status =
               m.status === "READY" ? (m.sentAt ? STATUS.SENT : STATUS.DRAFT) : STATUS[m.status];
-            const title =
-              m.title ??
-              readReport(m.report)?.title ??
-              m.file?.filename.replace(/\.pdf$/i, "") ??
-              "Untitled meeting";
+            const title = meetingTitle(m);
             const meta = [
               formatDateTimeTz(m.createdAt),
               m.file ? "PDF" : null,
