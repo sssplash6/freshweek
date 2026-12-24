@@ -13,6 +13,8 @@ import {
   siteUrl,
   type AnyTool,
 } from "@/lib/mcp/define";
+import { dashboard } from "@/lib/mcp/tools/account/dashboard";
+import { guides } from "@/lib/mcp/tools/account/guides";
 import { UPLOAD_PURPOSE_NAMES } from "@/lib/mcp/upload-purposes";
 import {
   createUpload,
@@ -25,6 +27,7 @@ import {
   notificationsOf,
   unreadCountOf,
 } from "@/lib/notificationList";
+import { prisma } from "@/lib/prisma";
 
 /** The signed-in person themself: who they are, their notifications, and files on their way to a tool. */
 
@@ -34,7 +37,7 @@ const getMe = defineTool({
   name: "get_me",
   title: "Who am I",
   description:
-    "The signed-in person's own account: name, email, whether they are approved and have finished setting up, the departments they sit in and which they lead, what else the site lets them do (admin, finance, daily reports, content plan), and how many notifications are unread. id is the one other tools take for a person. It says nothing about how they are paid: payment details are only on the website.",
+    "The signed-in person's own account: name, email, whether they are approved and have finished setting up, the departments they sit in and which they lead, what else the site lets them do (admin, finance, daily reports, content plan, notepad), and how many notifications are unread. While somebody waits for approval, requested_department is the one they said they are joining; before setup is finished, complete_onboarding finishes it. id is the one other tools take for a person. It says nothing about how they are paid: payment details are only on the website.",
   group: "account",
   kind: "read",
   input: z.object({}).strict(),
@@ -47,6 +50,7 @@ const getMe = defineTool({
       isMarketing,
       seesContentPlan,
       unread,
+      account,
     ] = await Promise.all([
       facts.approved(),
       facts.onboarded(),
@@ -54,6 +58,13 @@ const getMe = defineTool({
       facts.isMarketing(),
       facts.seesContentPlan(),
       unreadCountOf(user.id),
+      prisma.user.findUniqueOrThrow({
+        where: { id: user.id },
+        select: {
+          birthday: true,
+          requestedDepartment: { select: { id: true, name: true } },
+        },
+      }),
     ]);
     return data({
       id: user.id,
@@ -61,6 +72,10 @@ const getMe = defineTool({
       email: user.email,
       approved,
       finished_setting_up: onboarded,
+      // Once they are in, what they asked for says nothing any more.
+      ...(approved
+        ? {}
+        : { requested_department: account.requestedDepartment }),
       departments: memberships.map((seat) => ({
         id: seat.departmentId,
         name: seat.name,
@@ -74,6 +89,8 @@ const getMe = defineTool({
       reads_daily_reports: facts.isReportRecipient,
       works_in_content_plan: isMarketing,
       sees_content_plan: seesContentPlan,
+      has_notepad: facts.hasNotepad,
+      birthday_on_file: account.birthday !== null,
       unread_notifications: unread,
     });
   },
@@ -227,4 +244,6 @@ export const account: AnyTool[] = [
   markAllRead,
   createUploadLink,
   getUploadStatus,
+  ...dashboard,
+  ...guides,
 ];
