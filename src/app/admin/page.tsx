@@ -655,7 +655,7 @@ export default async function AdminPage({
             href="/admin/goals-report"
             target="_blank"
             rel="noopener"
-            title="Previous and new week goals for everyone, as a PDF"
+            title="Previous and new week goals for department leads, as a PDF"
             className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas hover:text-brand"
           >
             <svg

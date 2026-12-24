@@ -1,5 +1,5 @@
 // Server-only: the weekly goals report admins download from /admin. Every
-// person's previous week and new week (the two admin tabs, same split), with
+// department lead's previous week and new week (the two admin tabs, same split), with
 // everything a goal carries: priority, deadline, progress, completion,
 // subtasks and their state, who delegated it in or out, and the reflection
 // written at close. Built on read, never stored. Fonts and line wrapping come
@@ -247,7 +247,7 @@ export async function renderGoalsReport(
 
   if (report.people.length === 0) {
     y -= 12;
-    text("Nobody has a week in either slot yet.", LEFT, meta);
+    text("No department lead has a week in either slot yet.", LEFT, meta);
   }
 
   // ----- Footer: page numbers, once the count is known -----

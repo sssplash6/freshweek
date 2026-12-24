@@ -1,5 +1,5 @@
-// The weekly goals report as a PDF: everyone's previous week and new week,
-// split exactly like the admin tabs (lib/weeks.ts cycleWeeks). Admins only;
+// The weekly goals report as a PDF: each department lead's previous week and new
+// week, split exactly like the admin tabs (lib/weeks.ts cycleWeeks). Admins only;
 // a route isn't covered by the page's gate, so it checks for itself.
 
 import { auth } from "@/auth";
@@ -10,7 +10,7 @@ import { currentSubmissionCycle } from "@/lib/lateness";
 import { cycleWeeks } from "@/lib/weeks";
 import { goalPercent, isGoalComplete, weekPercent } from "@/lib/progress";
 import { PRIORITY_LABEL } from "@/lib/priority";
-import { departmentLine, isExpectedLead } from "@/lib/team";
+import { departmentLine } from "@/lib/team";
 import { formatDateTimeTz, formatStamp, formatYmd, toStamp, toYmd } from "@/lib/dates";
 import {
   renderGoalsReport,
@@ -35,13 +35,18 @@ export async function GET() {
   const cycle = currentSubmissionCycle(now);
 
   const users = await prisma.user.findMany({
-    where: { approvedAt: { not: null } },
+    where: {
+      approvedAt: { not: null },
+      // The SQL twin of isExpectedLead (lib/team.ts): heads of mini
+      // departments owe no weekly goals, so they aren't in the report.
+      memberships: { some: { role: "LEAD", department: { mini: false } } },
+    },
     orderBy: [{ name: "asc" }, { email: "asc" }],
     select: {
       name: true,
       email: true,
       memberships: {
-        select: { role: true, department: { select: { name: true, mini: true } } },
+        select: { role: true, department: { select: { name: true } } },
       },
       // Same window as the admin roster: enough to find both cycle weeks even
       // for someone who reported ahead.
@@ -89,7 +94,7 @@ export async function GET() {
     heading,
     range: week ? range(week) : null,
     percent: week ? weekPercent(week.goals) : 0,
-    // Unsubmitted reads as nothing here; for a lead, who owes it, it's a flag.
+    // Unsubmitted reads as nothing here; the new week flags it instead.
     status: week?.submittedAt
       ? `Submitted ${formatDateTimeTz(week.submittedAt)}`
       : null,
@@ -116,20 +121,17 @@ export async function GET() {
   for (const u of users) {
     const { current, previous } = cycleWeeks(u.weeks, cycle.submissionDeadline);
     if (!current && !previous) continue;
-    // Only leads owe the deadline, so Late and Didn't close are lead-only
-    // flags, as on the admin tabs.
-    const lead = isExpectedLead(u.memberships);
     people.push({
       name: nameOf(u),
       department: departmentLine(u.memberships) ?? "",
       weeks: [
         toReportWeek("Previous week", previous, [
-          lead && previous?.submittedLate && "Late",
-          lead && previous != null && current == null && "Didn't close",
+          previous?.submittedLate && "Late",
+          previous != null && current == null && "Didn't close",
         ]),
         toReportWeek("New week", current, [
-          lead && current?.submittedLate && "Late",
-          lead && current != null && !current.submittedAt && "Not submitted",
+          current?.submittedLate && "Late",
+          current != null && !current.submittedAt && "Not submitted",
         ]),
       ],
     });
