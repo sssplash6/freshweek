@@ -103,7 +103,8 @@ import { PeriodToggle } from "./_components/PeriodToggle";
 import { HoursWidgetSlot } from "./_components/HoursWidgetSlot";
 import { HOURS_CARD_COOKIE } from "@/lib/hoursLive";
 import { freshlogConfigured } from "@/lib/freshlog/client";
-import { PENALTY_LABEL } from "@/lib/penalties";
+import { finesView, ownBonuses, ownPenalties } from "@/lib/ownMoney";
+import { tasksAssignedBy, tasksAssignedTo } from "@/lib/assignedTasks";
 
 // Render by the UTC calendar date the bounds were stored at, so the week label
 // doesn't drift by the viewer's timezone.
@@ -369,51 +370,11 @@ export default async function DashboardPage({
             orderBy: { startDate: "desc" },
             include: weekInclude,
           }),
-      prisma.penalty.findMany({
-        where: { userId },
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          type: true,
-          amount: true,
-          paidAmount: true,
-          note: true,
-          createdAt: true,
-          paidAt: true,
-          meeting: { select: { scheduledAt: true } },
-        },
-      }),
-      prisma.bonus.findMany({
-        where: { userId },
-        orderBy: { createdAt: "desc" },
-        select: { id: true, amount: true, note: true, createdAt: true },
-      }),
-      prisma.assignedTask.findMany({
-        where: { userId },
-        orderBy: [{ completedAt: "asc" }, { createdAt: "desc" }],
-        select: {
-          id: true,
-          title: true,
-          note: true,
-          scope: true,
-          deadline: true,
-          completedAt: true,
-        },
-      }),
+      ownPenalties(userId),
+      ownBonuses(userId),
+      tasksAssignedTo(userId),
       // Goals this user has assigned to others — shown beneath their fines.
-      prisma.assignedTask.findMany({
-        where: { assignedById: userId },
-        orderBy: [{ completedAt: "asc" }, { createdAt: "desc" }],
-        select: {
-          id: true,
-          title: true,
-          note: true,
-          scope: true,
-          deadline: true,
-          completedAt: true,
-          user: { select: { name: true, email: true, avatar: true } },
-        },
-      }),
+      tasksAssignedBy(userId),
       prisma.notification.findMany({
         where: { userId, createdAt: { gte: updatesSince } },
         orderBy: { createdAt: "desc" },
@@ -445,52 +406,20 @@ export default async function DashboardPage({
       prisma.notification.count({ where: { userId, readAt: null } }),
     ]);
 
-  // The user's own fines. Only what's *still owed* drives the money block —
-  // a fine drops out once it's fully settled (cut from salary), and one that's
-  // been part-paid counts for the remainder only, so the figure is always what
-  // they'd actually pay today. Everything settled to date, whole fines and part
-  // payments alike, is summed separately as a quiet "paid" note. This week's
-  // outstanding fines are broken out front-and-centre, on both views.
-  // A fine's "date" is the meeting it relates to (for skips) or when it was
-  // recorded (late submissions / manual fines).
-  const activePenalties = penalties.filter((p) => p.paidAt == null);
-  const outstandingTotal = activePenalties.reduce(
-    (s, p) => s + (p.amount - p.paidAmount),
-    0,
-  );
-  const paidTotal = penalties.reduce((s, p) => s + p.paidAmount, 0);
   // "This week" for the fines breakdown: the viewed period's own bounds on the
   // week view; the current calendar week on the month view (fines aren't
   // month-scoped, so the week split must stay literal there).
   const weekWindow = isMonth
     ? getWeekBounds(now)
     : { start: period.startDate, end: period.endDate };
-  const weekStartMs = weekWindow.start.getTime();
-  const weekEndMs = weekWindow.end.getTime();
-  const penaltyDate = (p: (typeof penalties)[number]) =>
-    p.meeting?.scheduledAt ?? p.createdAt;
-  const toRow = (p: (typeof penalties)[number]) => ({
-    id: p.id,
-    label: PENALTY_LABEL[p.type],
-    // What's left on it, with the original amount alongside so a part payment
-    // is visible rather than looking like the fine was quietly reduced.
-    amount: p.amount - p.paidAmount,
-    fullAmount: p.amount,
-    paidAmount: p.paidAmount,
-    note: p.note,
-    dateLabel: formatDateTimeTz(penaltyDate(p)),
-  });
-  const inThisWeek = (p: (typeof penalties)[number]) => {
-    const d = penaltyDate(p).getTime();
-    return d >= weekStartMs && d <= weekEndMs;
-  };
-  const weekPenalties = activePenalties.filter(inThisWeek).map(toRow);
-  // Earlier outstanding fines are itemised too (not just summed) so the reason
-  // for every unpaid fine stays visible, not only this week's.
-  const earlierPenalties = activePenalties
-    .filter((p) => !inThisWeek(p))
-    .map(toRow);
-  const weekPenaltyTotal = weekPenalties.reduce((s, p) => s + p.amount, 0);
+  // The user's own fines: what they still owe, and what they've paid to date.
+  const {
+    outstandingTotal,
+    paidTotal,
+    weekPenalties,
+    earlierPenalties,
+    weekPenaltyTotal,
+  } = finesView(penalties, weekWindow);
 
   // The user's own bonuses — tracked separately from fines (no netting), shown
   // alongside them so the person sees both. Not period-scoped.

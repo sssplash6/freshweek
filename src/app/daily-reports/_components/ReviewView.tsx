@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
 import { fromYmd, toYmd } from "@/lib/dates";
 import {
   DAILY_REPORT_STATUS,
@@ -7,14 +6,9 @@ import {
   dayLabel,
   formatTimeTz,
   isRequiredDay,
-  reportStatus,
-  tashkentTodayYmd,
-  type DailyReportStatus,
 } from "@/lib/dailyReportTypes";
-import {
-  dailyReporterEmails,
-  dailyReporterFirstName,
-} from "@/lib/dailyReports";
+import { dailyReporterFirstName } from "@/lib/dailyReports";
+import { reportsForReview, wasUpdated } from "@/lib/dailyReportViews";
 import { resolveAvatar } from "@/lib/avatar";
 import { BackLink } from "@/app/_components/BackLink";
 import { ChevronIcon } from "@/app/dashboard/_components/icons";
@@ -25,13 +19,6 @@ const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
-
-type Reporter = {
-  id: string;
-  name: string | null;
-  email: string | null;
-  avatar: string | null;
-};
 
 /**
  * The recipient's side: a month of reporting at a glance — one status dot per
@@ -45,63 +32,19 @@ export async function ReviewView({
   monthParam?: string;
   dayParam?: string;
 }) {
-  const now = new Date();
-  const todayYmd = tashkentTodayYmd(now);
-  const currentMonth = todayYmd.slice(0, 7);
-  const epochMonth = toYmd(DAILY_REPORTS_EPOCH).slice(0, 7);
-
-  // Clamp the viewed month between the feature's first month and the current
-  // one; clamp the selected day to something real.
-  let month = /^\d{4}-\d{2}$/.test(monthParam ?? "") ? monthParam! : currentMonth;
-  if (month > currentMonth) month = currentMonth;
-  if (month < epochMonth) month = epochMonth;
-  const selectedYmd =
-    /^\d{4}-\d{2}-\d{2}$/.test(dayParam ?? "") && dayParam! <= todayYmd
-      ? dayParam!
-      : todayYmd;
-
-  // Reporters, in the configured order.
-  const emails = dailyReporterEmails();
-  const users = await prisma.user.findMany({
-    where: { email: { in: emails, mode: "insensitive" } },
-    select: { id: true, name: true, email: true, avatar: true },
-  });
-  const rank = (u: Reporter) => emails.indexOf((u.email ?? "").toLowerCase());
-  const reporters = [...users].sort((a, b) => rank(a) - rank(b));
-
-  // Every report in the viewed month, plus the selected day if it lies outside.
-  const monthFirst = fromYmd(`${month}-01`);
-  const monthDays = new Date(
-    Date.UTC(monthFirst.getUTCFullYear(), monthFirst.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  const monthLast = new Date(monthFirst.getTime() + (monthDays - 1) * DAY_MS);
-  const selected = fromYmd(selectedYmd);
-  const reports = await prisma.dailyReport.findMany({
-    where: {
-      userId: { in: reporters.map((r) => r.id) },
-      OR: [
-        { day: { gte: monthFirst, lte: monthLast } },
-        { day: selected },
-      ],
-    },
-    select: {
-      userId: true,
-      day: true,
-      content: true,
-      submittedAt: true,
-      lastSentAt: true,
-    },
-  });
-  const byUserDay = new Map(
-    reports.map((r) => [`${r.userId}:${toYmd(r.day)}`, r]),
-  );
-
-  const statusFor = (userId: string, day: Date): DailyReportStatus =>
-    reportStatus(
-      day,
-      byUserDay.get(`${userId}:${toYmd(day)}`)?.submittedAt ?? null,
-      now,
-    );
+  const {
+    todayYmd,
+    currentMonth,
+    epochMonth,
+    month,
+    monthFirst,
+    monthDays,
+    selectedYmd,
+    selected,
+    reporters,
+    reportOf,
+    statusFor,
+  } = await reportsForReview({ monthParam, dayParam }, new Date());
 
   // Calendar cells, Monday-first.
   const lead = (monthFirst.getUTCDay() + 6) % 7;
@@ -253,13 +196,10 @@ export async function ReviewView({
 
           <div className="rounded-xl border border-line bg-surface">
             {reporters.map((r, i) => {
-              const report = byUserDay.get(`${r.id}:${selectedYmd}`) ?? null;
+              const report = reportOf(r.id, selectedYmd);
               const status = statusFor(r.id, selected);
               const avatar = resolveAvatar(r.avatar, r.email ?? r.name);
-              const edited =
-                report != null &&
-                report.lastSentAt.getTime() - report.submittedAt.getTime() >
-                  60_000;
+              const edited = report != null && wasUpdated(report);
               return (
                 <DayReportRow
                   key={r.id}

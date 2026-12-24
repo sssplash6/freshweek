@@ -7,79 +7,15 @@ import { assertApproved } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/admin";
 import { resolveAvatar } from "@/lib/avatar";
-import { departmentLine } from "@/lib/team";
-import { formatDateTimeTz } from "@/lib/dates";
 import { formatMoney } from "@/lib/penalties";
 import Link from "next/link";
 import { BackLink } from "@/app/_components/BackLink";
 import { ReportForm } from "./_components/ReportForm";
 import { PenaltyMatrix } from "./_components/PenaltyMatrix";
-import { FineArchive, type ReceiptLine } from "./_components/FineArchive";
+import { FineArchive } from "./_components/FineArchive";
 import { LedgerBar } from "./_components/LedgerBar";
-import { REASONS } from "./reasons";
-
-// The written penalty policy, digitized from the company sheet. Amounts here
-// are the policy; the matrix below is what's actually been issued.
-const POLICY: {
-  title: string;
-  scope: string;
-  edge: string;
-  heading: string;
-  chip: string;
-  rows: { label: string; amount: string; emphasis?: boolean }[];
-  note: string | null;
-}[] = [
-  {
-    title: "Absences",
-    scope: "Only department leaders",
-    edge: "border-t-red-400",
-    heading: "text-red-700",
-    chip: "bg-red-50 text-red-700",
-    rows: [
-      { label: "1st absence", amount: "$40" },
-      { label: "2nd absence in a row", amount: "$60" },
-      { label: "3rd absence in a row", amount: "$80" },
-      { label: "Every consecutive absence", amount: "plus $20", emphasis: true },
-    ],
-    note: null,
-  },
-  {
-    title: "Late attendance",
-    scope: "Only department leaders",
-    edge: "border-t-orange-400",
-    heading: "text-orange-700",
-    chip: "bg-orange-50 text-orange-700",
-    rows: [
-      { label: "Up to 10 minutes", amount: "$20" },
-      { label: "10 to 20 minutes", amount: "$30" },
-      { label: "20+ minutes", amount: "Absence", emphasis: true },
-    ],
-    note: null,
-  },
-  {
-    title: "Weekly goals & reports",
-    scope: "Only department leaders",
-    edge: "border-t-brand",
-    heading: "text-brand",
-    chip: "bg-brand-soft text-brand",
-    rows: [
-      { label: "Late submission", amount: "$20" },
-      { label: "Non-submission", amount: "$40" },
-    ],
-    note: "You need to submit BOTH goals and report to avoid a penalty.",
-  },
-  {
-    title: "Communication",
-    scope: "All team members",
-    edge: "border-t-violet-400",
-    heading: "text-violet-700",
-    chip: "bg-violet-50 text-violet-700",
-    rows: [
-      { label: "No response within 2 business days (Mon–Fri)", amount: "$10" },
-    ],
-    note: "How to report: use the form above, or send a screenshot of the unanswered message on Telegram (@gapyearingdoesntsuck).",
-  },
-];
+import { fineLedger, finedPeople } from "./ledger";
+import { POLICY, POLICY_EXCEPTIONS } from "./policy";
 
 export default async function PenaltiesPage() {
   const session = await auth();
@@ -95,158 +31,9 @@ export default async function PenaltiesPage() {
   });
 
   // Who owes what across the team is admin-only, so only admins fetch it.
-  const finedUsers = viewerIsAdmin
-    ? await prisma.user.findMany({
-        orderBy: [{ name: "asc" }, { email: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          memberships: {
-            select: { role: true, department: { select: { name: true } } },
-          },
-          avatar: true,
-          penalties: {
-            // Oldest first — the order a settlement is applied in, so every
-            // list built from this reads in the same order money moves.
-            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-            select: {
-              id: true,
-              type: true,
-              amount: true,
-              paidAmount: true,
-              note: true,
-              createdAt: true,
-              paidAt: true,
-              payments: {
-                orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-                select: {
-                  id: true,
-                  amount: true,
-                  batchId: true,
-                  source: true,
-                  createdAt: true,
-                },
-              },
-            },
-          },
-        },
-      })
-    : [];
-
-  const reasonIndexOf = (type: string) => {
-    const idx = REASONS.findIndex((r) => r.type === type);
-    // Unknown types land in the "Other" column rather than crashing.
-    return idx === -1 ? REASONS.length - 1 : idx;
-  };
-
-  // Build both sides of each person's ledger. Settling isn't all-or-nothing per
-  // fine any more, so "active" and "settled" aren't two piles of fines: a fine
-  // is open until its last dollar is paid, and the settled side is the payment
-  // history — receipts, each spread over the fines it went to. Both are empty
-  // for non-admins, who see their own fines on their dashboard instead.
-  const built = finedUsers.map((u) => {
-    const av = resolveAvatar(u.avatar, u.email ?? u.id);
-    const open = u.penalties.filter((p) => p.paidAt == null);
-    const owedOn = (p: { amount: number; paidAmount: number }) =>
-      p.amount - p.paidAmount;
-
-    const byType: Record<string, number> = {};
-    for (const p of open) byType[p.type] = (byType[p.type] ?? 0) + owedOn(p);
-    const outstanding = open.reduce((s, p) => s + owedOn(p), 0);
-    // Money already sitting against fines that are still open — the part
-    // payments. Distinct from `paid`, which counts everything ever settled.
-    const partPaid = open.reduce((s, p) => s + p.paidAmount, 0);
-    const paid = u.penalties.reduce((s, p) => s + p.paidAmount, 0);
-
-    // Group every payment into the settlement it was part of. One settle action
-    // writes one batch, however many fines it touched, so a batch is a receipt.
-    const byBatch = new Map<
-      string,
-      { batchId: string; at: number; dateLabel: string; amount: number; viaPayroll: boolean; lines: ReceiptLine[] }
-    >();
-    for (const p of u.penalties) {
-      // A fine is closed by its final payment — that's the one that reads
-      // "cleared" rather than "$20 of $60".
-      const closing = p.paidAt != null ? p.payments.at(-1)?.id : undefined;
-      for (const pay of p.payments) {
-        const receipt = byBatch.get(pay.batchId) ?? {
-          batchId: pay.batchId,
-          at: pay.createdAt.getTime(),
-          dateLabel: formatDateTimeTz(pay.createdAt),
-          amount: 0,
-          viaPayroll: false,
-          lines: [] as ReceiptLine[],
-        };
-        receipt.amount += pay.amount;
-        // One settle action = one batch = one source; any PAYROLL row marks
-        // the whole receipt as the automatic payroll deduction.
-        receipt.viaPayroll ||= pay.source === "PAYROLL";
-        receipt.lines.push({
-          id: pay.id,
-          reasonIndex: reasonIndexOf(p.type),
-          note: p.note,
-          amount: pay.amount,
-          fineAmount: p.amount,
-          cleared: pay.id === closing,
-        });
-        byBatch.set(pay.batchId, receipt);
-      }
-    }
-    // Newest settlement first; `at` is only the sort key, so it's dropped here.
-    const receipts = [...byBatch.values()]
-      .sort((a, b) => b.at - a.at)
-      .map((r) => ({
-        batchId: r.batchId,
-        dateLabel: r.dateLabel,
-        amount: r.amount,
-        viaPayroll: r.viaPayroll,
-        lines: r.lines,
-      }));
-
-    return {
-      id: u.id,
-      name: u.name ?? u.email ?? "—",
-      department: departmentLine(u.memberships),
-      emoji: av.emoji,
-      bg: av.bg,
-      outstanding,
-      partPaid,
-      paid,
-      clearedCount: u.penalties.filter((p) => p.paidAt != null).length,
-      cells: REASONS.map((r) => byType[r.type] ?? 0),
-      fines: open.map((p) => ({
-        id: p.id,
-        reasonIndex: reasonIndexOf(p.type),
-        note: p.note,
-        dateLabel: formatDateTimeTz(p.createdAt),
-        amount: p.amount,
-        paidAmount: p.paidAmount,
-      })),
-      receipts,
-    };
-  });
-
-  // Active matrix: only people who still owe, heaviest first.
-  const rows = built
-    .filter((r) => r.outstanding > 0)
-    .sort((a, b) => b.outstanding - a.outstanding || a.name.localeCompare(b.name));
-
-  // Settled: everyone who has paid something, most paid first.
-  const archiveRows = built
-    .filter((r) => r.receipts.length > 0)
-    .map((r) => ({
-      id: r.id,
-      name: r.name,
-      department: r.department,
-      emoji: r.emoji,
-      bg: r.bg,
-      paid: r.paid,
-      clearedCount: r.clearedCount,
-      stillOwed: r.outstanding,
-      receipts: r.receipts,
-    }))
-    .sort((a, b) => b.paid - a.paid || a.name.localeCompare(b.name));
+  const finedUsers = viewerIsAdmin ? await finedPeople() : [];
+  const { rows, archiveRows, grandOutstanding, grandPaid } =
+    fineLedger(finedUsers);
 
   // What's waiting on the admin team, and what this person has filed — the
   // number is the point of the link, so it's fetched rather than guessed.
@@ -255,9 +42,6 @@ export default async function PenaltiesPage() {
       ? { status: "OPEN" }
       : { reporterId: session.user.id },
   });
-
-  const grandOutstanding = rows.reduce((s, r) => s + r.outstanding, 0);
-  const grandPaid = built.reduce((s, r) => s + r.paid, 0);
 
   const colleagues = users
     .filter((u) => u.id !== session.user.id)
@@ -341,8 +125,7 @@ export default async function PenaltiesPage() {
           ))}
         </div>
         <p className="mt-3 px-1 text-xs text-muted-fg">
-          Exceptions apply for legitimate excuses — illness, bereavement, a
-          genuine emergency.
+          {POLICY_EXCEPTIONS}
         </p>
       </section>
 
