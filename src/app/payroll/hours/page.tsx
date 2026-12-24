@@ -2,14 +2,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
-import { prisma } from "@/lib/prisma";
 import { BackLink } from "@/app/_components/BackLink";
 import { canSeeAllPayroll, isFinance } from "@/lib/payroll";
-import { fetchRatedMentors, freshlogConfigured, FreshlogUnavailable } from "@/lib/freshlog/client";
-import { freshlogEmailOf } from "@/lib/hoursBilling";
-import { formatMinutes, formatRate, hoursStartFor } from "@/lib/hoursPay";
+import { loadHourlyMentors } from "@/lib/hoursMentors";
+import { formatMinutes, formatRate } from "@/lib/hoursPay";
 import { isPayrollOpenFor, payrollPeriodLabel, PAYROLL_STATUS_LABEL } from "@/lib/payrollTypes";
-import type { MentorSummary } from "@/lib/freshlog/contract";
 import { LinkForm } from "./LinkForm";
 
 export const metadata: Metadata = { title: "Freshlog hours · Payroll" };
@@ -35,67 +32,8 @@ export default async function FreshlogHoursPage() {
   }
   const finance = isFinance(session.user.email);
 
-  let mentors: MentorSummary[] | null = null;
-  let problem: string | null = null;
-  if (!freshlogConfigured()) {
-    problem = "Freshlog isn't connected (FRESHLOG_URL and FRESHLOG_API_SECRET are unset), so everyone files their salary by hand.";
-  } else {
-    try {
-      mentors = await fetchRatedMentors();
-    } catch (e) {
-      if (!(e instanceof FreshlogUnavailable)) throw e;
-      problem = e.message;
-    }
-  }
-
-  const users = await prisma.user.findMany({
-    // Everyone who can file: in a department (company addresses are approved
-    // without an approval row, so approvedAt isn't a filter here).
-    where: { memberships: { some: {} } },
-    orderBy: { name: "asc" },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      freshlogEmail: true,
-      memberships: { select: { role: true } },
-      payrollSubmissions: {
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          status: true,
-          hoursPay: true,
-          period: { select: { year: true, month: true } },
-        },
-      },
-    },
-  });
-  // Normally one account per Freshlog email; more is a clash that blocks them
-  // all from filing by the hour (lib/hoursBilling.ts freshlogEmailClash).
-  const byFreshlogEmail = new Map<string, typeof users>();
-  for (const u of users) {
-    const e = freshlogEmailOf(u);
-    if (e) byFreshlogEmail.set(e, [...(byFreshlogEmail.get(e) ?? []), u]);
-  }
-
-  const rows = (mentors ?? []).map((m) => {
-    const matches = byFreshlogEmail.get(m.email) ?? [];
-    const clash = matches.length > 1 ? matches : null;
-    const user = matches.length === 1 ? matches[0] : null;
-    // Hourly pay itself starts on HOURS_PAY_FROM, whatever the rate's date.
-    const paidFrom = hoursStartFor([{ effectiveFrom: m.paidFrom }])!;
-    const [fromYear, fromMonth] = paidFrom.split("-").map(Number);
-    const covered = (p: { year: number; month: number }) =>
-      p.year > fromYear || (p.year === fromYear && p.month >= fromMonth);
-    const lead = user ? user.memberships.some((x) => x.role === "LEAD") : false;
-    const byHand = user && !lead
-      ? user.payrollSubmissions.filter(
-          (s) => !s.hoursPay && s.status !== "EXPIRED" && covered(s.period),
-        )
-      : [];
-    return { m, paidFrom, user, lead, clash, byHand, latest: user?.payrollSubmissions[0] ?? null };
-  });
-  const attention = rows.filter((r) => !r.user || r.byHand.length > 0).length;
+  const { mentors, problem, users, rows, attention } =
+    await loadHourlyMentors();
 
   return (
     <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
