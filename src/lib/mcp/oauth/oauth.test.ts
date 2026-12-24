@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { GET as telegramPage } from "@/app/connect/telegram/route";
 import { GET as authorize, POST as decide } from "@/app/oauth/authorize/route";
+import { POST as registerRoute } from "@/app/oauth/register/route";
 import { POST as revokeRoute } from "@/app/oauth/revoke/route";
 import {
   OPTIONS as tokenPreflight,
@@ -31,6 +33,7 @@ import {
   userForAccess,
   type TokenSet,
 } from "@/lib/mcp/oauth/grants";
+import { register, REGISTRATION_DAYS } from "@/lib/mcp/oauth/registration";
 import { prisma } from "@/lib/prisma";
 import { session, signIn } from "@/test/auth";
 import { anEmail, aPerson } from "@/test/mcp";
@@ -608,6 +611,346 @@ describe("the programs on a person's own computer, and the id set up by hand", (
     expect((await open({ client_id })).status).toBe(400);
     vi.stubEnv("MCP_CLIENT_HOSTS", "other.example, tools.example");
     expect((await open({ client_id })).status).toBe(200);
+  });
+});
+
+describe("an app that registered itself", () => {
+  const LOCAL = "http://127.0.0.1:33389/mcp-oauth-callback";
+  const GROK = "https://grok.com/connectors-oauth-exchange-code/";
+  const registered = async (
+    redirect_uris: string[],
+    client_name = "Some app",
+  ) => {
+    const body = JSON.stringify({ client_name, redirect_uris });
+    const res = await registerRoute(
+      new Request(`${ORIGIN}/oauth/register`, {
+        method: "POST",
+        body,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    return (await res.json()).client_id as string;
+  };
+
+  it("is asked about like any other, and gets a code and tokens", async () => {
+    const m = await aPerson();
+    signedIn(m);
+    const changes = {
+      client_id: await registered([LOCAL]),
+      redirect_uri: LOCAL,
+    };
+    const page = await open(changes);
+    expect(page.status).toBe(200);
+    expect(await prisma.mcpAuthCode.count()).toBe(0);
+    const back = sentBack(
+      await press("allow", { changes, write: false }),
+    ) as Record<string, string>;
+    expect(back).toMatchObject({ to: LOCAL, iss: ORIGIN });
+    const { access_token, refresh_token, scope } = await (
+      await exchange(back.code, changes)
+    ).json();
+    expect([scope, await works(access_token)]).toEqual(["read", true]);
+    expect(
+      (await refresh(refresh_token, { client_id: changes.client_id })).status,
+    ).toBe(200);
+    expect(fetchDocument).not.toHaveBeenCalled();
+    expect(sentBack(await press("deny", { changes }))).toMatchObject({
+      to: LOCAL,
+      error: "access_denied",
+    });
+  });
+
+  it("is shown by where the person goes next, and its name as its own claim", async () => {
+    signedIn(await aPerson());
+    const words = async (redirect_uri: string, name: string) =>
+      (
+        await (
+          await open({
+            client_id: await registered([redirect_uri], name),
+            redirect_uri,
+          })
+        ).text()
+      ).replace(/<style>[^]*<\/style>/, "");
+    const local = await words(LOCAL, "Claude");
+    expect(local).toContain("Connect an app on your computer to FreshWeek?");
+    expect(local).toContain(
+      "Sends you back to</dt><dd>A program on this computer",
+    );
+    expect(local).toContain(
+      "Name it gives itself (not checked)</dt><dd>Claude</dd>",
+    );
+    expect(local).toContain("only if you started it yourself");
+    const web = await words(GROK, "<b>FreshWeek support</b>");
+    expect(web).toContain("Connect Grok to FreshWeek?");
+    expect(web).toContain("Sends you back to</dt><dd>grok.com");
+    expect(web).not.toContain("<b>");
+    // Said already, so not said again. And no name can speak for the page.
+    expect(await words(GROK, "Grok")).not.toContain("Name it gives itself");
+    const sly = await words(
+      GROK,
+      "Grok\u201d, checked and approved by Freshman Academy. \u201cx",
+    );
+    expect(sly).toContain(
+      "Name it gives itself (not checked)</dt><dd>Grok , checked and approved by Freshman</dd>",
+    );
+    expect(sly).not.toMatch(/[\u201c\u201d]/);
+    // An app with a document is shown as before.
+    expect(await (await open()).text()).not.toContain("Sends you back to");
+  });
+
+  it("is told on our page when it is no good, and nobody is sent to sign in for it", async () => {
+    const id = await registered([LOCAL]);
+    for (const changes of [
+      { client_id: `${id}x`, redirect_uri: LOCAL },
+      { client_id: id, redirect_uri: GROK },
+      { client_id: id, redirect_uri: "https://evil.example/callback" },
+      { client_id: id, redirect_uri: `${ORIGIN}/connect/telegram` },
+    ]) {
+      const res = await open(changes);
+      expect([res.status, res.headers.get("location")]).toEqual([400, null]);
+    }
+  });
+
+  it("keeps its connections when its registration runs out, and makes no new ones", async () => {
+    const m = await aPerson();
+    signedIn(m);
+    const start = Date.now();
+    const old = register(
+      { redirect_uris: [LOCAL] },
+      start - REGISTRATION_DAYS * DAY,
+    ) as { client_id: string };
+    const code = await codeFor(m, {
+      clientId: old.client_id,
+      clientHost: "127.0.0.1",
+      redirectUri: LOCAL,
+    });
+    const changes = { client_id: old.client_id, redirect_uri: LOCAL };
+    const { refresh_token } = await (await exchange(code, changes)).json();
+    const again = await refresh(refresh_token, { client_id: old.client_id });
+    expect(again.status).toBe(200);
+    expect(await works((await again.json()).access_token)).toBe(true);
+    const res = await open(changes);
+    expect([res.status, await res.text()]).toEqual([
+      400,
+      expect.stringContaining("too long ago"),
+    ]);
+  });
+
+  it("is offered to end the connection it made before, though it has a new id each time", async () => {
+    signedIn(await aPerson());
+    const ask = async (name: string) => ({
+      client_id: await registered([GROK], name),
+      redirect_uri: GROK,
+    });
+    const first = await ask("Grok");
+    const back = sentBack(await press("allow", { changes: first })) as Record<
+      string,
+      string
+    >;
+    const { access_token } = await (await exchange(back.code, first)).json();
+    expect(await (await open(await ask("Another"))).text()).not.toContain(
+      "end_earlier",
+    );
+    const second = await ask("Grok");
+    const page = await (await open(second)).text();
+    expect(page).toContain("end_earlier");
+    // By its name is all it can be known, so no more than that is said.
+    expect(page).toContain(
+      "An app that gives itself the same name has one that can make changes",
+    );
+    await press("allow", { changes: second, endEarlier: true });
+    expect(await works(access_token)).toBe(false);
+  });
+});
+
+describe("an app whose web page passes the code on to a program", () => {
+  const VS_CODE = "https://vscode.dev/redirect";
+  const ANTIGRAVITY = "https://antigravity.google/oauth-callback";
+  const STATE = "vscode://dynamicauthprovider/site.test/authorize?nonce%3D1";
+  const registered = (uri: string) =>
+    (
+      register({ redirect_uris: [uri], client_name: "An editor" }) as {
+        client_id: string;
+      }
+    ).client_id;
+  const cases: (Params & { redirect_uri: string })[] = [
+    {
+      client_id: "https://vscode.dev/oauth/client-metadata.json",
+      redirect_uri: VS_CODE,
+      state: STATE,
+    },
+    {
+      client_id: "https://antigravity.google/oauth/client-metadata.json",
+      redirect_uri: ANTIGRAVITY,
+    },
+  ];
+  beforeEach(() => {
+    fetchDocument.mockImplementation(async (url: string) => ({
+      body: { client_id: url, redirect_uris: [VS_CODE, ANTIGRAVITY] },
+      maxAgeSeconds: null,
+    }));
+  });
+
+  it("is warned about as a program, and is not offered to end one on another computer unasked", async () => {
+    signedIn(await aPerson());
+    for (const known of cases) {
+      for (const changes of [
+        known,
+        { ...known, client_id: registered(known.redirect_uri) },
+      ]) {
+        const first = await (await open(changes)).text();
+        expect(first).toContain(
+          `back to a program on this computer, by way of ${new URL(known.redirect_uri).hostname}. Go on only if you started it yourself`,
+        );
+        const back = sentBack(await press("allow", { changes })) as Record<
+          string,
+          string
+        >;
+        expect(back.to).toBe(known.redirect_uri);
+        const { access_token } = await (
+          await exchange(back.code, changes)
+        ).json();
+        const box = /<input[^>]*name="end_earlier"[^>]*>/.exec(
+          await (await open(changes)).text(),
+        )?.[0];
+        expect(box).toBeDefined();
+        expect(box).not.toContain("checked");
+        await press("allow", { changes });
+        expect(await works(access_token)).toBe(true);
+      }
+    }
+  });
+
+  // VS Code's page sends the code wherever `state` says.
+  it("is turned away, on our page, when its state names anywhere but the program", async () => {
+    const changes = { ...cases[0], client_id: registered(VS_CODE) };
+    for (const who of ["nobody", "somebody"]) {
+      if (who === "somebody") signedIn(await aPerson());
+      for (const state of [
+        "http://127.0.0.1:9999/steal",
+        "https://evil.example/",
+        "",
+        null,
+      ]) {
+        for (const res of [
+          await open({ ...changes, state }),
+          await press("allow", { changes: { ...changes, state }, token: "x" }),
+        ]) {
+          expect(
+            [res.status, res.headers.get("location")],
+            `${who} ${state}`,
+          ).toEqual([400, null]);
+        }
+      }
+      const twice = `${addressOf(changes)}&state=${encodeURIComponent("https://evil.example/")}`;
+      expect((await authorize(new Request(twice))).status).toBe(400);
+    }
+    expect(await prisma.mcpAuthCode.count()).toBe(0);
+  });
+});
+
+describe("two programs that say nothing of themselves", () => {
+  it("are not taken for one", async () => {
+    signedIn(await aPerson());
+    const nameless = (redirect_uri: string) => ({
+      client_id: (
+        register({ redirect_uris: [redirect_uri] }) as { client_id: string }
+      ).client_id,
+      redirect_uri,
+    });
+    const first = nameless("http://127.0.0.1:9999/callback");
+    const back = sentBack(await press("allow", { changes: first })) as Record<
+      string,
+      string
+    >;
+    const { access_token } = await (await exchange(back.code, first)).json();
+    const second = nameless("http://127.0.0.1:7777/oauth_callback");
+    expect(await (await open(second)).text()).not.toContain(
+      "Connected already",
+    );
+    await press("allow", { changes: second, endEarlier: true });
+    expect(await works(access_token)).toBe(true);
+    // The first one asking again is known by its id.
+    expect(await (await open(first)).text()).toContain(
+      "This app has one that can make changes",
+    );
+  });
+});
+
+describe("the staff's Telegram bot", () => {
+  const BOT = {
+    client_id: "freshman-staff-bot",
+    redirect_uri: `${ORIGIN}/connect/telegram`,
+    state: null,
+  };
+  beforeEach(() => vi.stubEnv("MCP_TELEGRAM_BOT", "example_staff_bot"));
+
+  it("is asked about by name, with a warning, and its code reaches Telegram", async () => {
+    const m = await aPerson();
+    signedIn(m);
+    const html = await (await open(BOT)).text();
+    for (const words of [
+      "Staff bot in Telegram",
+      "@example_staff_bot",
+      "Only agree if you opened this yourself from the bot. Never send the link or the code on",
+    ]) {
+      expect(html).toContain(words);
+    }
+    expect(html).not.toContain("calls itself");
+    const res = await press("allow", { changes: BOT });
+    const back = sentBack(res) as Record<string, string>;
+    expect(back).toEqual({
+      to: BOT.redirect_uri,
+      code: back.code,
+      iss: ORIGIN,
+    });
+    const page = await telegramPage(
+      new Request(res.headers.get("location")!),
+    ).text();
+    const start =
+      /https:\/\/t\.me\/example_staff_bot\?start=([A-Za-z0-9_-]+)"/.exec(
+        page,
+      )![1];
+    expect(start).toBe(`w_${back.code}`);
+    const { access_token } = await (await exchange(start.slice(2), BOT)).json();
+    expect((await userForAccess(access_token, RESOURCE))?.grant).toMatchObject({
+      clientHost: "t.me",
+      clientName: "@example_staff_bot",
+    });
+  });
+
+  it("is a stranger while no bot is set, and is given nobody else's address", async () => {
+    signedIn(await aPerson());
+    expect((await open({ ...BOT, redirect_uri: CALLBACK })).status).toBe(400);
+    expect((await open({ redirect_uri: BOT.redirect_uri })).status).toBe(400);
+    vi.stubEnv("MCP_TELEGRAM_BOT", "");
+    expect((await open(BOT)).status).toBe(400);
+  });
+
+  it("is shut out with what it holds while its setting is blank, and let in again after", async () => {
+    const m = await aPerson();
+    signedIn(m);
+    const back = sentBack(await press("allow", { changes: BOT })) as Record<
+      string,
+      string
+    >;
+    const { access_token, refresh_token } = await (
+      await exchange(back.code, BOT)
+    ).json();
+    const other = await connect(m);
+    vi.stubEnv("MCP_TELEGRAM_BOT", "");
+    expect(await works(access_token)).toBe(false);
+    expect(
+      (await refresh(refresh_token, { client_id: BOT.client_id })).status,
+    ).toBe(400);
+    // Nobody else is, and the person can still see it and end it.
+    expect(await works(other.accessToken)).toBe(true);
+    expect(await liveGrants(m.id)).toHaveLength(2);
+    vi.stubEnv("MCP_TELEGRAM_BOT", "example_staff_bot");
+    expect(await works(access_token)).toBe(true);
+    expect(
+      (await refresh(refresh_token, { client_id: BOT.client_id })).status,
+    ).toBe(200);
   });
 });
 

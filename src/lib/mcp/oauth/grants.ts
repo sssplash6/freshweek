@@ -2,6 +2,9 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 
 import { isApprovedUser } from "@/lib/approval";
 import { SCOPE } from "@/lib/mcp/config";
+import { loggable } from "@/lib/mcp/log";
+import { sameApp } from "@/lib/mcp/oauth/clients";
+import { STAFF_BOT_ID, telegramBot } from "@/lib/mcp/oauth/telegram";
 import { prisma } from "@/lib/prisma";
 import { isProfileComplete } from "@/lib/profile";
 import type { McpGrant, Prisma, User } from "@/generated/prisma/client";
@@ -212,7 +215,7 @@ export async function redeemAuthCode(
     // Which app came, by which door: what each product really sends is not all
     // written down anywhere, and this is how the first real one is learned.
     console.info(
-      `[mcp] connected: client_id=${row.clientId} redirect_uri=${row.redirectUri} resource=${row.resource} scope=${row.scope}`,
+      `[mcp] connected: client_id=${loggable(row.clientId)} redirect_uri=${row.redirectUri} resource=${row.resource} scope=${row.scope}`,
     );
     return issuePair(tx, grant, newSecret(), now);
   });
@@ -326,7 +329,9 @@ export async function refreshTokens(
               ? "the connection has ended"
               : row.grant.clientId !== input.clientId
                 ? "the refresh token belongs to another app"
-                : null;
+                : switchedOff(row.grant)
+                  ? "the staff bot is switched off"
+                  : null;
       if (reason || !row) {
         refusedBecause(reason ?? "no such refresh token");
         return { error: "invalid_grant" };
@@ -384,12 +389,21 @@ export async function refreshTokens(
 
 export type Access = { user: User; grant: McpGrant; expiresAt: Date };
 
+/**
+ * Whether this is a connection of the staff bot's while its setting is blank. The
+ * setting is what somebody reaches for when the bot is not to be trusted, so it
+ * stops the connections there are and not only new ones. They are not ended:
+ * a setting lost by mistake would then cost everybody theirs.
+ */
+const switchedOff = (grant: Pick<McpGrant, "clientId">): boolean =>
+  grant.clientId === STAFF_BOT_ID && telegramBot() === null;
+
 /** Marking the last use is a write, and a busy app calls many times a minute. */
 const LAST_USED_EVERY_MS = 60 * SECOND;
 
 /**
  * Whose access token this is, or null when it is unknown, expired, ended, made
- * or for the other address.
+ * for the other address, or its app is switched off.
  *
  * The person is read again on every request, never remembered: somebody deleted
  * at noon is refused at noon, and a lead who lost a department has lost it here.
@@ -405,7 +419,8 @@ export async function userForAccess(
   });
   if (!row || row.kind !== "ACCESS" || row.expiresAt <= now) return null;
   const { user, ...grant } = row.grant;
-  if (grant.revokedAt || grant.resource !== resource) return null;
+  if (grant.revokedAt || grant.resource !== resource || switchedOff(grant))
+    return null;
 
   if (
     !grant.lastUsedAt ||
@@ -443,12 +458,12 @@ export function liveGrants(
  */
 export async function writeGrantsWith(
   userId: string,
-  client: { id: string; host: string },
+  client: { id: string; host: string; name: string | null },
   now: Date = new Date(),
 ): Promise<McpGrant[]> {
   return (await liveGrants(userId, now)).filter(
     (grant) =>
-      grant.clientId === client.id &&
+      sameApp({ id: grant.clientId, name: grant.clientName }, client) &&
       grant.clientHost === client.host &&
       mayWrite(grant.scope),
   );

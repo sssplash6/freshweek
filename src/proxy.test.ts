@@ -91,6 +91,9 @@ describe("the MCP connector's addresses", () => {
     "/oauth/token",
     "/oauth/revoke",
     "/oauth/authorize?client_id=x",
+    "/oauth/register",
+    // A person opens this one, but its address holds a code (src/proxy.ts).
+    "/connect/telegram?code=x",
     "/.well-known/oauth-protected-resource",
     "/.well-known/oauth-protected-resource/mcp/compact",
     "/.well-known/oauth-authorization-server",

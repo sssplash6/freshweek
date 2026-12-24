@@ -61,6 +61,12 @@ export function resourceFrom(raw: string): string | null {
   );
 }
 
+/**
+ * The page the staff's Telegram bot has people sent back to. Only the bot's
+ * (telegram.ts): no other app may name it, and the bot may name nothing else.
+ */
+export const TELEGRAM_PATH = "/connect/telegram";
+
 /** What a grant may do. `write` is never held without `read`. */
 export const SCOPE = { READ: "read", WRITE: "write" } as const;
 
@@ -82,13 +88,15 @@ export function isMcpPath(pathname: string): boolean {
 }
 
 /**
- * The ones among them an app's server calls, not a person's browser. They must
- * never be answered with a redirect to sign in (src/proxy.ts).
+ * The ones among them that must never be answered with a redirect to sign in
+ * (src/proxy.ts): those an app's server calls and not a person's browser, and
+ * the Telegram bot's page, whose address holds a code.
  */
-export function isMachinePath(pathname: string): boolean {
+export function isOpenPath(pathname: string): boolean {
   return (
-    isMcpPath(pathname) &&
-    pathname !== "/connect" &&
-    !pathname.startsWith("/connect/")
+    pathname === TELEGRAM_PATH ||
+    (isMcpPath(pathname) &&
+      pathname !== "/connect" &&
+      !pathname.startsWith("/connect/"))
   );
 }

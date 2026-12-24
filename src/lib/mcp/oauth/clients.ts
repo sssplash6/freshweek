@@ -1,20 +1,44 @@
 import { take } from "@/lib/mcp/limits";
 import { loggable } from "@/lib/mcp/log";
 import {
+  allowedRedirect,
+  appAt,
+  listedDocument,
+  loopback,
+} from "@/lib/mcp/oauth/apps";
+import { claimedName } from "@/lib/mcp/oauth/claimed-name";
+import {
   fetchClientDocument,
   type FetchDocument,
 } from "@/lib/mcp/oauth/client-document";
+import {
+  looksRegistered,
+  readRegistration,
+  registrable,
+  type Registration,
+} from "@/lib/mcp/oauth/registration";
+import {
+  STAFF_BOT_HOST,
+  STAFF_BOT_ID,
+  STAFF_BOT_NAME,
+  staffBotRedirect,
+  telegramBot,
+} from "@/lib/mcp/oauth/telegram";
+
+export { allowedRedirect } from "@/lib/mcp/oauth/apps";
 
 /**
  * Which AI apps may ask a person to connect, and where they may be sent back to.
  *
- * Two walls, and an app has to clear both. Its `client_id` must be the address
- * of a document on a host we know (or the one id set up by hand), and the
- * address it wants the code sent to must be in that document AND on our own
- * list below. A document is only the app's word about itself; the list is ours.
+ * Two walls, and an app has to clear both. This server has to know its
+ * `client_id`, in one of the four ways below, and the address it wants the code
+ * sent to must be one that id may use AND one on our own list (apps.ts). What an
+ * app says is only its word about itself; the list is ours.
  *
- * There is no open registration: that would let anybody put a name of their
- * choosing on our consent page.
+ *   a document   the id is its address, on a host we know (client-document.ts)
+ *   registered   the id was given out here and is its own record (registration.ts)
+ *   by hand      the one id in MCP_STATIC_CLIENT_ID
+ *   the bot      the staff's own, in Telegram (telegram.ts)
  */
 
 export type McpClient = {
@@ -22,57 +46,40 @@ export type McpClient = {
   /** What the person is shown. The host is a fact; `name` is the app's own claim. */
   host: string;
   name: string | null;
+  /** It registered itself, so nothing stands behind the name but where the person is sent back to. */
+  registered?: true;
 };
 
 /* ------------------------------------------------------------------ *
  * Where a person may be sent back to
  * ------------------------------------------------------------------ */
 
-const CALLBACKS = new Set([
-  "https://claude.ai/api/mcp/auth_callback",
-  "https://chatgpt.com/connector_platform_oauth_redirect",
-]);
-
-/** ChatGPT's older form, one per connection. One path segment, and no query to smuggle anything in. */
-const CHATGPT_CONNECTION =
-  /^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]+$/;
-
-/** A program on the person's own computer, which picks a free port each time. */
-const LOOPBACK = /^http:\/\/(localhost|127\.0\.0\.1)(?::(\d{1,5}))?\/callback$/;
-
-export function allowedRedirect(uri: string): boolean {
-  if (CALLBACKS.has(uri) || CHATGPT_CONNECTION.test(uri)) return true;
-  const loopback = LOOPBACK.exec(uri);
-  return (
-    loopback !== null &&
-    (loopback[2] === undefined || Number(loopback[2]) <= 65535)
-  );
-}
-
-export const isLoopback = (uri: string): boolean => LOOPBACK.test(uri);
-
 /**
- * Whether the app's document lists this address. Letter for letter, except that
- * a loopback address matches on any port (RFC 8252 §7.3): the program cannot
- * know its port before it starts. `localhost` and `127.0.0.1` stay two hosts.
+ * Whether the app itself named this address, in its document or when it
+ * registered. Letter for letter, except that a loopback address matches on any
+ * port (RFC 8252 §7.3): the program cannot know its port before it starts.
+ * `localhost` and `127.0.0.1` stay two hosts.
  */
 export function redirectListed(
   uri: string,
   listed: readonly string[],
 ): boolean {
   if (listed.includes(uri)) return true;
-  const asked = LOOPBACK.exec(uri);
+  const asked = loopback(uri);
   return (
     asked !== null &&
-    listed.some((entry) => LOOPBACK.exec(entry)?.[1] === asked[1])
+    listed.some((entry) => {
+      const named = loopback(entry);
+      return (
+        named !== null && named.host === asked.host && named.path === asked.path
+      );
+    })
   );
 }
 
 /* ------------------------------------------------------------------ *
  * Who is asking
  * ------------------------------------------------------------------ */
-
-const KNOWN_HOSTS = new Set(["claude.ai", "claude.com", "chatgpt.com"]);
 
 /** Hosts added for one deployment, `MCP_CLIENT_HOSTS="tools.example.com, localhost:9443"`. */
 function extraHosts(): Set<string> {
@@ -84,19 +91,37 @@ function extraHosts(): Set<string> {
   );
 }
 
-/** The one id set up by hand, for an app that has no document. Off when blank. */
-const staticClientId = (): string =>
-  (process.env.MCP_STATIC_CLIENT_ID ?? "").trim();
+/** Whether this is the one id set up by hand, for an app that has no document. None is when it is blank. */
+const isStaticId = (id: string): boolean =>
+  id !== "" && id === (process.env.MCP_STATIC_CLIENT_ID ?? "").trim();
 
 /**
- * Whether an id is one we would look up at all. Asked before anybody signs in,
- * so it reads nothing: a stranger must not be able to make this server fetch.
+ * Why this id may not send a person to this address, or null when it may, as far
+ * as can be told without looking anything up. Asked before anybody signs in, so
+ * it reads nothing: a stranger must not be able to make this server fetch.
  */
-export function knownClientId(id: string): boolean {
-  return (
-    (staticClientId() !== "" && id === staticClientId()) ||
-    documentUrl(id) !== null
-  );
+export function refusedClient(
+  id: string,
+  redirectUri: string,
+  now: number = Date.now(),
+): string | null {
+  // First, so that no setting can give the bot's id to anything else.
+  if (id === STAFF_BOT_ID) {
+    if (!telegramBot()) return UNKNOWN_APP;
+    return redirectUri === staffBotRedirect() ? null : WRONG_RETURN;
+  }
+  if (looksRegistered(id)) {
+    const registration = readRegistration(id, now);
+    if (registration === null) return UNKNOWN_APP;
+    if (registration === "expired") return REGISTERED_LONG_AGO;
+    // Held to the list again: an app may have been taken off it since.
+    return redirectListed(redirectUri, registration.redirectUris) &&
+      registrable(redirectUri)
+      ? null
+      : WRONG_RETURN;
+  }
+  if (!isStaticId(id) && documentUrl(id) === null) return UNKNOWN_APP;
+  return allowedRedirect(redirectUri) ? null : WRONG_RETURN;
 }
 
 function documentUrl(id: string): URL | null {
@@ -110,8 +135,8 @@ function documentUrl(id: string): URL | null {
   // a capital, a stray port), and an id is compared as text everywhere else.
   if (url.href !== id || url.protocol !== "https:") return null;
   if (url.username || url.password || url.hash || url.search) return null;
-  if (KNOWN_HOSTS.has(url.host))
-    return url.pathname.startsWith("/oauth/") ? url : null;
+  const listed = listedDocument(url);
+  if (listed !== null) return listed ? url : null;
   return extraHosts().has(url.host) && url.pathname !== "/" ? url : null;
 }
 
@@ -154,14 +179,19 @@ export async function clientFrom(
   fetchDocument: FetchDocument = fetchClientDocument,
   now: number = Date.now(),
 ): Promise<McpClient | { refused: string }> {
-  if (!knownClientId(id)) return { refused: UNKNOWN_APP };
-  if (!allowedRedirect(redirectUri)) return { refused: WRONG_RETURN };
+  const refused = refusedClient(id, redirectUri, now);
+  if (refused) return { refused };
 
-  if (id === staticClientId()) {
-    // Nothing vouches for this one but the address it goes back to, so that is
-    // the host the person is shown.
-    return { id, host: new URL(redirectUri).hostname, name: null };
+  if (id === STAFF_BOT_ID)
+    return { id, host: STAFF_BOT_HOST, name: `@${telegramBot()}` };
+  // Nothing vouches for these two but the address they go back to, so that is
+  // the host the person is shown.
+  const host = new URL(redirectUri).hostname;
+  if (looksRegistered(id)) {
+    const registration = readRegistration(id, now) as Registration;
+    return { id, host, name: registration.name, registered: true };
   }
+  if (isStaticId(id)) return { id, host, name: null };
 
   let client: Described;
   try {
@@ -182,6 +212,8 @@ export async function clientFrom(
 
 export const UNKNOWN_APP =
   "FreshWeek doesn't know the app that sent you here, so nothing was connected.";
+export const REGISTERED_LONG_AGO =
+  "This app set itself up with FreshWeek too long ago to connect again. Remove FreshWeek from the app, add it once more, and connect.";
 export const WRONG_RETURN =
   "The app asked to be sent somewhere FreshWeek doesn't send people, so nothing was connected.";
 
@@ -251,26 +283,34 @@ function readDocument(id: string, body: unknown): Described {
   ) {
     throw new Error("has no redirect_uris");
   }
-  const name =
-    typeof client_name === "string"
-      ? client_name
-          .replace(/[\s\p{Cc}]+/gu, " ")
-          .trim()
-          .slice(0, 80)
-      : "";
   return {
     id,
     host: new URL(id).host,
-    name: name || null,
+    name: claimedName(client_name),
     redirectUris: redirect_uris,
   };
 }
 
 /** What to call an app in a sentence: the product where the host says which, else the host. */
 export function appName(host: string): string {
-  if (host === "claude.ai" || host === "claude.com") return "Claude";
-  if (host === "chatgpt.com") return "ChatGPT";
-  if (host === "localhost" || host === "127.0.0.1")
+  if (host === STAFF_BOT_HOST) return STAFF_BOT_NAME;
+  if (["localhost", "127.0.0.1", "[::1]"].includes(host))
     return "An app on your computer";
-  return host;
+  return appAt(host)?.name ?? host;
 }
+
+/**
+ * Whether two ids are the same app's, as far as anybody can tell. An app that
+ * registers gets a new id every time it does, so those go by what they call
+ * themselves; the caller compares the hosts. Two that give no name have nothing
+ * in common that anybody could see, so they are two.
+ */
+export const sameApp = (
+  one: { id: string; name: string | null },
+  other: { id: string; name: string | null },
+): boolean =>
+  one.id === other.id ||
+  (looksRegistered(one.id) &&
+    looksRegistered(other.id) &&
+    one.name !== null &&
+    one.name === other.name);

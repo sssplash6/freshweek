@@ -6,11 +6,14 @@ import { hideCards } from "@/lib/mcp/cards";
 import { SCOPE } from "@/lib/mcp/config";
 import type { ToolContext } from "@/lib/mcp/context";
 import {
+  isUnsure,
   MAX_IMAGE_BYTES,
   NOT_FOUND,
   redirectTarget,
   refused,
   TURNED_AWAY,
+  turnedAway,
+  unsure,
   type AnyTool,
   type ToolResult,
 } from "@/lib/mcp/define";
@@ -31,6 +34,9 @@ import { once, repeatKey } from "@/lib/mcp/repeat";
  *   6. whatever escapes the tool becomes a sentence, never a stack;
  *   7. the answer has no card number in it and is short enough to be read;
  *   8. a row is kept of it (audit.ts).
+ *
+ * A change that is answered with an error was NOT made, unless the answer is
+ * marked (`unsure` in define.ts). The staff bot tells people so in as many words.
  */
 export async function runTool(
   tool: AnyTool,
@@ -132,7 +138,8 @@ async function answer(
     // drops the words of an error that quotes them.
     console.error(`[mcp] ${tool.name} failed: ${safeError(error)}`);
     return {
-      result: refused(tool.kind === "read" ? READ_FAILED : WRITE_FAILED),
+      result:
+        tool.kind === "read" ? refused(READ_FAILED) : unsure(WRITE_FAILED),
       outcome: "ERROR",
       args,
     };
@@ -241,6 +248,10 @@ function whatIsWrong(error: z.ZodError): string {
  * They are how the website's gates say no, and they throw. A tool whose action
  * redirects because it WORKED says so itself, with `actionRedirect`.
  *
+ * None of the gates in front of an action answers with a not-found, only those of
+ * the pages. So one that gets out of a change comes from something read along the
+ * way, perhaps after the change was made, and nobody can say which.
+ *
  * Card numbers are hidden here, before a change's answer is kept for its twin.
  */
 async function settled(
@@ -250,8 +261,11 @@ async function settled(
   try {
     return hideCards(await work());
   } catch (error) {
-    if (redirectTarget(error) !== null) return refused(TURNED_AWAY);
-    if (isNotFound(error)) return refused(NOT_FOUND);
+    const target = redirectTarget(error);
+    if (target !== null)
+      return tool.kind === "read" ? refused(TURNED_AWAY) : turnedAway(target);
+    if (isNotFound(error))
+      return tool.kind === "read" ? refused(NOT_FOUND) : unsure(NOT_FOUND);
     throw error;
   }
 }
@@ -291,6 +305,8 @@ export const MAX_ANSWER_CHARS = 40_000;
  * together are too long the copy is left out, and nothing is lost by it.
  */
 function shortEnough(tool: AnyTool, result: ToolResult): ToolResult {
+  // Its words are a sentence of ours, and without its mark it would say that nothing was changed.
+  if (isUnsure(result)) return result;
   const chars = result.content.reduce(
     (sum, part) => sum + (part.type === "text" ? part.text.length : 0),
     0,

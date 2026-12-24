@@ -5,9 +5,12 @@ import { notFound, redirect } from "next/navigation";
 import { tashkentTodayYmd } from "@/lib/dailyReportTypes";
 import { formatDateTimeTz, formatYmd } from "@/lib/dates";
 import { mcpEnabled, resourceUrl } from "@/lib/mcp/config";
+import { AI_APPS, type AiApp } from "@/lib/mcp/oauth/apps";
 import { appName } from "@/lib/mcp/oauth/clients";
 import { liveGrants, mayWrite } from "@/lib/mcp/oauth/grants";
 import { gateFor, personAtBrowser } from "@/lib/mcp/oauth/person";
+import { looksRegistered } from "@/lib/mcp/oauth/registration";
+import { STAFF_BOT_ID, telegramBot } from "@/lib/mcp/oauth/telegram";
 import { signInAgainFor } from "@/lib/safe-next";
 import { BackLink } from "@/app/_components/BackLink";
 import { CopyButton } from "./_components/CopyButton";
@@ -33,6 +36,7 @@ export default async function ConnectPage() {
 
   const grants = await liveGrants(user.id);
   const address = resourceUrl("full");
+  const bot = telegramBot();
 
   return (
     <main className="flex flex-1 justify-center bg-canvas px-6 py-10">
@@ -74,6 +78,16 @@ export default async function ConnectPage() {
                     <p className="break-words text-sm font-medium text-ink">
                       {appName(grant.clientHost)}
                     </p>
+                    {/* Two programs on one computer have the same line above, and only their own word to tell them apart. */}
+                    {grant.clientName &&
+                      (grant.clientId === STAFF_BOT_ID ||
+                        looksRegistered(grant.clientId)) && (
+                        <p className="mt-0.5 break-words text-xs text-muted-fg">
+                          {grant.clientId === STAFF_BOT_ID
+                            ? grant.clientName
+                            : `Name it gives itself: ${grant.clientName}`}
+                        </p>
+                      )}
                     <p className="mt-0.5 text-xs text-muted-fg">
                       {mayWrite(grant.scope)
                         ? "Looks things up and makes changes"
@@ -153,21 +167,90 @@ export default async function ConnectPage() {
         </section>
 
         <section className={CARD}>
-          <h2 className="text-lg font-bold text-ink">
-            If your app has trouble with the list
-          </h2>
+          <h2 className="text-lg font-bold text-ink">In another AI app</h2>
+          <Steps>
+            <li>
+              In the app&rsquo;s settings, find where it adds a connector. It
+              may be called an MCP server.
+            </li>
+            <li>
+              Name it FreshWeek and paste an address. {appList("full")} take the
+              one at the top of this page. {appList("compact")} take the short
+              version below.
+            </li>
+            <li>
+              If it asks how you sign in, choose OAuth. Leave the client ID and
+              secret empty.
+            </li>
+            <li>
+              Sign in with the Google account you use here, check what it may do
+              and press Connect.
+            </li>
+          </Steps>
+          <h3 className="mt-4 text-sm font-semibold text-ink">Short version</h3>
           <p className="mt-1 text-sm text-muted-fg">
-            This second address has the same tools behind a shorter list. Use it
-            only if the first one doesn&rsquo;t work well.
+            The same tools behind a shorter list, for the apps that need it, or
+            any that has trouble with the first address.
           </p>
-          <code className="mt-3 block break-all rounded-lg bg-canvas px-3 py-2 text-sm text-ink">
+          <code className="mt-2 block break-all rounded-lg bg-canvas px-3 py-2 text-sm text-ink">
             {resourceUrl("compact")}
           </code>
+          <p className="mt-3 text-xs text-muted-fg">
+            {AI_APPS.filter((app) => app.needs).map(
+              (app) => `${app.name} needs ${app.needs}. `,
+            )}
+            Any other app that runs on your computer can connect the same way.
+            One that runs on the web has to be named here.
+          </p>
         </section>
+
+        {bot && (
+          <section className={CARD}>
+            <h2 className="text-lg font-bold text-ink">In Telegram</h2>
+            <Steps>
+              <li>
+                Open{" "}
+                <a
+                  href={`https://t.me/${bot}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-brand hover:underline"
+                >
+                  @{bot}
+                </a>{" "}
+                and press Start.
+              </li>
+              <li>Choose Connect FreshWeek and open the link it gives you.</li>
+              <li>
+                Sign in with the Google account you use here, check what the bot
+                may do and press Connect.
+              </li>
+              <li>
+                Press Open Telegram, then Start. Now write to it as you would to
+                a colleague.
+              </li>
+            </Steps>
+            <p className="mt-3 text-xs text-muted-fg">
+              The link is yours alone. Never send it, or the code in it, to
+              anybody.
+            </p>
+          </section>
+        )}
       </div>
     </main>
   );
 }
+
+/** The apps that take this address, as a list in a sentence. The two with steps of their own are left out. */
+const appList = (address: AiApp["address"]): string =>
+  new Intl.ListFormat("en").format(
+    AI_APPS.filter(
+      (app) =>
+        app.address === address &&
+        app.name !== "Claude" &&
+        app.name !== "ChatGPT",
+    ).map((app) => app.name),
+  );
 
 function Steps({ children }: { children: React.ReactNode }) {
   return (

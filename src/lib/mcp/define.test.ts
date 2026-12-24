@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+
 import { redirect } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
 
@@ -95,6 +97,44 @@ describe("actionRedirect", () => {
       expect(result.isError, to).toBe(true);
       expect(wordsOf(result)).toBe(TURNED_AWAY);
     }
+  });
+
+  it("marks an address no gate sends people to, since the work may be done by then", async () => {
+    const mark = async (to: string) =>
+      (await actionRedirect(goes(to), made)).structuredContent;
+    for (const gate of [
+      "/signin",
+      "/signin?next=%2Fx",
+      "/pending",
+      "/onboarding",
+    ])
+      expect(await mark(gate), gate).toBeUndefined();
+    // The dashboard is where the setup form goes once it is saved.
+    const saved = { to: "/meetings/", worked: made.worked };
+    expect(
+      (await actionRedirect(goes("/dashboard"), saved)).structuredContent,
+    ).toEqual({ outcome: "unknown" });
+    for (const other of ["/meetings/abc/more", "/", "/profile"])
+      expect(await mark(other), other).toEqual({ outcome: "unknown" });
+  });
+
+  // `turnedAway` reads a gate's address as "nothing was done". So an action that
+  // goes to one when it is FINISHED needs a tool that names that address as the
+  // one that means it worked. An address that is worked out belongs here as well.
+  it("knows every action that ends in a redirect", () => {
+    const ends = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+      .map((file) => ({ file, code: readFileSync(`src/${file}`, "utf8") }))
+      .filter(({ code }) => /^"use server"/m.test(code))
+      .flatMap(({ file, code }) =>
+        [...code.matchAll(/\bredirect\((.*)\);/g)].map(
+          ([, to]) => `${file} ${to}`,
+        ),
+      );
+    // To the dashboard, since complete_onboarding sends no `next`.
+    expect(ends).toEqual([
+      'app/onboarding/actions.ts nextOrHome(formData.get("next"))',
+    ]);
   });
 
   it("passes on a refusal, and a crash, and does not take silence for success", async () => {

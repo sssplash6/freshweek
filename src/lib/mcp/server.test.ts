@@ -5,6 +5,11 @@ import { GET as prMetadata } from "@/app/.well-known/oauth-protected-resource/[[
 import { GET as openid } from "@/app/.well-known/openid-configuration/route";
 import { POST as compactRoute } from "@/app/mcp/compact/route";
 import { DELETE, GET, POST as fullRoute } from "@/app/mcp/route";
+import { GET as telegramPage } from "@/app/connect/telegram/route";
+import {
+  OPTIONS as registerPreflight,
+  POST as registerApp,
+} from "@/app/oauth/register/route";
 import { GET as authorize, POST as decide } from "@/app/oauth/authorize/route";
 import {
   OPTIONS as revokePreflight,
@@ -247,10 +252,12 @@ describe("the door", () => {
       (await post("/mcp", bearer, hello, { Origin: "https://evil.example" }))
         .status,
     ).toBe(403);
-    expect(
-      (await post("/mcp", bearer, hello, { Origin: "https://claude.ai" }))
-        .status,
-    ).toBe(200);
+    for (const host of ["claude.ai", "claude.com", "chatgpt.com", "grok.com"]) {
+      const res = await post("/mcp", bearer, hello, {
+        Origin: `https://${host}`,
+      });
+      expect(res.status, host).toBe(200);
+    }
     expect(
       (await post("/mcp", bearer, hello, { Host: "evil.example" })).status,
     ).toBe(403);
@@ -742,7 +749,7 @@ describe("the public documents", () => {
       authorization_response_iss_parameter_supported: true,
     });
     expect(body.scopes_supported).toContain("offline_access");
-    expect(body).not.toHaveProperty("registration_endpoint");
+    expect(body.registration_endpoint).toBe(`${ORIGIN}/oauth/register`);
     expect(await openid().json()).toEqual(body);
   });
 });
@@ -753,6 +760,7 @@ describe("the switch", () => {
     async (value) => {
       const bearer = await tokenFor(await aPerson());
       vi.stubEnv("MCP_ENABLED", value);
+      vi.stubEnv("MCP_TELEGRAM_BOT", "example_staff_bot");
       const request = (init?: RequestInit) => new Request(`${ORIGIN}/x`, init);
       const answers = await Promise.all([
         post("/mcp", bearer, {}),
@@ -768,6 +776,15 @@ describe("the switch", () => {
         tokenPreflight(),
         revoke(request({ method: "POST" })),
         revokePreflight(),
+        registerApp(
+          request({
+            method: "POST",
+            body: "{}",
+            headers: { "Content-Type": "application/json" },
+          }),
+        ),
+        registerPreflight(),
+        telegramPage(request()),
       ]);
       expect(answers.map((res) => res.status)).toEqual(answers.map(() => 404));
     },

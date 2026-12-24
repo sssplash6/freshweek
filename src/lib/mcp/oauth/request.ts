@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { mcpOrigin, resourceFrom, SCOPE } from "@/lib/mcp/config";
+import { strayState } from "@/lib/mcp/oauth/apps";
 import {
-  allowedRedirect,
   clientFrom,
-  knownClientId,
+  refusedClient,
   UNKNOWN_APP,
   WRONG_RETURN,
   type McpClient,
@@ -57,10 +57,13 @@ function single(params: URLSearchParams, name: string): string | null {
  */
 export function refusedOutright(params: URLSearchParams): string | null {
   const clientId = single(params, "client_id");
-  const redirectUri = single(params, "redirect_uri");
-  if (!clientId || !knownClientId(clientId)) return UNKNOWN_APP;
-  if (!redirectUri || !allowedRedirect(redirectUri)) return WRONG_RETURN;
-  return null;
+  // Blank is no address on any list, so who is asking is still looked at first.
+  const redirectUri = single(params, "redirect_uri") ?? "";
+  if (!clientId) return UNKNOWN_APP;
+  const refusal = refusedClient(clientId, redirectUri);
+  if (refusal) return refusal;
+  // Where the page at that address would send the code on to is part of where it goes.
+  return strayState(redirectUri, single(params, "state")) ? WRONG_RETURN : null;
 }
 
 /** The whole of it, for a person who is signed in and may connect. `userId` is theirs. */

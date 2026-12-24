@@ -6,7 +6,7 @@ import {
 } from "next/server";
 import NextAuth from "next-auth";
 import { authConfig } from "@/auth.config";
-import { isMcpPath, isMachinePath, mcpEnabled } from "@/lib/mcp/config";
+import { isMcpPath, isOpenPath, mcpEnabled } from "@/lib/mcp/config";
 
 // Next.js 16 renamed `middleware` to `proxy` (runs on the Node.js runtime).
 // Use the edge-safe Auth.js config (no Prisma adapter) for route protection.
@@ -26,6 +26,8 @@ const { auth } = NextAuth(authConfig);
  *   checks the code or token it was sent. /oauth/authorize is the one a person
  *   opens, and it sends them to sign in itself, so that an app we don't know is
  *   turned away before anybody is asked for their password.
+ * - Nor does /connect/telegram. It only passes on the code in its own address,
+ *   for whoever opens it, so there is nobody to look up.
  *
  * /connect, the page about all this, is an ordinary page with its own check.
  */
@@ -34,7 +36,7 @@ export default function proxy(req: NextRequest, event: NextFetchEvent) {
   if (isMcpPath(pathname) && !mcpEnabled()) {
     return NextResponse.rewrite(new URL("/no-such-page", req.nextUrl));
   }
-  if (isMachinePath(pathname)) return NextResponse.next();
+  if (isOpenPath(pathname)) return NextResponse.next();
   // Called as Next would call it, which is one of the ways `auth` can be used
   // and the one its types leave out.
   return (auth as unknown as NextMiddleware)(req, event);

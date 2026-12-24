@@ -1,6 +1,8 @@
 import { mcpOrigin } from "@/lib/mcp/config";
-import { appName, isLoopback } from "@/lib/mcp/oauth/clients";
+import { goesToProgram, isLoopback } from "@/lib/mcp/oauth/apps";
+import { appName } from "@/lib/mcp/oauth/clients";
 import type { AuthorizeRequest } from "@/lib/mcp/oauth/request";
+import { STAFF_BOT_ID } from "@/lib/mcp/oauth/telegram";
 
 /**
  * The page that asks a person whether an AI app may use FreshWeek as them, and
@@ -94,19 +96,28 @@ export function problemPage(
  * app on the web, where connecting again leaves nobody using the first one. A
  * program on a computer may well be on two of them, under one id, so there the
  * person has to say.
+ *
+ * `onlyByName` is for an app that registered itself. Its last connection is told
+ * by the name it gave, which another app may have given too, and that is said.
  */
-const endEarlier = (app: string, local: boolean): string =>
+const endEarlier = (
+  app: string,
+  { program, onlyByName }: { program: boolean; onlyByName: boolean },
+): string =>
   `<fieldset><legend>Connected already</legend>
-<label><input type="checkbox" name="end_earlier" value="1"${local ? "" : " checked"}><div>End its earlier connection<span>${escapeHtml(app)} has one that can make changes, and still can unless you end it.${local ? " Leave this unticked if that is on another computer." : ""}</span></div></label>
+<label><input type="checkbox" name="end_earlier" value="1"${program ? "" : " checked"}><div>End ${onlyByName ? "the" : "its"} earlier connection<span>${onlyByName ? "An app that gives itself the same name" : escapeHtml(app)} has one that can make changes, and still can unless you end it.${program ? " Leave this unticked if that is on another computer." : ""}</span></div></label>
 </fieldset>`;
 
 /**
  * The question itself.
  *
  * The app is named by its HOST, which it cannot choose: what it calls itself is
- * only its word, so that is shown as such. Both choices are on the page, and
- * looking things up cannot be unticked, since a connection that may not read is
- * no connection.
+ * only its word, so that is shown as such. One that registered itself has its
+ * name in a row of its own, and one that says where the person goes next, which
+ * is all there is to know it by.
+ *
+ * Both choices are on the page, and looking things up cannot be unticked, since a
+ * connection that may not read is no connection.
  */
 export function consentPage(
   request: AuthorizeRequest,
@@ -127,19 +138,27 @@ export function consentPage(
   const { client, redirectUri, asksToWrite } = request;
   const app = appName(client.host);
   const inSentence = app.startsWith("An ") ? "This app" : app;
-  const claims =
-    client.name && client.name !== app
-      ? `${client.host} · calls itself “${client.name}”`
-      : client.host;
+  const bot = client.id === STAFF_BOT_ID;
   // A name of only spaces is no name.
   const name = user.name?.trim();
   const email = user.email ?? "No email address";
   const local = isLoopback(redirectUri);
+  const program = goesToProgram(redirectUri);
+  const claimed = client.name !== app ? client.name : null;
+  const beside = bot
+    ? client.name
+    : client.registered
+      ? null
+      : [client.host, claimed ? `calls itself “${claimed}”` : null]
+          .filter(Boolean)
+          .join(" · ");
 
   const body = `<h1>Connect ${escapeHtml(app.replace(/^An /, "an "))} to FreshWeek?</h1>
 <p>${escapeHtml(inSentence)} will use FreshWeek as you: it can see what you can see and nothing more. What it reads is sent to it. Your card and bank details are left out.</p>
 <dl>
-<div><dt>App</dt><dd>${escapeHtml(app)}<span>${escapeHtml(claims)}</span></dd></div>
+<div><dt>App</dt><dd>${escapeHtml(app)}${beside ? `<span>${escapeHtml(beside)}</span>` : ""}</dd></div>
+${client.registered && claimed ? `<div><dt>Name it gives itself (not checked)</dt><dd>${escapeHtml(claimed)}</dd></div>` : ""}
+${client.registered ? `<div><dt>Sends you back to</dt><dd>${local ? "A program on this computer" : escapeHtml(client.host)}</dd></div>` : ""}
 <div><dt>Your account</dt><dd>${escapeHtml(name || email)}${name ? `<span>${escapeHtml(email)}</span>` : ""}<span><a href="${escapeHtml(switchTo)}">Use another account</a></span></dd></div>
 </dl>
 <form method="post" action="${escapeHtml(action)}">
@@ -148,12 +167,54 @@ export function consentPage(
 <label><input type="checkbox" checked disabled><div>Look things up<span>Read the pages you can open.</span></div></label>
 ${asksToWrite ? `<label><input type="checkbox" name="write" value="1" checked><div>Make changes for me<span>Add, edit, send and delete, as you can on the website. It is done in your name.</span></div></label>` : ""}
 </fieldset>
-${canChangeAlready ? endEarlier(inSentence, local) : ""}
-${local ? `<div class="warn">This goes back to a program on this computer. Go on only if you started it yourself a moment ago.</div>` : ""}
+${canChangeAlready ? endEarlier(inSentence, { program, onlyByName: client.registered === true && client.name !== null }) : ""}
+${program ? `<div class="warn">This goes back to a program on this computer${local ? "" : `, by way of ${escapeHtml(new URL(redirectUri).hostname)}`}. Go on only if you started it yourself a moment ago.</div>` : ""}
+${bot ? `<div class="warn">Only agree if you opened this yourself from the bot. Never send the link or the code on to anybody.</div>` : ""}
 <div class="actions"><button class="primary" name="decision" value="allow">Connect</button><button class="secondary" name="decision" value="deny">Cancel</button></div>
 </form>
 <p class="note">You can disconnect it whenever you like at ${escapeHtml(new URL(mcpOrigin()).host)}/connect.</p>`;
   return new Response(html(`Connect ${app.replace(/^An /, "an ")}`, body), {
     headers: HEADERS,
   });
+}
+
+/**
+ * The page the staff bot's people come back to, at /connect/telegram. The address
+ * it was opened at holds the code, so nothing here may send that on: no referrer
+ * to Telegram, and no form.
+ */
+const TELEGRAM_HEADERS = {
+  ...HEADERS,
+  "Content-Security-Policy": `${HEADERS["Content-Security-Policy"]}; form-action 'none'`,
+  "Referrer-Policy": "no-referrer",
+};
+
+/** `address` is the whole of `https://t.me/<bot>?start=…`, made by `openBotWith`. */
+export function openTelegramPage(address: string): Response {
+  return new Response(
+    html(
+      "Open Telegram",
+      `<h1>One more step</h1><p>Open Telegram and press Start there. The bot then connects your FreshWeek account.</p>
+<div class="warn">Only press this if you started it yourself in Telegram a moment ago. Never send the code to anybody.</div>
+<div class="actions"><a class="button primary" rel="noreferrer" href="${escapeHtml(address)}">Open Telegram</a></div>`,
+    ),
+    { headers: TELEGRAM_HEADERS },
+  );
+}
+
+/** Nothing was connected. The way back carries nothing. */
+export function backToBotPage(
+  bot: string,
+  message: string,
+  status = 200,
+): Response {
+  const title = "Not connected";
+  return new Response(
+    html(
+      title,
+      `<h1>${title}</h1><p>${escapeHtml(message)} To try again, start from the bot.</p>
+<div class="actions"><a class="button secondary" rel="noreferrer" href="${escapeHtml(`https://t.me/${bot}`)}">Back to the bot</a></div>`,
+    ),
+    { status, headers: TELEGRAM_HEADERS },
+  );
 }
