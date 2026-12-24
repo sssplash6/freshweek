@@ -458,6 +458,8 @@ describe("the full list", () => {
     });
     expect((await list("/mcp", bearer)).map((tool) => tool.name)).toEqual([
       "get_me",
+      "list_departments",
+      "request_department",
     ]);
     expect(
       (await call("/mcp", bearer, "get_me")).structuredContent,
@@ -638,12 +640,22 @@ describe("the compact list", () => {
 
   it("hides what is not this person's, in the search and in the running", async () => {
     const bearer = await tokenFor(await aPerson(), { path: "/mcp/compact" });
-    const all = (
-      await call("/mcp/compact", bearer, "find_tools", { limit: 25 })
-    ).structuredContent;
-    expect(all.tools.map((tool: { name: string }) => tool.name)).not.toContain(
-      "who_is_acting",
-    );
+    const names: string[] = [];
+    for (let offset: number | null = 0; offset !== null;) {
+      // Both copies of every page fit, however long the tools' own words are.
+      const page: {
+        tools: { name: string }[];
+        total: number;
+        next_offset: number | null;
+      } = (
+        await call("/mcp/compact", bearer, "find_tools", { limit: 25, offset })
+      ).structuredContent;
+      names.push(...page.tools.map((tool) => tool.name));
+      offset = page.next_offset;
+      if (offset === null) expect(names).toHaveLength(page.total);
+    }
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).not.toContain("who_is_acting");
     const answer = await call("/mcp/compact", bearer, "run_read_tool", {
       name: "who_is_acting",
     });

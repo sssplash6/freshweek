@@ -165,7 +165,6 @@ export const NOT_APPROVED =
  */
 export const OPEN_TO_PENDING: ReadonlySet<string> = new Set([
   "get_me",
-  "get_my_status",
   "list_departments",
   "request_department",
 ]);

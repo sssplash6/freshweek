@@ -32,6 +32,13 @@ const RUNNER: Record<ToolKind, string> = {
   destructive: "run_destructive_tool",
 };
 
+/**
+ * How much of the tools one answer describes, in characters of their JSON. An
+ * answer holds it twice, as text and as an object, and has to stay under
+ * MAX_ANSWER_CHARS with both.
+ */
+const PAGE_CHARS = 16_000;
+
 /** `tools` are the ones this person has on this connection, already narrowed. */
 export function findTools(tools: readonly AnyTool[]): AnyTool {
   const groups = [...new Set(tools.map((tool) => tool.group))];
@@ -61,7 +68,9 @@ export function findTools(tools: readonly AnyTool[]): AnyTool {
           .min(1)
           .max(25)
           .default(10)
-          .describe("How many to return, 1 to 25."),
+          .describe(
+            "How many to return, 1 to 25. Fewer come back when their descriptions are long.",
+          ),
         offset: z
           .number()
           .int()
@@ -78,23 +87,33 @@ export function findTools(tools: readonly AnyTool[]): AnyTool {
           : tools,
         query ?? "",
       );
-      const page = found.slice(offset, offset + limit);
+      const page: ReturnType<typeof described>[] = [];
+      let chars = 0;
+      for (const tool of found.slice(offset, offset + limit)) {
+        const one = described(tool);
+        chars += JSON.stringify(one).length;
+        // One always comes back, or reading on would never end.
+        if (page.length > 0 && chars > PAGE_CHARS) break;
+        page.push(one);
+      }
       const end = offset + page.length;
       return data({
-        tools: page.map((tool) => ({
-          name: tool.name,
-          title: tool.title,
-          group: tool.group,
-          description: tool.description,
-          run_with: RUNNER[tool.kind],
-          arguments: inputSchemaOf(tool),
-        })),
+        tools: page,
         total: found.length,
         next_offset: page.length > 0 && end < found.length ? end : null,
       });
     },
   });
 }
+
+const described = (tool: AnyTool) => ({
+  name: tool.name,
+  title: tool.title,
+  group: tool.group,
+  description: tool.description,
+  run_with: RUNNER[tool.kind],
+  arguments: inputSchemaOf(tool),
+});
 
 /** Best match first; a word in the name or title counts for more than one in the description. */
 function ranked(tools: readonly AnyTool[], query: string): AnyTool[] {
