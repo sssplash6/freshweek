@@ -477,6 +477,33 @@ describe("changing goals", () => {
     ).toBe(true);
   });
 
+  it("says what was changed when the goals are submitted half way", async () => {
+    const m = await aPerson();
+    const { goals } = await aWeek(m, [{ title: "Plan" }]);
+    const goal_id = goals[0].id;
+    // Somebody submits the week right after the title is saved.
+    await prisma.$executeRaw`CREATE FUNCTION lock_after_title() RETURNS trigger AS $$ BEGIN UPDATE "Week" SET "goalsLocked" = true WHERE id = NEW."weekId"; RETURN NEW; END $$ LANGUAGE plpgsql`;
+    await prisma.$executeRaw`CREATE TRIGGER lock_after_title AFTER UPDATE OF title ON "Goal" FOR EACH ROW EXECUTE FUNCTION lock_after_title()`;
+    try {
+      const result = await callTool(m, "update_goal", {
+        goal_id,
+        title: "The plan",
+        priority: "high",
+      });
+      expect(await goalNow(goal_id)).toMatchObject({
+        title: "The plan",
+        priority: null,
+      });
+      expect(result.isError).toBeFalsy();
+      expect(wordsOf(result)).toMatch(
+        /Changed the title\. The rest was not changed: /,
+      );
+    } finally {
+      await prisma.$executeRaw`DROP TRIGGER lock_after_title ON "Goal"`;
+      await prisma.$executeRaw`DROP FUNCTION lock_after_title`;
+    }
+  });
+
   it("sets progress, completes at a rate and opens again keeping it", async () => {
     const m = await aPerson();
     const week = await aWeek(m, [{ title: "Call" }]);

@@ -193,9 +193,13 @@ const updateGoal = defineTool({
     if (changes.length === 0)
       return done("Nothing to change: it is like that already.", goalOut(goal));
 
-    return fromThrowing(
+    const saved: string[] = [];
+    const result = await fromThrowing(
       async () => {
-        for (const change of changes) await change.run();
+        for (const change of changes) {
+          await change.run();
+          saved.push(change.what);
+        }
       },
       {
         refusals: goalRefusals,
@@ -230,6 +234,22 @@ const updateGoal = defineTool({
           );
         },
       },
+    );
+    if (!result.isError || saved.length === 0) return result;
+    // Each is saved by itself, so the goals can be submitted in between.
+    const why = result.content.map((part) =>
+      part.type === "text" ? part.text : "",
+    );
+    const reached = changes.some(
+      (one) => one.reaches && saved.includes(one.what),
+    );
+    return done(
+      `Changed the ${saved.join(" and the ")}.${
+        reached
+          ? toldWords(goal.sharesOut, ", and their copies changed too")
+          : ""
+      } The rest was not changed: ${why.join(" ")}`,
+      await goalNow(user.id, goal_id),
     );
   },
 });

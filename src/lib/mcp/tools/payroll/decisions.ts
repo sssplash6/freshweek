@@ -18,6 +18,7 @@ import {
   id,
   NOT_FOUND,
   refused,
+  unsure,
   type AnyTool,
   type ToolResult,
 } from "@/lib/mcp/define";
@@ -384,7 +385,13 @@ async function pay(
   const failures = failed
     .map((one) => `${one.person ?? one.request_id}: ${one.why}`)
     .join("\n");
-  if (result.paid === 0) return refused(`Nothing was paid.\n${failures}`);
+  if (result.paid === 0)
+    // When it was the database that failed, the payment may have gone through.
+    return result.failed.some((one) => one.error.includes("\n"))
+      ? unsure(
+          `This may not have been recorded. Look the request up before trying again.\n${failures}`,
+        )
+      : refused(`Nothing was paid.\n${failures}`);
 
   const missed = new Set(result.failed.map((one) => one.id));
   // Another lead may have paid their part at the same moment, on the website.

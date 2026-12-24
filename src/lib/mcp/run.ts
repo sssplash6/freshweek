@@ -109,7 +109,8 @@ async function answer(
       () => attempt(tool, contextFor(ctx), given, sentAt),
       {
         late: () => no(STILL_BUSY),
-        changed: ({ outcome }) => outcome === "OK",
+        // One that broke off may have changed something too.
+        changed: ({ outcome, result }) => outcome === "OK" || isUnsure(result),
       },
     );
   } catch (error) {

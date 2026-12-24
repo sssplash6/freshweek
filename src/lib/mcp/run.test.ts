@@ -544,12 +544,16 @@ describe("the repeat guard", () => {
 
   it("still knows the first one after a forced second one failed", async () => {
     const m = await aPerson();
-    for (const fails of [
-      async () => refused("The month is closed."),
-      async () => {
-        throw new Error("boom");
-      },
-    ]) {
+    // After one that broke off nobody knows how it stands, so that is not called done.
+    for (const [fails, words] of [
+      [async () => refused("The month is closed."), "not done twice"],
+      [
+        async () => {
+          throw new Error("boom");
+        },
+        "Not done now.",
+      ],
+    ] as const) {
       await prisma.mcpAnswer.deleteMany();
       const run = vi
         .fn<() => Promise<ToolResult>>()
@@ -560,7 +564,7 @@ describe("the repeat guard", () => {
         (await callTool(m, tool(run), { allow_repeat: true })).isError,
       ).toBe(true);
       const again = wordsOf(await callTool(m, tool(run)));
-      expect(again).toContain("not done twice");
+      expect(again).toContain(words);
       expect(again).toContain("Done, the first.");
       expect(run).toHaveBeenCalledTimes(2);
     }
@@ -999,6 +1003,28 @@ describe("a call sent again after something else was changed", () => {
         wordsOf(await callTool(m, set, { note: "a", allow_repeat: true })),
       ).toBe("It is a.");
       expect(state.note).toBe("a");
+    }
+  });
+
+  it("is never reported as done when what came between broke off, and may have undone it", async () => {
+    for (const idempotent of [true, false]) {
+      const m = await aPerson();
+      const { state, set } = setting();
+      const undo = {
+        ...tool(
+          async (): Promise<ToolResult> => {
+            state.note = "b";
+            throw new Error("boom");
+          },
+          { idempotent },
+        ),
+        name: "undo_it",
+      };
+      await callTool(m, set, { note: "a" });
+      await callTool(m, undo);
+      const back = await callTool(m, set, { note: "a" });
+      expect([back.isError, state.note]).toEqual([true, "b"]);
+      expect(wordsOf(back)).toContain("Not done now.");
     }
   });
 
