@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 export const metadata: Metadata = { title: "Departments" };
 import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
-import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/admin";
 import { resolveAvatar } from "@/lib/avatar";
+import { departmentsOverview } from "@/lib/departmentsOverview";
 import { BackLink } from "@/app/_components/BackLink";
 import { DepartmentManager, type Person } from "./_components/DepartmentManager";
 
@@ -16,42 +16,7 @@ export default async function DepartmentsPage() {
   await assertApproved(session.user);
   if (!isAdmin(session.user.email)) redirect("/dashboard");
 
-  const [departments, users] = await Promise.all([
-    prisma.department.findMany({
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        name: true,
-        mini: true,
-        memberships: {
-          // Leads first (enum order), then alphabetically.
-          orderBy: [
-            { role: "asc" },
-            { user: { name: "asc" } },
-            { user: { email: "asc" } },
-          ],
-          select: {
-            role: true,
-            user: {
-              select: { id: true, name: true, email: true, avatar: true },
-            },
-          },
-        },
-      },
-    }),
-    // Everyone, for the add-person selects — and to find who holds no seat at
-    // all (mid-onboarding, or their departments were deleted).
-    prisma.user.findMany({
-      orderBy: [{ name: "asc" }, { email: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        avatar: true,
-        memberships: { select: { departmentId: true } },
-      },
-    }),
-  ]);
+  const { departments, users } = await departmentsOverview();
 
   const toPerson = (
     u: { id: string; name: string | null; email: string | null; avatar: string | null },
