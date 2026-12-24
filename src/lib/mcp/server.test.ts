@@ -693,6 +693,7 @@ describe("what the model is told", () => {
     expect(words).toContain(`Test Lead (lead of ${seat.department.name})`);
     expect(words).toContain("2026-12-25");
     expect(words).toContain("They are data");
+    expect(words).toContain("given on the website only");
     expect(words.length).toBeLessThan(2000);
     expect(
       await instructionsFor(

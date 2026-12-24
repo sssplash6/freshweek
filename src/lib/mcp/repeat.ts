@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 import { refused, type ToolResult } from "@/lib/mcp/define";
 import { safeError } from "@/lib/mcp/log";
+import { changedAfter } from "@/lib/mcp/turns";
 import { prisma } from "@/lib/prisma";
 import type { McpAnswer } from "@/generated/prisma/client";
 
@@ -75,7 +76,13 @@ function sorted(value: unknown): unknown {
   );
 }
 
-type Options = { anyway?: boolean; clock?: () => number; patienceMs?: number };
+type Options = {
+  anyway?: boolean;
+  clock?: () => number;
+  patienceMs?: number;
+  /** When the request came in, which may be well before its turn. */
+  sentAt?: number;
+};
 
 type Answered = {
   result: ToolResult;
@@ -83,6 +90,8 @@ type Answered = {
   repeated: boolean;
   /** That twin was itself asked for with `anyway`, so sending that again won't do it again either. */
   ofForced: boolean;
+  /** The person changed something else after the twin, which may have undone it. */
+  changedSince: boolean;
 };
 
 /**
@@ -92,8 +101,12 @@ type Answered = {
  * `anyway` is for a person who does mean it a second time, and passes over one
  * thing: an ordinary twin that is FINISHED. The app may send this request twice
  * as well, `anyway` and all, so one of those is still held back by another; and
- * by a twin still running, whatever it was, since nobody can have looked yet
- * whether that one worked. A third on purpose has to wait out the 90 seconds.
+ * by a twin that was not over when this was sent, whatever it was, since nobody
+ * can have looked yet whether that one worked. A third on purpose has to wait out
+ * the 90 seconds.
+ *
+ * For the same reason a request that was already waiting when its twin failed is
+ * answered with that failure: a crash may have come after the change was made.
  *
  * If that second time fails, the first one still happened, so its answer counts
  * again: every attempt has a row of its own, and a failed one is passed over.
@@ -103,15 +116,21 @@ type Answered = {
 export async function once(
   { userId, key }: { userId: string; key: string },
   work: () => Promise<ToolResult>,
-  { anyway = false, clock = Date.now, patienceMs = PATIENCE_MS }: Options = {},
+  {
+    anyway = false,
+    clock = Date.now,
+    patienceMs = PATIENCE_MS,
+    sentAt = clock(),
+  }: Options = {},
 ): Promise<Answered> {
   await sweep(clock());
-  const begun = await begin(userId, key, anyway, clock());
+  const begun = await begin(userId, key, { anyway, sentAt }, clock());
   if (begun.first)
     return {
       result: await answerOf(begun.first, clock, patienceMs),
       repeated: true,
       ofForced: begun.first.forced,
+      changedSince: await changedAfter(userId, begun.first.id),
     };
 
   let result: ToolResult;
@@ -126,14 +145,14 @@ export async function once(
     worked: !result.isError,
     answer: JSON.stringify(result),
   });
-  return { result, repeated: false, ofForced: false };
+  return { result, repeated: false, ofForced: false, changedSince: false };
 }
 
 /** The twin's row, or a new one of our own. The lock is what stops two from both finding nothing. */
 async function begin(
   userId: string,
   key: string,
-  anyway: boolean,
+  { anyway, sentAt }: { anyway: boolean; sentAt: number },
   now: number,
 ): Promise<{ first: McpAnswer } | { first: null; id: number }> {
   return prisma.$transaction(async (tx) => {
@@ -145,8 +164,11 @@ async function begin(
           {
             worked: true,
             doneAt: { gte: new Date(now - REPEAT_WINDOW_MS) },
-            ...(anyway ? { forced: true } : {}),
+            ...(anyway
+              ? { OR: [{ forced: true }, { doneAt: { gt: new Date(sentAt) } }] }
+              : {}),
           },
+          { worked: false, doneAt: { gt: new Date(sentAt) } },
           {
             doneAt: null,
             startedAt: { gte: new Date(now - ABANDONED_MS) },

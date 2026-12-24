@@ -17,6 +17,7 @@ export const PURPOSES = [
   "report",
   "meeting",
   "marketing",
+  "department",
 ] as const;
 
 export type Purpose = (typeof PURPOSES)[number];
@@ -62,6 +63,12 @@ export async function offeredFor(
     case "marketing":
       if (!(await facts.isMarketing())) return null;
       return onlyThese((await marketingMembers()).map((one) => one.id));
+
+    // The panel offers whoever leads one everybody who has been let in.
+    case "department":
+      return facts.isAdmin || (await facts.leadOf()).length > 0
+        ? { approvedAt: { not: null } }
+        : null;
   }
 }
 

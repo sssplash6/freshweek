@@ -25,6 +25,7 @@ import {
   siteUrl,
   type AnyTool,
 } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { prisma } from "@/lib/prisma";
 import {
   normalizeInstagram,
@@ -119,6 +120,7 @@ const updateProfileTool = defineTool({
   description:
     "Changes the signed-in person's own name, work phone, Telegram, birthday, LinkedIn or Instagram. What is left out stays as it is. Everybody approved sees all of these on the Team page but the year of birth. The email is their sign-in and can't be changed; departments have their own tools. Nobody is told.",
   group: "profile",
+  keywords: "change phone number name birthday telegram",
   kind: "write",
   idempotent: true,
   input: z
@@ -162,23 +164,22 @@ const updateProfileTool = defineTool({
           ? me.instagram
           : input.instagram && normalizeInstagram(input.instagram),
     };
-    const changed = (
-      [
-        ["name", next.name !== me.name],
-        ["work phone", next.workPhone !== me.workPhone],
-        ["Telegram", next.telegramUsername !== me.telegramUsername],
-        ["birthday", next.birthday !== (me.birthday && toYmd(me.birthday))],
-        ["LinkedIn", (next.linkedin || null) !== me.linkedin],
-        ["Instagram", (next.instagram || null) !== me.instagram],
-      ] as const
-    )
-      .filter(([, is]) => is)
-      .map(([what]) => what);
-    if (changed.length === 0)
+    const lines = whatChanged([
+      ["Name", me.name, next.name],
+      ["Work phone", me.workPhone, next.workPhone],
+      ["Telegram", me.telegramUsername, next.telegramUsername],
+      ["Birthday", me.birthday && toYmd(me.birthday), next.birthday],
+      ["LinkedIn", me.linkedin, next.linkedin],
+      ["Instagram", me.instagram, next.instagram],
+    ]);
+    if (lines.length === 0)
       return done("Nothing to change: the profile is like that already.");
-    return fromActionState(
-      await updateProfile({ error: null, saved: false }, formOf(next)),
-      `Saved: ${changed.join(", ")}.`,
+    return withLines(
+      await fromActionState(
+        await updateProfile({ error: null, saved: false }, formOf(next)),
+        "Saved your profile.",
+      ),
+      lines,
     );
   },
 });
@@ -213,6 +214,7 @@ const setAnimal = defineTool({
   description:
     "Changes the animal the signed-in person wears across the site. It must be one from list_animals: the one they give up is free for others to take from then on. Nobody is told.",
   group: "profile",
+  keywords: "avatar picture",
   kind: "write",
   idempotent: true,
   input: z
@@ -269,6 +271,14 @@ const listDepartments = defineTool({
 
 const departmentId = id("The department, from list_departments.");
 
+/** Not every department has a lead to hear of who comes and goes. */
+const leadsTold = async (departmentId: string, me: string) =>
+  (await prisma.departmentMembership.count({
+    where: { departmentId, role: "LEAD", userId: { not: me } },
+  })) > 0
+    ? "Its leads were told."
+    : "It has no lead, so nobody was told.";
+
 const joinDepartmentTool = defineTool({
   name: "join_department",
   title: "Join a department",
@@ -276,6 +286,7 @@ const joinDepartmentTool = defineTool({
     "Puts the signed-in person in a department as a member, at once and without anybody's approval. It opens what that department sees, its guides for one, and its leads are notified. In a mini department that has no lead yet, whoever joins first becomes the lead. leave_department undoes a member's seat, not a lead's.",
   group: "profile",
   // It hands out access, and sometimes a seat only an admin can take back.
+  keywords: "team",
   kind: "destructive",
   idempotent: true,
   input: z.object({ department_id: departmentId }).strict(),
@@ -301,7 +312,7 @@ const joinDepartmentTool = defineTool({
         return done(
           now?.role === "LEAD"
             ? `You joined ${name} and lead it: it is a mini department and had no lead. That carries no meeting or weekly duties. Only an admin can hand the seat to somebody else.`
-            : `You joined ${name} as a member. Its leads were told.`,
+            : `You joined ${name} as a member. ${await leadsTold(department_id, user.id)}`,
         );
       },
     });
@@ -314,11 +325,12 @@ const leaveDepartmentTool = defineTool({
   description:
     "Takes the signed-in person out of a department they are a member of, and notifies its leads. They lose what only that department sees. Refused for a department they lead, which only an admin can change, and for the last one they have.",
   group: "profile",
+  keywords: "quit team",
   kind: "destructive",
   idempotent: true,
   input: z.object({ department_id: departmentId }).strict(),
   available: everyone,
-  run: async ({ facts }, { department_id }) => {
+  run: async ({ user, facts }, { department_id }) => {
     const seat = (await facts.memberships()).find(
       (one) => one.departmentId === department_id,
     );
@@ -329,7 +341,10 @@ const leaveDepartmentTool = defineTool({
         "You lead this department — ask an admin to hand the lead role over first.",
         "You need at least one department — join another first.",
       ],
-      worked: `You left ${seat.name}. Its leads were told.`,
+      worked: async () =>
+        done(
+          `You left ${seat.name}. ${await leadsTold(department_id, user.id)}`,
+        ),
     });
   },
 });
@@ -391,8 +406,33 @@ const completeOnboarding = defineTool({
     });
     return actionRedirect(() => completeProfile({ error: null }, form), {
       to: "/dashboard",
-      worked: () =>
-        done("The profile is finished, and the rest of FreshWeek is open."),
+      worked: async () => {
+        const had = new Set(seats.map((seat) => seat.departmentId));
+        const now = await prisma.departmentMembership.findMany({
+          where: { userId: user.id },
+          orderBy: { department: { name: "asc" } },
+          select: {
+            departmentId: true,
+            role: true,
+            department: { select: { name: true } },
+          },
+        });
+        const joined = now.filter((seat) => !had.has(seat.departmentId));
+        const names = (which: typeof now) =>
+          which.map((seat) => seat.department.name).join(" and ");
+        const led = joined.filter((seat) => seat.role === "LEAD");
+        return done(
+          [
+            "The profile is finished, and the rest of FreshWeek is open.",
+            ...(joined.length > 0 ? [`You joined ${names(joined)}.`] : []),
+            ...(led.length > 0
+              ? [
+                  `You lead ${names(led)}: it had no lead, and only an admin can hand that seat to somebody else.`,
+                ]
+              : []),
+          ].join(" "),
+        );
+      },
     });
   },
 });

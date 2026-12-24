@@ -9,7 +9,6 @@ import {
 } from "@/app/marketing/actions";
 import { canPostFrom } from "@/lib/contentPlan";
 import {
-  isPostPlatform,
   MAX_POST_CAPTION,
   MAX_POST_TITLE,
   POST_PLATFORMS,
@@ -25,15 +24,18 @@ import {
   type AnyTool,
   type ToolResult,
 } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import {
   asStored,
   clearable,
   isEmpty,
   moment,
+  NOTHING_NEW,
   orStored,
   planLink,
   planTime,
   program,
+  whenWords,
   worksInPlan,
 } from "@/lib/mcp/tools/marketing/fields";
 import { prisma } from "@/lib/prisma";
@@ -78,6 +80,7 @@ const scheduleAPost = defineTool({
   description:
     "Puts a post on the content plan's posting calendar. It is an entry in the plan only: nothing is ever published on a social network from here. Nobody is told.",
   group: "marketing",
+  keywords: "publish instagram telegram plan",
   kind: "write",
   input: z
     .object({
@@ -165,16 +168,43 @@ const updateAPost = defineTool({
     if (isEmpty(given)) return refused("Say what to change.");
     const wrong = await wrongShoot(given.shoot_id, now.shootId);
     if (wrong) return wrong;
-    return fromActionState(
-      await updatePost(post_id, {
-        title: given.title ?? now.title,
-        ...moment(now.publishAt, given),
-        platforms: given.platforms ?? now.platforms.filter(isPostPlatform),
-        caption: orStored(given.caption, now.caption),
-        shootId: orStored(given.shoot_id, now.shootId),
-        program: orStored(given.program, now.program),
-      }),
-      "The post was saved.",
+    const next = {
+      title: given.title ? asStored(given.title) : now.title,
+      ...moment(now.publishAt, given),
+      // In the order the action keeps them in.
+      platforms: POST_PLATFORMS.filter((one) =>
+        (given.platforms ?? now.platforms).includes(one),
+      ),
+      caption: orStored(given.caption, now.caption) || null,
+      shootId: orStored(given.shoot_id, now.shootId),
+      program: orStored(given.program, now.program),
+    };
+    const shoots = await prisma.contentShoot.findMany({
+      where: {
+        id: {
+          in: [now.shootId, next.shootId].filter((one) => one !== null),
+        },
+      },
+      select: { id: true, title: true },
+    });
+    const shootOf = (one: string | null) =>
+      one && (shoots.find(({ id }) => id === one)?.title ?? one);
+    const lines = whatChanged([
+      ["Title", now.title, next.title],
+      ["When", whenWords(moment(now.publishAt, {})), whenWords(next)],
+      ["Channels", now.platforms.join(", "), next.platforms.join(", ")],
+      ["Caption", now.caption, next.caption],
+      ["Shoot", shootOf(now.shootId), shootOf(next.shootId)],
+      ["Program", now.program, next.program],
+    ]);
+    if (lines.length === 0 && next.shootId === now.shootId)
+      return done(NOTHING_NEW);
+    return withLines(
+      await fromActionState(
+        await updatePost(post_id, next),
+        `Saved the post “${next.title}”.`,
+      ),
+      lines,
     );
   },
 });
@@ -185,6 +215,7 @@ const setPublished = defineTool({
   description:
     "Records on the content plan that a post is out, with the link to it, or takes that mark back. With published true on one already marked, it changes the link and keeps the time. With false, the post returns to the calendar and its link is dropped. Nothing is published or taken down on a social network, and nobody is told.",
   group: "marketing",
+  keywords: "publish posted instagram",
   kind: "write",
   idempotent: true,
   input: z
@@ -202,17 +233,21 @@ const setPublished = defineTool({
   run: async (_ctx, { post_id, published, post_url }) => {
     const now = await prisma.contentPost.findUnique({
       where: { id: post_id },
-      select: { publishedAt: true, postUrl: true },
+      select: { title: true, publishedAt: true, postUrl: true },
     });
     if (!now) return refused(NOT_FOUND, "post_id");
-    if (published && now.publishedAt && post_url === undefined)
+    const postUrl = orStored(post_url, now.postUrl);
+    if (published && now.publishedAt && postUrl === now.postUrl)
       return done("It was already marked published, so nothing changed.");
     if (published)
-      return fromActionState(
-        await markPostPublished(post_id, {
-          postUrl: orStored(post_url, now.postUrl),
-        }),
-        now.publishedAt ? "The link was saved." : "Marked published.",
+      return withLines(
+        await fromActionState(
+          await markPostPublished(post_id, { postUrl }),
+          now.publishedAt
+            ? `Saved the link of “${now.title}”.`
+            : `Marked “${now.title}” published.`,
+        ),
+        whatChanged([["Link", now.postUrl, postUrl]]),
       );
     if (post_url)
       return refused("A link goes only with published true.", "post_url");
@@ -220,7 +255,7 @@ const setPublished = defineTool({
       return done("It wasn't marked published, so nothing changed.");
     return fromActionState(
       await unpublishPost(post_id),
-      "The mark was taken off, and the link with it. The post is back on the calendar.",
+      `“${now.title}” is no longer marked published, and is back on the calendar.${now.postUrl ? ` Its link was dropped: ${now.postUrl}` : ""}`,
     );
   },
 });

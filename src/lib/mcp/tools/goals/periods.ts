@@ -45,6 +45,7 @@ const submitGoals = defineTool({
   description:
     "Submits the signed-in person's goals for their current week or month: they are confirmed and locked, and reopen_goals opens them again. Only the first time counts as when they were submitted. For a department lead's week that time is judged against the Sunday deadline and decides the fine. It submits the week they are in: for next week's goals, start that week first. Months have no deadline.",
   group: "goals",
+  keywords: "send weekly goals plan report",
   kind: "write",
   idempotent: true,
   input: z.object({ scope }).strict(),
@@ -170,6 +171,7 @@ const startNewWeekTool = defineTool({
   description:
     "Closes the signed-in person's current week for good and opens the next one. It can't be undone. Every goal below 100% needs a reason, and only goals listed in carry_over are copied, with their subtasks. Allowed from Friday noon. The new week's goals still have to be submitted. Look at preview_start_new_period first, and settle the reasons and the carry-over with the person.",
   group: "goals",
+  keywords: "close finish week",
   kind: "destructive",
   input: z
     .object({
@@ -225,6 +227,14 @@ const startNewWeekTool = defineTool({
     const start = input.start_date ?? first;
     if (start > first)
       return refused(`It can't be later than ${first}.`, "start_date");
+    // Nobody sees a calendar here, so this early a day is most likely a slip,
+    // and the week can't be moved once it is open.
+    const closes = toYmd(week.startDate);
+    if (start < closes)
+      return refused(
+        `That is before the week being closed began (${closes}). Leave it out for ${first}. If it really is meant, the person picks it on the website.`,
+        "start_date",
+      );
 
     const wanted = new Map(
       input.carry_over.map((one) => [one.goal_id, one.deadline ?? last]),
@@ -273,6 +283,7 @@ const startNewMonthTool = defineTool({
   description:
     "Closes the signed-in person's current month for good and opens the calendar month after it, already submitted, with one first goal in it. It can't be undone. Every goal below 100% needs a reason. Nothing is carried over. The website does not stop anybody from closing a month early, so check dates_are_over in preview_start_new_period, and settle the reasons and the first goal with the person.",
   group: "goals",
+  keywords: "close finish month",
   kind: "destructive",
   input: z
     .object({
@@ -306,6 +317,7 @@ const startNewMonthTool = defineTool({
     );
     const wrong = checked(month, month_id, "month", incompleteGoals, reasons);
     if (wrong) return wrong;
+    const early = month.endDate.getTime() > Date.now();
     return fromThrowing(
       () =>
         startNewMonth(reasonsFor(reasons), {
@@ -318,7 +330,7 @@ const startNewMonthTool = defineTool({
         worked: async () => {
           const next = await currentPeriod(user.id, "month");
           return done(
-            `Closed ${periodWords(month, "month")} and started ${periodWords(next, "month")}, already submitted. To add more goals to it, use reopen_goals with scope month.`,
+            `Closed ${periodWords(month, "month")}${early ? `, before it ended on ${toYmd(month.endDate)},` : ""} and started ${periodWords(next, "month")}, already submitted. To add more goals to it, use reopen_goals with scope month.`,
             {
               month_id: next.id,
               ...datesOf(next, "month"),

@@ -249,6 +249,59 @@ describe("submit_pay_request", () => {
     expect((await mine(member)).expenses.map((e) => e.label)).toEqual(["Taxi"]);
   });
 
+  it("says what the request was, and that its approval is lost", async () => {
+    const { member, lead } = await team();
+    await callTool(member, "submit_pay_request", { salary_usd: 1000, ...cash });
+    const { id } = await mine(member);
+    await callTool(lead, "approve_pay_request", { request_id: id });
+    const edited = await callTool(member, "submit_pay_request", {
+      replace_request_id: id,
+      salary_usd: 1200,
+    });
+    const words = wordsOf(edited);
+    expect(words).toContain("$1,200 net");
+    expect(words).toContain("It was $1,000 net before");
+    expect(words).toContain("The approval for the whole request is lost");
+    expect(words).toContain("Lena Lead was notified");
+  });
+
+  it("claims to have told nobody when it waits for the person's own approval", async () => {
+    const { lead } = await team();
+    const words = wordsOf(
+      await callTool(lead, "submit_pay_request", { salary_usd: 1000, ...cash }),
+    );
+    expect(words).toContain(
+      "It waits for approval by you. Nobody else was told.",
+    );
+    expect(words).toContain("approve_pay_request");
+    expect(
+      await prisma.notification.count({
+        where: { message: { contains: "Needs your approval" } },
+      }),
+    ).toBe(0);
+  });
+
+  it("says that payout details don't go along to a way that needs none", async () => {
+    const { member } = await team();
+    await callTool(member, "submit_pay_request", { salary_usd: 700, ...cash });
+    const { id } = await mine(member);
+    await prisma.payrollSubmission.update({
+      where: { id },
+      data: {
+        paymentMethod: "PAYME",
+        paymentDetails: { cardNumber: "8600 1234 5678 9012" },
+      },
+    });
+    const words = wordsOf(
+      await callTool(member, "submit_pay_request", {
+        replace_request_id: id,
+        ...cash,
+      }),
+    );
+    expect(words).toMatch(/payout details for .* don't go along/);
+    expect(words).not.toMatch(/8600|9012/);
+  });
+
   it("keeps the payout details on file when it rewrites", async () => {
     const { member } = await team();
     await callTool(member, "submit_pay_request", { salary_usd: 700, ...cash });

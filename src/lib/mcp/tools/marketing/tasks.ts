@@ -19,10 +19,14 @@ import {
   refused,
   type AnyTool,
 } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import {
   asStored,
   clearable,
   isEmpty,
+  namesFor,
+  NOTHING_NEW,
+  notified,
   orStored,
   program,
   worksInPlan,
@@ -90,6 +94,8 @@ const updateATask = defineTool({
     "Changes a task on the content plan. A field left out stays as it is. Only for whoever set it, Marketing's lead and admins. Whoever has it is notified of every change, and somebody it is taken from too.",
   group: "marketing",
   kind: "write",
+  // What is so already is not saved again, so asking twice tells nobody twice.
+  idempotent: true,
   input: z
     .object({
       task_id: taskId,
@@ -106,7 +112,7 @@ const updateATask = defineTool({
     })
     .strict(),
   available: worksInPlan,
-  run: async (_ctx, { task_id, ...given }) => {
+  run: async ({ user }, { task_id, ...given }) => {
     const now = await prisma.marketingTask.findUnique({
       where: { id: task_id },
       select: {
@@ -119,15 +125,29 @@ const updateATask = defineTool({
     });
     if (!now) return refused(NOT_FOUND, "task_id");
     if (isEmpty(given)) return refused("Say what to change.");
-    return fromActionState(
-      await updateTask(task_id, {
-        title: given.title ?? now.title,
-        note: orStored(given.note, now.note),
-        dueOn: orStored(given.due, now.dueOn && toYmd(now.dueOn)),
-        assigneeId: given.assignee_id ?? now.assigneeId,
-        program: orStored(given.program, now.program),
-      }),
-      "The task was saved.",
+    const next = {
+      title: given.title ? asStored(given.title) : now.title,
+      note: orStored(given.note, now.note) || null,
+      dueOn: orStored(given.due, now.dueOn && toYmd(now.dueOn)),
+      assigneeId: given.assignee_id ?? now.assigneeId,
+      program: orStored(given.program, now.program),
+    };
+    const name = await namesFor([now.assigneeId, next.assigneeId]);
+    const lines = whatChanged([
+      ["Title", now.title, next.title],
+      ["Who has it", name(now.assigneeId), name(next.assigneeId)],
+      ["Due", now.dueOn && toYmd(now.dueOn), next.dueOn],
+      ["Note", now.note, next.note],
+      ["Program", now.program, next.program],
+    ]);
+    if (lines.length === 0 && next.assigneeId === now.assigneeId)
+      return done(NOTHING_NEW);
+    return withLines(
+      await fromActionState(
+        await updateTask(task_id, next),
+        `Saved the task “${next.title}”. ${notified(user.id, name, [next.assigneeId, now.assigneeId])}`,
+      ),
+      lines,
     );
   },
 });
@@ -164,7 +184,7 @@ const setProgress = defineTool({
     const read = () =>
       prisma.marketingTask.findUnique({
         where: { id: task_id },
-        select: { completedAt: true, percent: true },
+        select: { title: true, completedAt: true, percent: true },
       });
     const now = await read();
     if (!now) return refused(NOT_FOUND, "task_id");
@@ -181,8 +201,8 @@ const setProgress = defineTool({
         const after = await read();
         return done(
           after?.completedAt
-            ? "The task is done."
-            : `The task is open, at ${after?.percent} percent.`,
+            ? `“${now.title}” is done.`
+            : `“${now.title}” is open, at ${after?.percent} percent. It was at ${now.percent}.`,
         );
       },
     );
@@ -198,15 +218,16 @@ const deleteATask = defineTool({
   kind: "destructive",
   input: z.object({ task_id: taskId }).strict(),
   available: worksInPlan,
-  run: async (_ctx, { task_id }) => {
+  run: async ({ user }, { task_id }) => {
     const now = await prisma.marketingTask.findUnique({
       where: { id: task_id },
-      select: { title: true },
+      select: { title: true, assigneeId: true },
     });
     if (!now) return refused(NOT_FOUND, "task_id");
+    const name = await namesFor([now.assigneeId]);
     return fromActionState(
       await deleteTask(task_id),
-      `Took back the task “${now.title}”.`,
+      `Took back the task “${now.title}”. ${notified(user.id, name, [now.assigneeId])}`,
     );
   },
 });

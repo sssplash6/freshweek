@@ -397,6 +397,106 @@ describe("the ledger and its settlements", () => {
   });
 });
 
+describe("two admins at one person's fines at the same moment", () => {
+  it("each undo their own settlement, and all of it is owed again", async () => {
+    const [one, two] = [await anAdmin("One"), await anAdmin("Two")];
+    const { member } = await aTeam();
+    const fine = await fined(member.id, 40);
+    const batches: string[] = [];
+    for (const boss of [one, two]) {
+      const { structuredContent } = await callTool(boss, "settle_fines", {
+        fine_id: fine.id,
+        amount_usd: 10,
+      });
+      batches.push((structuredContent as { batch_id: string }).batch_id);
+    }
+    expect((await penalty(fine.id))?.paidAmount).toBe(20);
+    const undone = await Promise.all([
+      callTool(one, "undo_settlement", { batch_id: batches[0] }),
+      callTool(two, "undo_settlement", { batch_id: batches[1] }),
+    ]);
+    expect(undone.map((result) => result.isError)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect((await penalty(fine.id))?.paidAmount).toBe(0);
+    expect(await prisma.finePayment.count()).toBe(0);
+  });
+
+  it("don't both say they undid or cancelled the same one", async () => {
+    const [one, two] = [await anAdmin("One"), await anAdmin("Two")];
+    const { member } = await aTeam();
+    const fine = await fined(member.id, 40);
+    const { structuredContent } = await callTool(one, "settle_fines", {
+      person_id: member.id,
+      amount_usd: 10,
+    });
+    const { batch_id } = structuredContent as { batch_id: string };
+    for (const [tool, args] of [
+      ["undo_settlement", { batch_id }],
+      ["delete_fine", { fine_id: fine.id }],
+    ] as const) {
+      const both = await Promise.all([
+        callTool(one, tool, args),
+        callTool(two, tool, args),
+      ]);
+      expect(
+        both.filter((result) => result.isError),
+        tool,
+      ).toHaveLength(1);
+    }
+    expect(
+      (await noticesOf(member.id)).filter((n) => /cancelled/.test(n)),
+    ).toHaveLength(1);
+  });
+
+  it("record no more than is owed between them", async () => {
+    const [one, two] = [await anAdmin("One"), await anAdmin("Two")];
+    const { member } = await aTeam();
+    await fined(member.id, 30);
+    const both = await Promise.all(
+      [one, two].map((boss) =>
+        callTool(boss, "settle_fines", {
+          person_id: member.id,
+          amount_usd: 20,
+        }),
+      ),
+    );
+    expect(both.map(wordsOf).sort()).toEqual([
+      expect.stringContaining("Recorded $20 USD"),
+      "amount_usd: Only $10 USD is owed, so no more can be settled.",
+    ]);
+    const { _sum } = await prisma.finePayment.aggregate({
+      _sum: { amount: true },
+    });
+    expect(_sum.amount).toBe(20);
+  });
+});
+
+describe("several fines and bonuses in one go", () => {
+  it("each come back with their own id", async () => {
+    const { lead, member } = await aTeam();
+    const answers = await Promise.all(
+      [5, 6, 7].flatMap((amount_usd) =>
+        ["add_fine", "add_bonus"].map((tool) =>
+          callTool(lead, tool, { person_id: member.id, amount_usd }),
+        ),
+      ),
+    );
+    for (const { structuredContent } of answers) {
+      const { fine_id, bonus_id, amount_usd } = structuredContent as {
+        fine_id?: string;
+        bonus_id?: string;
+        amount_usd: number;
+      };
+      const row = fine_id
+        ? await penalty(fine_id)
+        : await prisma.bonus.findUnique({ where: { id: bonus_id } });
+      expect(row?.amount).toBe(amount_usd);
+    }
+  });
+});
+
 describe("delete_fine", () => {
   it("cancels one, and waives an automatic one for good", async () => {
     const boss = await anAdmin();

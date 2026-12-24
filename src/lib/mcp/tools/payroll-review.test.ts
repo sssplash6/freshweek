@@ -306,6 +306,27 @@ describe("a lead's decision", () => {
     expect((await requestOf(c.member)).status).toBe("SUBMITTED");
   });
 
+  it("never crosses one sent at the same moment by another lead", async () => {
+    const c = await company();
+    const second = await aPerson({
+      name: "Lola Lead",
+      role: "LEAD",
+      departmentId: c.research.id,
+    });
+    const id = await filed(c.member);
+    const [approved, back] = await Promise.all([
+      callTool(c.lead, "approve_pay_request", { request_id: id }),
+      callTool(second, "send_back_pay_request", {
+        request_id: id,
+        note: "Fix it",
+      }),
+    ]);
+    // Whichever came first, the other is told what stands and not that it worked.
+    expect([approved, back].filter((one) => one.isError)).toHaveLength(1);
+    const { status } = await requestOf(c.member);
+    expect(status === "SUBMITTED").toBe(!approved.isError);
+  });
+
   it("sends it back with the note", async () => {
     const c = await company();
     const id = await filed(c.member);
@@ -480,6 +501,42 @@ describe("confirm_payments", () => {
     ).toBe(true);
   });
 
+  it("counts for a lead what they paid, and not what another lead paid beside them", async () => {
+    const c = await company();
+    const id = await inTwo(c);
+    await callTool(c.lead, "approve_pay_request", { request_id: id });
+    await callTool(c.otherLead, "approve_pay_request", { request_id: id });
+    const both = await Promise.all(
+      [c.lead, c.otherLead].map((who) =>
+        callTool(who, "confirm_payments", { request_ids: [id] }),
+      ),
+    );
+    expect(
+      both.map((one) => body<{ paid: object[] }>(one).paid[0]),
+    ).toMatchObject([{ paid_usd: 400 }, { paid_usd: 600 }]);
+    for (const [who, words] of [
+      [c.lead, "Research $400"],
+      [c.otherLead, "Admissions $600"],
+    ] as const)
+      expect(
+        wordsOf(await callTool(who, "undo_payment", { request_id: id })),
+      ).toMatch(`Undone for ${words}: `);
+  });
+
+  it("names each person, month and amount, and who can take it back", async () => {
+    const c = await company();
+    const id = await filed(c.member);
+    await callTool(c.lead, "approve_pay_request", { request_id: id });
+    const paid = await callTool(c.finance, "confirm_payments", {
+      request_ids: [id],
+    });
+    expect(wordsOf(paid)).toContain("Mira Member, December 2026: $1,000");
+    expect(wordsOf(paid)).toMatch(/only that person's department lead/);
+    expect(paid.structuredContent).toMatchObject({
+      paid: [{ request_id: id, month: "2026-12", paid_usd: 1000 }],
+    });
+  });
+
   it("gives the fines back when it is undone", async () => {
     const c = await company();
     await prisma.penalty.create({ data: { userId: c.member.id, amount: 30 } });
@@ -617,6 +674,8 @@ describe("finance's own tools", () => {
       wise_fee: 1.1,
       amount_uzs: null,
     });
+    // What it wrote over is kept nowhere else.
+    expect(wordsOf(second)).toContain("UZS: 12000000 before, nothing now.");
     expect(second.structuredContent).toMatchObject({
       amount_uzs: null,
       amount_sgd: 8.29,

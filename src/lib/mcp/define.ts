@@ -25,6 +25,8 @@ export type ToolDef<I extends z.ZodObject = z.ZodObject> = {
   description: string;
   /** "goals" */
   group: string;
+  /** Words people ask for it by that are in none of the above: "salary". Only `find_tools` reads them. */
+  keywords?: string;
   kind: ToolKind;
   /** Writes only. Doing it twice is the same as once. False, the default, turns the repeat guard on. */
   idempotent?: boolean;
@@ -64,9 +66,24 @@ const text = (words: string): Content => ({ type: "text", text: words });
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** Tashkent is five hours ahead, and has no summer time (lib/dates.ts). */
+const TASHKENT_AHEAD_MS = 5 * 60 * 60 * 1000;
+
+/**
+ * A moment as the clock in Tashkent shows it: "2026-12-24T15:00+05:00". The
+ * instructions say every time is Tashkent's, and one written as "10:00Z" would be
+ * read out five hours early. An exact one (a version to send back) is text by then.
+ */
+function tashkent(this: unknown, key: string, value: unknown): unknown {
+  const raw: unknown = (this as Record<string, unknown>)[key];
+  if (!(raw instanceof Date) || Number.isNaN(raw.getTime())) return value;
+  const there = new Date(raw.getTime() + TASHKENT_AHEAD_MS);
+  return `${there.toISOString().slice(0, 16)}+05:00`;
+}
+
 /** What was asked for, as JSON. `note` is for the reader: "20 of 143. Ask again with offset 20." */
 export function data(value: unknown, note?: string): ToolResult {
-  const json = JSON.stringify(value) ?? "null";
+  const json = JSON.stringify(value, tashkent) ?? "null";
   // Read back, so both halves of the answer say the same: a Date is text in one
   // and must not be an object in the other.
   const plain: unknown = JSON.parse(json);
@@ -253,7 +270,7 @@ export async function actionRedirect(
   run: () => Promise<ActionState>,
   success: {
     to: string | readonly string[];
-    worked: (id: string | null) => ToolResult;
+    worked: (id: string | null) => ToolResult | Promise<ToolResult>;
   },
 ): Promise<ToolResult> {
   let state: ActionState;

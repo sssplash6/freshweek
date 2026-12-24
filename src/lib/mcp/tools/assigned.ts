@@ -7,7 +7,7 @@ import {
 } from "@/app/admin/actions";
 import { setAssignedTaskDone } from "@/app/dashboard/actions";
 import { tasksAssignedBy, tasksAssignedTo } from "@/lib/assignedTasks";
-import { toYmd } from "@/lib/dates";
+import { fromYmd, toYmd } from "@/lib/dates";
 import {
   data,
   day,
@@ -21,6 +21,7 @@ import {
   refused,
   type AnyTool,
 } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { nameOf, namesOf, pick } from "@/lib/mcp/tools/people/who";
 import { prisma } from "@/lib/prisma";
 import type { AssignScope } from "@/generated/prisma/enums";
@@ -103,13 +104,18 @@ const listAssignedTasks = defineTool({
   },
 });
 
+/** How many new tasks an answer gives the ids of. */
+const MOST_NAMED = 60;
+
 const assignTasks = defineTool({
   name: "assign_tasks",
   title: "Assign tasks",
   description:
     "Assigns one or more tasks to one or more people: everybody named gets every title, with the same deadline, note and period. Admins may assign to anyone, a department lead to the members under them. Each person gets one notification. A lead can't delete a task afterwards, only edit it.",
   group: "assigned",
-  kind: "write",
+  keywords: "give someone a task goal",
+  // A lead can't take it back, and one call reaches as many people as it names.
+  kind: "destructive",
   input: z
     .object({
       person_ids: z
@@ -153,14 +159,17 @@ const assignTasks = defineTool({
               assignedById: ctx.user.id,
               userId: { in: ids },
               title: { in: titles },
+              scope: SCOPE[period],
+              note: note || null,
+              deadline: deadline ? fromYmd(deadline) : null,
             },
             orderBy: { createdAt: "desc" },
             take: count,
             select: { id: true, userId: true, title: true },
           });
           return done(
-            `Assigned ${what} to ${namesOf(people)}${deadline ? `, due ${deadline}` : ""}. ${people.length === 1 ? "They were" : "Each of them was"} notified.`,
-            count <= 60
+            `Assigned ${what} to ${namesOf(people)}${deadline ? `, due ${deadline}` : ""}${ids.length > 1 ? `: ${count} tasks in all` : ""}. ${people.length === 1 ? "They were" : "Each of them was"} notified.${count > MOST_NAMED ? " list_assigned_tasks with direction by_me has their ids." : ""}`,
+            count <= MOST_NAMED
               ? {
                   tasks: made.map((task) => ({
                     id: task.id,
@@ -239,10 +248,18 @@ const editTask = defineTool({
       {
         refusals: ["Task not found", "Not authorized"],
         worked: () =>
-          done(`Saved. ${nameOf(task.user)} was notified.`, {
-            task_id,
-            ...next,
-          }),
+          withLines(
+            done(
+              `Saved “${next.title}”, assigned to ${nameOf(task.user)}. They were notified.`,
+              { task_id, ...next },
+            ),
+            whatChanged([
+              ["Title", now.title, next.title],
+              ["Deadline", now.deadline, next.deadline],
+              ["Note", now.note, next.note],
+              ["Period", now.period, next.period],
+            ]),
+          ),
       },
     );
   },
@@ -255,7 +272,9 @@ const deleteTask = defineTool({
     "Deletes one assigned task from the person who has it, for good. Admins only: a lead can't delete a task they assigned. Nobody is told.",
   group: "assigned",
   kind: "destructive",
-  input: z.object({ task_id: id("The task.") }).strict(),
+  input: z
+    .object({ task_id: id("The task, from admin_list_assigned_tasks.") })
+    .strict(),
   available: ({ facts }) => facts.isAdmin,
   run: async (_ctx, { task_id }) => {
     const task = await prisma.assignedTask.findUnique({

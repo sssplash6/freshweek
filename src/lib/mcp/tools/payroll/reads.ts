@@ -125,7 +125,9 @@ const listPayRequests = defineTool({
   title: "List everybody's pay requests",
   description: `Everybody's pay requests for one month, for the people who review payroll: who, status, net in USD, how long it has waited, and what stands out. With the month's totals, money by way of payment, how many haven't filed, and other months with unpaid requests. get_pay_request opens one. ${upkeep}`,
   group: "payroll",
+  keywords: "salary salaries wages",
   kind: "read",
+  openWorld: true,
   input: z
     .object({
       month,
@@ -301,10 +303,11 @@ async function periodIdOf(
 const listNotFiled = defineTool({
   name: "list_not_filed",
   title: "Who hasn't filed",
-  description:
-    "Who has sent no pay request for a month: everybody's for the people who review payroll, their own team's for a department lead. While filing_closed is false they still can. Nobody is fined for it: what is unpaid goes on the next month's request.",
+  description: `Who has sent no pay request for a month: everybody's for the people who review payroll, their own team's for a department lead. While filing_closed is false they still can. Nobody is fined for it: what is unpaid goes on the next month's request. ${upkeep}`,
   group: "payroll",
+  keywords: "who has not submitted payroll salary",
   kind: "read",
+  openWorld: true,
   input: z.object({ month, ...paging(200, 100) }).strict(),
   available: async (ctx) => seesAll(ctx) || (await leads(ctx)),
   run: async (ctx, { month: key, ...page }) => {
@@ -402,10 +405,11 @@ const getTeamPayRequests = defineTool({
 const getPayoutSheet = defineTool({
   name: "get_payout_sheet",
   title: "The payout register",
-  description:
-    "A month's accounting register, for the people who review payroll: one line per request in the order filed, with USD salary, bonus, penalty and final amount, and the UZS, SGD and Wise fee that finance recorded (null: not recorded). format csv gives the whole month as the website's download. Lapsed requests are left out.",
+  description: `A month's accounting register, for the people who review payroll: one line per request in the order filed, with USD salary, bonus, penalty and final amount, and the UZS, SGD and Wise fee that finance recorded (null: not recorded). format csv gives the whole month as the website's download. Lapsed requests are left out. ${upkeep}`,
   group: "payroll",
+  keywords: "salaries to pay",
   kind: "read",
+  openWorld: true,
   input: z
     .object({
       month,
@@ -543,10 +547,10 @@ const sumsOf = (sums: Sums) => ({
 const getPayrollStats = defineTool({
   name: "get_payroll_stats",
   title: "Payroll in numbers",
-  description:
-    "For the people who review payroll: a month's totals in USD beside the month before, the twelve months up to it, net by department, how people are paid, and how many filed. Requests still with a department lead are not counted here, although list_pay_requests counts them. Somebody in two departments counts in both.",
+  description: `For the people who review payroll: a month's totals in USD beside the month before, the twelve months up to it, net by department, how people are paid, and how many filed. Requests still with a department lead are not counted here, although list_pay_requests counts them. Somebody in two departments counts in both. ${upkeep}`,
   group: "payroll",
   kind: "read",
+  openWorld: true,
   input: z.object({ month, department }).strict(),
   available: seesAll,
   run: async (ctx, { month: key, department: dept }) => {

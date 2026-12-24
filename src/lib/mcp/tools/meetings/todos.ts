@@ -19,6 +19,7 @@ import {
   type ToolResult,
 } from "@/lib/mcp/define";
 import { manageableUserIds } from "@/lib/manage";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { openMeeting } from "@/lib/mcp/tools/meetings/open";
 import { meetingPeople } from "@/lib/meetingNotesJobs";
 import { prisma } from "@/lib/prisma";
@@ -34,6 +35,7 @@ type Todo = {
   title: string;
   due: Date | null;
   suggestedUserId: string | null;
+  suggestedUser: { name: string | null } | null;
 };
 
 /** The to-do, if its meeting is one this person may open and has its notes. */
@@ -51,6 +53,7 @@ async function openTodo(
       title: true,
       due: true,
       suggestedUserId: true,
+      suggestedUser: { select: { name: true } },
     },
   });
   if (!todo) return { refusal: refused(NOT_FOUND, "todo_id") };
@@ -135,19 +138,30 @@ const updateTodo = defineTool({
       return refused("Say what to change: title, due or owner_id.");
     const owner = given.owner_id ?? todo.suggestedUserId;
     // Somebody already named stays, whoever saves; a new name is one to assign to.
-    if (
-      owner &&
-      owner !== todo.suggestedUserId &&
-      !(await assignableName(user, owner))
-    )
+    const was = todo.suggestedUser?.name ?? null;
+    const name =
+      owner && owner !== todo.suggestedUserId
+        ? await assignableName(user, owner)
+        : was;
+    if (owner && owner !== todo.suggestedUserId && !name)
       return refused(NOT_YOUR_PEOPLE, "owner_id");
-    return fromActionState(
-      await updateMeetingTodo(given.todo_id, {
-        title: given.title ?? todo.title,
-        due: given.due === undefined ? todo.due && toYmd(todo.due) : given.due,
-        suggestedUserId: owner,
-      }),
-      "The to-do was saved.",
+    const title = given.title ?? todo.title;
+    const dueWas = todo.due && toYmd(todo.due);
+    const due = given.due === undefined ? dueWas : given.due;
+    return withLines(
+      await fromActionState(
+        await updateMeetingTodo(given.todo_id, {
+          title,
+          due,
+          suggestedUserId: owner,
+        }),
+        `Saved the to-do “${title}”. Nobody was told.`,
+      ),
+      whatChanged([
+        ["Words", todo.title, title],
+        ["Due", dueWas, due],
+        ["Owner", was, name],
+      ]),
     );
   },
 });
@@ -158,7 +172,8 @@ const delegateTodo = defineTool({
   description:
     "Hands a to-do to somebody you manage: it becomes a weekly task on their dashboard, and they are notified. Once only for each to-do. Left out, the title, due date and person are the to-do's own. Admins may assign to anyone, department leads to their members.",
   group: "meetings",
-  kind: "write",
+  // A task on somebody else's dashboard, which only an admin can take off again.
+  kind: "destructive",
   input: z
     .object({
       todo_id: todoId,

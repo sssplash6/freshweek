@@ -30,12 +30,16 @@ import {
 import {
   LOOK_ONLY,
   MAX_ANSWER_CHARS,
+  NO_CARDS,
   NOT_APPROVED,
+  NOT_YOURS,
   OPEN_TO_PENDING,
   READ_FAILED,
   runTool,
+  STILL_BUSY,
   WRITE_FAILED,
 } from "@/lib/mcp/run";
+import { alone, inTurn, SOMEBODY_ELSE } from "@/lib/mcp/turns";
 import { prisma } from "@/lib/prisma";
 import { aPerson, anEmail, callTool, contextOf, wordsOf } from "@/test/mcp";
 
@@ -201,9 +205,34 @@ describe("a card number somebody typed into a note", () => {
       expect(JSON.stringify(result)).not.toContain(card);
       expect(JSON.stringify(result.structuredContent)).toContain("hidden");
     }
-    const [kept] = await prisma.mcpAnswer.findMany();
+    const [kept] = await prisma.mcpAnswer.findMany({
+      where: { answer: { not: null } },
+    });
     expect(kept.answer).toContain("[number hidden]");
     expect(kept.answer).not.toContain(card);
+  });
+});
+
+describe("a card number among the arguments", () => {
+  it("stops a change before it is made, and no looking up", async () => {
+    const m = await aPerson();
+    const run = vi.fn(async () => done("Done."));
+    const lines = (kind: ToolKind) =>
+      defineTool({
+        ...tool(run, { kind }),
+        input: z.object({ note: z.string().describe("Words.") }).strict(),
+      });
+    for (const kind of ["write", "destructive"] as const) {
+      const result = await callTool(m, lines(kind), {
+        note: "Pay to 8600 1234 1234 1234",
+      });
+      expect(wordsOf(result)).toBe(`note: ${NO_CARDS}`);
+      expect(result.isError).toBe(true);
+    }
+    expect(run).not.toHaveBeenCalled();
+    await callTool(m, lines("read"), { note: "8600 1234 1234 1234" });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(await calls())).not.toContain("8600");
   });
 });
 
@@ -571,6 +600,275 @@ describe("the repeat guard", () => {
     expect(JSON.stringify(await prisma.mcpAnswer.findMany())).not.toContain(
       "sad",
     );
+  });
+});
+
+describe("one person's changes, sent all at once", () => {
+  /** A record that every change reads, thinks about, and saves whole, as most tools do. */
+  const record = () => {
+    let saved: Record<string, string> = {};
+    const change = (idempotent?: boolean) =>
+      tool(
+        async (_ctx, given) => {
+          const read = saved;
+          await new Promise((resolve) => setTimeout(resolve, 30));
+          saved = { ...read, ...given };
+          return done("Saved.");
+        },
+        { idempotent },
+      );
+    return { change, saved: () => saved };
+  };
+
+  it("are made one after another, so none puts back what another has just changed", async () => {
+    const m = await aPerson();
+    for (const idempotent of [true, false]) {
+      const { change, saved } = record();
+      await Promise.all([
+        callTool(m, change(idempotent), { person_id: "s1" }),
+        callTool(m, change(idempotent), { note: "a" }),
+      ]);
+      expect(saved()).toEqual({ person_id: "s1", note: "a" });
+    }
+  });
+
+  // As with the repeat guard: a second loading of the modules is a second instance.
+  it("wait for each other between two instances too", async () => {
+    const ctx = await contextOf(await aPerson());
+    const { change, saved } = record();
+    const queues = globalThis as { mcpTurns?: unknown };
+    const ours = queues.mcpTurns;
+    vi.resetModules();
+    delete queues.mcpTurns;
+    const other = await import("@/lib/mcp/run");
+    queues.mcpTurns = ours;
+    expect(other.runTool).not.toBe(runTool);
+    await Promise.all([
+      runTool(change(), ctx, { person_id: "s1" }),
+      other.runTool(change(), ctx, { note: "a" }),
+    ]);
+    expect(saved()).toEqual({ person_id: "s1", note: "a" });
+  });
+
+  it("go on after one that was refused or broke", async () => {
+    const m = await aPerson();
+    const answers = await Promise.all([
+      callTool(
+        m,
+        tool(async () => refused("No.")),
+        { note: "1" },
+      ),
+      callTool(
+        m,
+        tool(async () => {
+          throw new Error("boom");
+        }),
+        { note: "2" },
+      ),
+      callTool(
+        m,
+        tool(async () => done("Done.")),
+        { note: "3" },
+      ),
+    ]);
+    expect(answers.map(wordsOf).sort()).toEqual(
+      ["No.", WRITE_FAILED, "Done."].sort(),
+    );
+  });
+
+  it("ask again whose the tool is when their turn comes", async () => {
+    const m = await aPerson({ role: "LEAD" });
+    const ctx = await contextOf(m);
+    // Known before either is made, as the list of tools may have asked it.
+    expect(await ctx.facts.leadOf()).toHaveLength(1);
+    const step = tool(
+      async () => {
+        await prisma.departmentMembership.updateMany({
+          where: { userId: m.id },
+          data: { role: "MEMBER" },
+        });
+        return done("Stepped down.");
+      },
+      { available: async ({ facts }) => (await facts.leadOf()).length > 0 },
+    );
+    const answers = await Promise.all([
+      runTool(step, ctx, { note: "1" }),
+      runTool(step, ctx, { note: "2" }),
+    ]);
+    expect(answers.map(wordsOf).sort()).toEqual(
+      ["Stepped down.", NOT_YOURS].sort(),
+    );
+  });
+
+  it("keep nobody else waiting, and no looking up", async () => {
+    const [m, other] = [await aPerson(), await aPerson()];
+    let finish: (() => void) | undefined;
+    const stuck = callTool(
+      m,
+      tool(
+        () =>
+          new Promise((resolve) => (finish = () => resolve(done("At last.")))),
+      ),
+    );
+    await vi.waitUntil(() => finish, { interval: 1 });
+    const quick = async () => done("Done.");
+    expect(wordsOf(await callTool(other, tool(quick)))).toBe("Done.");
+    const read = await callTool(m, tool(quick, { kind: "read" }));
+    expect(read.isError).toBeUndefined();
+    finish?.();
+    expect(wordsOf(await stuck)).toBe("At last.");
+  });
+
+  it("are not started when the ones before take too long, and are not blocked for good by one that never ends", async () => {
+    const { id } = await aPerson();
+    const how = { late: () => "late", changed: () => true };
+    void inTurn(id, () => new Promise<string>(() => {}), {
+      ...how,
+      turnMs: 500,
+    });
+    const work = vi.fn(async () => "done");
+    expect(await inTurn(id, work, { ...how, waitMs: 10 })).toBe("late");
+    expect(work).not.toHaveBeenCalled();
+    expect(await inTurn(id, work, { ...how, waitMs: 5000, turnMs: 500 })).toBe(
+      "done",
+    );
+  });
+
+  it("say so when another instance has the turn and does not give it up", async () => {
+    const m = await aPerson();
+    await prisma.mcpAnswer.create({
+      data: { key: `turn:${m.id}`, userId: m.id, startedAt: new Date() },
+    });
+    const work = vi.fn(async () => STILL_BUSY);
+    const how = { late: () => "late", changed: () => true };
+    expect(await inTurn(m.id, work, { ...how, waitMs: 250 })).toBe("late");
+    expect(work).not.toHaveBeenCalled();
+    // One left behind by an instance that was stopped holds nobody for long.
+    expect(await inTurn(m.id, work, { ...how, turnMs: 0 })).toBe(STILL_BUSY);
+  });
+});
+
+describe("two people changing the same thing at once", () => {
+  it("wait for each other, and leave nothing that looks like a change of their own", async () => {
+    const [a, b] = [await aPerson(), await aPerson()];
+    let count = 0;
+    const add = (who: string) =>
+      alone(who, "fines:x", async () => {
+        const read = count;
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        count = read + 1;
+        return done("Added.");
+      });
+    await Promise.all([add(a.id), add(b.id), add(a.id)]);
+    expect(count).toBe(3);
+    expect(await prisma.mcpAnswer.count()).toBe(0);
+  });
+
+  it("are told when the other takes too long", async () => {
+    const [a, b] = [await aPerson(), await aPerson()];
+    let finish: (() => void) | undefined;
+    const first = alone(
+      a.id,
+      "x",
+      () => new Promise((resolve) => (finish = () => resolve(done("Done.")))),
+    );
+    await vi.waitUntil(() => finish, { interval: 1 });
+    const second = await alone(b.id, "x", async () => done("Done."), {
+      waitMs: 10,
+    });
+    expect(wordsOf(second)).toBe(SOMEBODY_ELSE);
+    finish?.();
+    await first;
+  });
+});
+
+describe("a call sent again after something else was changed", () => {
+  const setting = (idempotent?: boolean) => {
+    const state = { note: "", times: 0 };
+    const set = tool(
+      async (_ctx, given: { note?: string }) => {
+        state.note = given.note ?? "";
+        state.times++;
+        return done(`It is ${state.note}.`);
+      },
+      { idempotent },
+    );
+    return { state, set };
+  };
+
+  it("is never reported as done when it may have been undone", async () => {
+    for (const between of [
+      "the same tool",
+      "another",
+      "one that is the same done twice",
+    ]) {
+      const m = await aPerson();
+      const { state, set } = setting();
+      const undo = {
+        ...tool(
+          async () => {
+            state.note = "b";
+            return done("Undone.");
+          },
+          { idempotent: between.startsWith("one") },
+        ),
+        name: "undo_it",
+      };
+      await callTool(m, set, { note: "a" });
+      await (between === "the same tool"
+        ? callTool(m, set, { note: "b" })
+        : callTool(m, undo));
+      const back = await callTool(m, set, { note: "a" });
+      expect([back.isError, state.note], between).toEqual([true, "b"]);
+      expect(wordsOf(back)).toContain("Not done now.");
+      expect(wordsOf(back)).toContain("The first time it answered: It is a.");
+      // And the way on that it names works.
+      expect(
+        wordsOf(await callTool(m, set, { note: "a", allow_repeat: true })),
+      ).toBe("It is a.");
+      expect(state.note).toBe("a");
+    }
+  });
+
+  it("is still held back when an app sends a whole batch twice", async () => {
+    const m = await aPerson();
+    const { state, set } = setting();
+    for (let time = 0; time < 2; time++)
+      for (const note of ["a", "b"]) await callTool(m, set, { note });
+    expect(state.times).toBe(2);
+  });
+
+  it("is an ordinary repeat when what came between was refused, was itself a repeat, or was somebody else's", async () => {
+    const [m, other] = [await aPerson(), await aPerson()];
+    const { set } = setting();
+    await callTool(m, set, { note: "a" });
+    await callTool(
+      m,
+      tool(async () => refused("No.")),
+      { note: "x" },
+    );
+    await callTool(other, set, { note: "b" });
+    for (let time = 0; time < 2; time++) {
+      const again = await callTool(m, set, { note: "a" });
+      expect(again.isError).toBeUndefined();
+      expect(wordsOf(again)).toContain("not done twice");
+      // Somebody else may have undone it, which nothing here would know.
+      expect(wordsOf(again)).toContain("how it stands now");
+    }
+  });
+
+  it("gets the failure of a twin it was waiting for, and is not run after it", async () => {
+    const m = await aPerson();
+    const run = vi.fn(async (): Promise<ToolResult> => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      throw new Error("boom");
+    });
+    const both = await Promise.all([
+      callTool(m, tool(run)),
+      callTool(m, tool(run)),
+    ]);
+    expect(both.map(wordsOf)).toEqual([WRITE_FAILED, WRITE_FAILED]);
+    expect(run).toHaveBeenCalledTimes(1);
   });
 });
 

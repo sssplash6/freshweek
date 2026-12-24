@@ -5,6 +5,13 @@ import { formatMoney, PENALTY_LABEL, type PenaltyType } from "@/lib/penalties";
 
 /** Words and figures the fine and bonus tools share. */
 
+/**
+ * What a person's fines, bonuses and pay requests are changed under, one tool
+ * call at a time (`alone` in turns.ts): settling, undoing and paying all read the
+ * same balances, and two people may be at it at once.
+ */
+export const moneyOf = (personId: string): string => `money:${personId}`;
+
 /** "$40 USD": every amount here is whole US dollars. */
 export const usd = (amount: number): string => `${formatMoney(amount)} USD`;
 

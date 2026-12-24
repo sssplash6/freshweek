@@ -45,7 +45,7 @@ export function findTools(tools: readonly AnyTool[]): AnyTool {
   return defineTool({
     name: "find_tools",
     title: "Find a tool",
-    description: `Finds what this connector can do. Start here: search by what you want done ("add a goal", "who was fined") or list a group, then call the tool named in run_with, passing its name and its arguments. Groups: ${groups.join(", ")}.`,
+    description: `Finds what this connector can do. Start here: search by what you want done ("add a goal", "who was fined") or list a group. Search in English, whatever language the person writes in. Then call the tool named in run_with, passing its name and its arguments. Groups: ${groups.join(", ")}.`,
     group: "tools",
     kind: "read",
     input: z
@@ -55,7 +55,9 @@ export function findTools(tools: readonly AnyTool[]): AnyTool {
           .trim()
           .max(200)
           .optional()
-          .describe("Words for what you want to do. Leave out to list."),
+          .describe(
+            "A few English words for what you want to do, whatever language the person writes in. Leave out to list.",
+          ),
         group: z
           .string()
           .trim()
@@ -81,12 +83,18 @@ export function findTools(tools: readonly AnyTool[]): AnyTool {
       .strict(),
     available: () => true,
     run: async (_ctx, { query, group, limit, offset }) => {
-      const found = ranked(
+      const { found, unknown } = ranked(
         group
           ? tools.filter((tool) => tool.group === group.toLowerCase())
           : tools,
         query ?? "",
       );
+      if (found.length === 0) {
+        return data(
+          { tools: [], total: 0, next_offset: null },
+          `No tool matches. Search in English with other words, or list a group: ${groups.join(", ")}.`,
+        );
+      }
       const page: ReturnType<typeof described>[] = [];
       let chars = 0;
       for (const tool of found.slice(offset, offset + limit)) {
@@ -97,11 +105,17 @@ export function findTools(tools: readonly AnyTool[]): AnyTool {
         page.push(one);
       }
       const end = offset + page.length;
-      return data({
-        tools: page,
-        total: found.length,
-        next_offset: page.length > 0 && end < found.length ? end : null,
-      });
+      return data(
+        {
+          tools: page,
+          total: found.length,
+          next_offset: page.length > 0 && end < found.length ? end : null,
+        },
+        // "Take a vacation" finds something for "take". What was asked for isn't there.
+        unknown.length > 0
+          ? `Nothing here says "${unknown.join('", "')}", so these may not be what was asked for.`
+          : undefined,
+      );
     },
   });
 }
@@ -115,33 +129,82 @@ const described = (tool: AnyTool) => ({
   arguments: inputSchemaOf(tool),
 });
 
-/** Best match first; a word in the name or title counts for more than one in the description. */
-function ranked(tools: readonly AnyTool[], query: string): AnyTool[] {
-  const words = query
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((word) => word.length > 1);
-  if (words.length === 0) return [...tools];
-  return tools
-    .map((tool, at) => {
-      const name =
-        `${tool.name.replaceAll("_", " ")} ${tool.title}`.toLowerCase();
-      const rest = `${tool.group} ${tool.description}`.toLowerCase();
-      // "goals" should find "goal", and the other way round.
-      const stem = (word: string) =>
-        word.length > 3 ? word.replace(/s$/, "") : word;
-      const score = words.reduce(
-        (sum, word) =>
-          sum +
-          (name.includes(stem(word)) ? 3 : 0) +
-          (rest.includes(stem(word)) ? 1 : 0),
-        0,
-      );
-      return { tool, at, score };
-    })
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score || a.at - b.at)
-    .map(({ tool }) => tool);
+/** Words that are in every request and say nothing about which tool it wants. */
+const FILLER = new Set(
+  "a about all already am an and any anybody anyone are as at be been by can could did do does done every everybody everyone for from get give go got had has have he her him his how i in into is it its just let like look make many may me much my need of on one or our out please see she should show so some somebody someone something still take tell than that the their them then there these they this those to up us use want was we were what when where which who whom whose why will with would you your".split(
+    " ",
+  ),
+);
+
+const wordsIn = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+
+/** "goals" and "goal", "fined" and "fine", "submitting" and "submit" are the same word. */
+function stem(word: string): string {
+  const cut = word.replace(/(ing|ed|es|s|e)$/, "");
+  if (cut.length < 3) return word;
+  return word.length - cut.length > 1
+    ? cut.replace(/([^aeiousl])\1$/, "$1")
+    : cut;
+}
+
+/** From the start of a word, so that "port" is not found in "report". A short one only whole, or "pay" finds "Payme". */
+const finds = (asked: string, words: readonly string[]) =>
+  words.some(
+    (word) =>
+      stem(word) === asked || (asked.length > 3 && word.startsWith(asked)),
+  );
+
+/**
+ * Best match first. A word in the name, the title or the keywords counts for
+ * more than one in the description, and a word few tools have for more than one
+ * that most have: "person" is everywhere, "overdue" is what was asked.
+ *
+ * `unknown` is what was asked for that no tool speaks of.
+ */
+function ranked(
+  tools: readonly AnyTool[],
+  query: string,
+): { found: AnyTool[]; unknown: string[] } {
+  if (query === "") return { found: [...tools], unknown: [] };
+  const said = [...new Set(wordsIn(query))];
+  const telling = said.filter((word) => !FILLER.has(word) && word.length > 1);
+  // "What can you do" asks for the list. A question with no English in it
+  // matches nothing, and is told so.
+  if (telling.length === 0)
+    return { found: said.length > 0 ? [...tools] : [], unknown: [] };
+  const texts = tools.map((tool) => ({
+    name: wordsIn(
+      `${tool.name.replaceAll("_", " ")} ${tool.title} ${tool.keywords ?? ""}`,
+    ),
+    rest: wordsIn(`${tool.group} ${tool.description}`),
+  }));
+  const asked = [
+    ...new Map(telling.map((word) => [stem(word), word])).entries(),
+  ].map(([root, word]) => {
+    const hits = texts.map(
+      ({ name, rest }) =>
+        (finds(root, name) ? 3 : 0) + (finds(root, rest) ? 1 : 0),
+    );
+    const having = hits.filter((hit) => hit > 0).length;
+    return {
+      word,
+      having,
+      hits,
+      rarity: Math.log(1 + tools.length / Math.max(1, having)),
+    };
+  });
+  return {
+    found: tools
+      .map((tool, at) => ({
+        tool,
+        at,
+        score: asked.reduce((sum, one) => sum + one.hits[at] * one.rarity, 0),
+      }))
+      .filter(({ score }) => score > 0)
+      .sort((a, b) => b.score - a.score || a.at - b.at)
+      .map(({ tool }) => tool),
+    unknown: asked.filter((one) => one.having === 0).map((one) => one.word),
+  };
 }
 
 export type Runner = {
@@ -156,7 +219,7 @@ const RUNNER_WORDS: Record<ToolKind, { title: string; description: string }> = {
   read: {
     title: "Run a tool that looks something up",
     description:
-      "Runs one of the tools find_tools marks run_with: run_read_tool. It changes nothing.",
+      "Runs one of the tools find_tools marks run_with: run_read_tool. It changes nothing the person has written. A few of them first do what opening the page does, such as issuing the fines that have fallen due; the tool's own description says so.",
   },
   write: {
     title: "Run a tool that makes a change",

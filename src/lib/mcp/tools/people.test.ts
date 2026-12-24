@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetHits } from "@/lib/mcp/limits";
 import { anAdmin, aTeam } from "@/lib/mcp/tools/people/fixtures";
 import { prisma } from "@/lib/prisma";
-import { aPerson, callTool } from "@/test/mcp";
+import { aPerson, callTool, wordsOf } from "@/test/mcp";
 import type { User } from "@/generated/prisma/client";
 
 vi.mock("next/cache", () => ({ revalidatePath() {} }));
@@ -58,6 +58,43 @@ describe("list_people", () => {
     expect(await offered(member, "assign")).toBeNull();
     expect(await offered(member, "fine_or_bonus")).toBeNull();
     expect(await offered(member, "marketing")).toBeNull();
+  });
+
+  it("offers who assigned tasks, sits in Marketing or was in a meeting", async () => {
+    const { lead, member } = await aTeam();
+    const outsider = await aPerson({ name: "Outsider" });
+    const boss = await anAdmin();
+    const marketing = await prisma.department.create({
+      data: { name: "Marketing" },
+    });
+    const maker = await aPerson({ departmentId: marketing.id });
+    const pending = await aPending();
+    expect(ids(await offered(lead, "assign"))).toEqual([member.id]);
+    const byBoss = ids(await offered(boss, "assign"));
+    expect(byBoss).toEqual(expect.arrayContaining([lead.id, outsider.id]));
+    expect(byBoss).not.toContain(boss.id);
+    expect(ids(await offered(maker, "marketing"))).toEqual([maker.id]);
+    const met = ids(await offered(member, "meeting"));
+    expect(met).toEqual(expect.arrayContaining([member.id, outsider.id]));
+    expect(met).not.toContain(pending.id);
+    // Whom a lead may add is anybody let in, and not only who is theirs.
+    const addable = ids(await offered(lead, "department"));
+    expect(addable).toEqual(expect.arrayContaining([outsider.id, boss.id]));
+    expect(addable).not.toContain(pending.id);
+    expect(await offered(member, "department")).toBeNull();
+  });
+
+  it("says that somebody is on the team when they can't be picked", async () => {
+    const { lead } = await aTeam();
+    await aPerson({ name: "Zuhra Far" });
+    const look = async (query: string) =>
+      wordsOf(
+        await callTool(lead, "list_people", { purpose: "assign", query }),
+      );
+    expect(await look("zuhra")).toContain(
+      "Somebody on the team matches that, but nobody the signed-in person may pick for assign",
+    );
+    expect(await look("nobody by this name")).not.toContain("on the team");
   });
 
   it("offers a lead their own members, and themselves only for money", async () => {

@@ -99,6 +99,23 @@ describe("the tool registry", () => {
     ).toEqual([]);
   });
 
+  it("writes every moment on Tashkent's clock: none is turned into text by the tool itself", () => {
+    // `data` does it for a Date. Text is past helping, and "10:00Z" is read out
+    // five hours early. A version is compared to the millisecond, and never read.
+    const folder = join(process.cwd(), "src/lib/mcp/tools");
+    const own = readdirSync(folder, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+      .flatMap((file) =>
+        readFileSync(join(folder, file), "utf8")
+          .split("\n")
+          .filter(
+            (line) => line.includes("toISOString") && !/\bversion:/.test(line),
+          )
+          .map((line) => `${file}: ${line.trim()}`),
+      );
+    expect(own).toEqual([]);
+  });
+
   it("refuses an argument it does not know, instead of ignoring it", () => {
     expect(
       broken((tool) => inputSchemaOf(tool).additionalProperties !== false),

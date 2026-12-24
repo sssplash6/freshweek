@@ -61,6 +61,27 @@ describe("send_daily_report", () => {
     expect(sendEmail).toHaveBeenCalledOnce();
   });
 
+  it("says who heard of it, and claims no more", async () => {
+    const [me] = [await aReporter(), await aReader()];
+    const send = async (text: string) =>
+      wordsOf(
+        await callTool(me, "send_daily_report", {
+          day: tashkentTodayYmd(),
+          text,
+          replace: true,
+        }),
+      );
+    vi.stubEnv("RESEND_API_KEY", "");
+    expect(await send("One")).toContain("Its reader was notified.");
+    vi.stubEnv("RESEND_API_KEY", "test");
+    expect(await send("Two")).toContain("Its reader was notified and emailed.");
+    // Somebody who has never signed in.
+    vi.stubEnv("DAILY_REPORT_RECIPIENT", anEmail());
+    expect(await send("Three")).toContain("Its reader was emailed.");
+    vi.stubEnv("RESEND_API_KEY", "");
+    expect(await send("Four")).toContain("Nobody was notified");
+  });
+
   it("replaces a report only when told to", async () => {
     const [me] = [await aReporter(), await aReader()];
     const day = daysAgo(3);
@@ -74,7 +95,9 @@ describe("send_daily_report", () => {
     expect((await again({ text: "First", replace: true })).isError).toBe(true);
     expect(sendEmail).not.toHaveBeenCalled();
 
-    expect((await again({ replace: true })).isError).toBeFalsy();
+    expect((await again({ replace: true })).structuredContent).toMatchObject({
+      replaced_text: "First",
+    });
     expect(await prisma.dailyReport.findMany()).toMatchObject([
       { content: "Second" },
     ]);

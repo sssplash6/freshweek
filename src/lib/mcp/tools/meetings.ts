@@ -34,6 +34,7 @@ import {
   pickAttendees,
 } from "@/lib/mcp/tools/meetings/open";
 import { todoTools } from "@/lib/mcp/tools/meetings/todos";
+import { emailIsOn } from "@/lib/mcp/tools/changes";
 import { withUpload } from "@/lib/mcp/uploads";
 import {
   loadMeeting,
@@ -42,6 +43,7 @@ import {
   meetingTitle,
 } from "@/lib/meetingViews";
 import { openRouterConfigured } from "@/lib/openrouter";
+import { prisma } from "@/lib/prisma";
 
 /** Meetings, their notes and the to-dos that come out of them. */
 
@@ -65,6 +67,7 @@ const listMeetings = defineTool({
   title: "List meetings",
   description: `The meetings the signed-in person added, and the ones they were in once the notes are written, newest first. Nobody else's, admins included. status is only on the ones they added: recording, writing_notes, needs_a_retry, not_sent_yet or sent. It reaches back over the latest ${MEETINGS_LIMIT}, as the website does.`,
   group: "meetings",
+  keywords: "notes transcript summary last",
   kind: "read",
   input: z
     .object({
@@ -123,6 +126,7 @@ const getMeeting = defineTool({
   title: "Read a meeting",
   description: `One meeting: status, attendees, the written notes and the to-dos with who has them. Only for whoever added it and, once written, its attendees. part "transcript" gives what was said or pasted, ${TRANSCRIPT_CHARS} characters at a time. Notes that are a PDF, and recording, are opened by the person at the addresses given. While notes are being written, ask again in half a minute.`,
   group: "meetings",
+  keywords: "notes transcript summary",
   kind: "read",
   input: z
     .object({
@@ -215,7 +219,8 @@ async function notesOf(
       ...(ready &&
         notes && {
           notes: tooLong ? null : notes,
-          version: m.updatedAt,
+          // To the millisecond, for save_meeting_report to compare.
+          version: m.updatedAt.toISOString(),
         }),
       ...(ready &&
         !report &&
@@ -352,7 +357,7 @@ const endRecording = defineTool({
   description:
     "Ends a meeting that is still being recorded and has its notes written by AI from what was saved so far. Only for whoever is recording it. Nothing more can be recorded afterwards, and up to the last four minutes are lost if a browser is still recording: pressing End there keeps them.",
   group: "meetings",
-  kind: "write",
+  kind: "destructive",
   openWorld: true,
   input: z.object({ meeting_id: meetingId }).strict(),
   available: everyone,
@@ -437,13 +442,20 @@ const renameMeeting = defineTool({
     .strict(),
   available: everyone,
   run: async ({ user }, { meeting_id, title }) => {
-    const { refusal } = await openMeeting(user.id, meeting_id, { ready: true });
-    return (
-      refusal ??
-      fromActionState(
-        await renameMeetingNote(meeting_id, title ?? ""),
-        title ? `Renamed to “${title}”.` : "The suggested title is back.",
-      )
+    const { refusal, meeting } = await openMeeting(user.id, meeting_id, {
+      ready: true,
+    });
+    if (refusal) return refusal;
+    return fromActionState(
+      await renameMeetingNote(meeting_id, title ?? ""),
+      async () => {
+        const now = (await openMeeting(user.id, meeting_id)).meeting?.title;
+        return done(
+          title
+            ? `Renamed “${meeting.title}” to “${now}”.`
+            : `“${meeting.title}” is called “${now}” again, as its notes suggest.`,
+        );
+      },
     );
   },
 });
@@ -473,7 +485,9 @@ const setAttendees = defineTool({
     .strict(),
   available: everyone,
   run: async ({ user }, { meeting_id, attendee_ids, guest_emails }) => {
-    const { refusal } = await openMeeting(user.id, meeting_id, { owner: true });
+    const { refusal, meeting } = await openMeeting(user.id, meeting_id, {
+      owner: true,
+    });
     if (refusal) return refusal;
     if (!attendee_ids && !guest_emails)
       return refused("Send attendee_ids, guest_emails or both.");
@@ -494,7 +508,7 @@ const setAttendees = defineTool({
           ...one.guests,
         ];
         const [was, is] = [names(before), names(after)];
-        return done("Saved the attendees.", {
+        return done(`Saved the attendees of “${meeting.title}”.`, {
           attendees: is,
           added: is.filter((name) => !was.includes(name)),
           taken_off: was.filter((name) => !is.includes(name)),
@@ -529,7 +543,7 @@ const replacePdf = defineTool({
     return withUpload(user.id, upload_id, "meeting_pdf", async (file) =>
       fromActionState(
         await replaceMeetingPdf(meeting_id, file, file.name),
-        "The PDF was replaced.",
+        `“${meeting.filename}” was replaced with “${file.name}”.`,
       ),
     );
   },
@@ -538,13 +552,25 @@ const replacePdf = defineTool({
 const point = z.string().trim().min(1).max(600);
 const points = z.array(point.describe("One point.")).max(60);
 
+/** The sections by the names they have here, and in the report. */
+const SECTIONS = [
+  ["summary", "summary"],
+  ["topics", "topics"],
+  ["decisions", "decisions"],
+  ["takeaways", "takeaways"],
+  ["open_questions", "openQuestions"],
+] as const;
+/** The old text goes out twice, as words and as data. */
+const OLD_NOTES_CHARS = 15_000;
+
 const saveReport = defineTool({
   name: "save_meeting_report",
   title: "Edit a meeting's notes",
   description:
     "Saves edits to a meeting's written notes, for everyone in it. Anyone in the meeting may. A section left out stays as it is; one that is sent replaces that whole section, so send its old points too. It is refused if somebody else changed the notes since version. Not for notes that are a PDF. Nobody is told; rename_meeting changes the title.",
   group: "meetings",
-  kind: "write",
+  // It is everybody's text, and the website keeps no older one.
+  kind: "destructive",
   input: z
     .object({
       meeting_id: meetingId,
@@ -603,14 +629,36 @@ const saveReport = defineTool({
       await saveMeetingReport(meeting_id, { ...report, ...sections }, version),
       async () => {
         const saved = await openMeeting(user.id, meeting_id);
-        return done("Saved the notes.", {
-          meeting_id,
-          version: saved.meeting?.updatedAt,
-        });
+        const now = saved.meeting?.report;
+        const replaced = SECTIONS.filter(
+          ([, key]) =>
+            now && JSON.stringify(report[key]) !== JSON.stringify(now[key]),
+        );
+        const was = Object.fromEntries(
+          replaced.map(([name, key]) => [name, report[key]]),
+        );
+        const fits = JSON.stringify(was).length <= OLD_NOTES_CHARS;
+        return done(
+          replaced.length === 0
+            ? `The notes of “${meeting.title}” are the same as before.`
+            : `Saved the notes of “${meeting.title}”. Changed: ${replaced.map(([name]) => name).join(", ")}. ${
+                fits
+                  ? "What stood there is under replaced, and is kept nowhere else."
+                  : "What stood there is too long to repeat, and is kept nowhere."
+              }`,
+          {
+            meeting_id,
+            version: saved.meeting?.updatedAt.toISOString(),
+            ...(replaced.length > 0 && fits ? { replaced: was } : {}),
+          },
+        );
       },
     );
   },
 });
+
+/** What the action says when a mail failed. */
+const SOME_FAILED = "Some emails didn't go out. Try sending again.";
 
 const sendNotes = defineTool({
   name: "send_meeting_notes",
@@ -618,6 +666,7 @@ const sendNotes = defineTool({
   description:
     "Emails the notes and to-dos, or the PDF, to every attendee and guest on the list, outsiders included, and notifies the ones on FreshWeek. It can't be called back: read the list with get_meeting and confirm it with the person first. Only for whoever added the meeting, once in 30 minutes. A PDF to a long list takes up to half a minute. If some mails fail, sending again reaches everybody again.",
   group: "meetings",
+  keywords: "email summary share",
   kind: "destructive",
   openWorld: true,
   input: z.object({ meeting_id: meetingId }).strict(),
@@ -629,15 +678,30 @@ const sendNotes = defineTool({
     });
     if (refusal) return refusal;
     const { people, guests } = await attendeesOf(meeting_id);
-    const recipients = [
-      ...people.filter((p) => p.email).map((p) => p.name ?? p.email),
-      ...guests,
-    ];
-    return fromActionState(await sendMeetingNotes(meeting_id), () =>
-      done(
-        `Sent to ${recipients.length} ${recipients.length === 1 ? "person" : "people"}${meeting.isPdf ? ", with the PDF attached" : ""}.`,
-        { recipients },
-      ),
+    const members = people.filter((p) => p.email).map((p) => p.name ?? p.email);
+    const recipients = [...members, ...guests];
+    const sent = await sendMeetingNotes(meeting_id);
+    // Some did go out, and which ones is not known. In the action's own words
+    // an app would call this nothing and send it to everybody once more.
+    if (!sent.ok && sent.error === SOME_FAILED)
+      return refused(
+        "Some of the emails didn't go out, and it isn't known which. The others have arrived. Sending again mails everybody on the list again, guests included, so ask the person first.",
+      );
+    const count = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+    return fromActionState(sent, () =>
+      emailIsOn()
+        ? done(
+            `Sent to ${count(recipients.length)}${meeting.isPdf ? ", with the PDF attached" : ""}.`,
+            { recipients },
+          )
+        : done(
+            `Email is switched off on this server, so nobody was emailed. ${
+              members.length > 0
+                ? `${count(members.length)} on FreshWeek got a notification there.`
+                : ""
+            }${guests.length > 0 ? ` The guests from outside heard nothing: ${guests.join(", ")}.` : ""}`,
+            { recipients: [], notified: members },
+          ),
     );
   },
 });
@@ -652,17 +716,20 @@ const deleteMeeting = defineTool({
   input: z.object({ meeting_id: meetingId }).strict(),
   available: everyone,
   run: async ({ user }, { meeting_id }) => {
-    const { refusal } = await openMeeting(user.id, meeting_id, {
+    const { refusal, meeting } = await openMeeting(user.id, meeting_id, {
       owner: true,
       // The page has no Delete before that.
       ready: true,
     });
-    return (
-      refusal ??
-      fromActionState(
-        await deleteMeetingNote(meeting_id),
-        "Deleted the meeting.",
-      )
+    if (refusal) return refusal;
+    const [{ people, guests }, todos] = await Promise.all([
+      attendeesOf(meeting_id),
+      prisma.meetingNoteTodo.count({ where: { meetingNoteId: meeting_id } }),
+    ]);
+    const listed = people.length + guests.length;
+    return fromActionState(
+      await deleteMeetingNote(meeting_id),
+      `Deleted “${meeting.title}” for good: its ${meeting.isPdf ? "PDF" : "notes and transcript"}, ${todos} ${todos === 1 ? "to-do" : "to-dos"} and a list of ${listed} ${listed === 1 ? "attendee" : "attendees"}. Nobody was told.`,
     );
   },
 });

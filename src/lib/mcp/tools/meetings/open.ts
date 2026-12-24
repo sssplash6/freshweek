@@ -1,6 +1,7 @@
 import { NOT_FOUND, refused, type ToolResult } from "@/lib/mcp/define";
 import { readReport, type MeetingReport } from "@/lib/meetingNotes";
 import { meetingAccess, meetingPeople } from "@/lib/meetingNotesJobs";
+import { meetingTitle } from "@/lib/meetingViews";
 import { prisma } from "@/lib/prisma";
 
 /** What the meeting tools ask before they do anything: whose it is, and how far along. */
@@ -11,11 +12,13 @@ export const NOT_READY = "The notes aren't ready yet.";
 export type OpenMeeting = {
   id: string;
   isOwner: boolean;
-  title: string | null;
+  /** What it is called on the page. */
+  title: string;
   report: MeetingReport | null;
   updatedAt: Date;
   /** Its notes are an uploaded PDF and nothing else, as the page decides it. */
   isPdf: boolean;
+  filename: string | null;
 };
 
 type Opened =
@@ -48,7 +51,7 @@ export async function openMeeting(
         status: true,
         report: true,
         updatedAt: true,
-        file: { select: { id: true } },
+        file: { select: { filename: true } },
       },
     }));
   if (!row) return { refusal: refused(NOT_FOUND, field) };
@@ -59,10 +62,11 @@ export async function openMeeting(
     meeting: {
       id,
       isOwner: access === "owner",
-      title: row.title,
+      title: meetingTitle(row),
       report,
       updatedAt: row.updatedAt,
       isPdf: row.file != null && report === null,
+      filename: row.file?.filename ?? null,
     },
   };
 }

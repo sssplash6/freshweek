@@ -85,7 +85,10 @@ describe("the profile", () => {
       work_phone: "+998 91 111 11 11",
       telegram: "@new_handle",
     });
-    expect(wordsOf(result)).toBe("Saved: work phone, Telegram.");
+    expect(wordsOf(result)).toContain("Saved your profile.\nWork phone: ");
+    expect(wordsOf(result)).toContain("“+998 91 111 11 11” now.");
+    expect(wordsOf(result)).toContain("“new_handle” now.");
+    expect(wordsOf(result)).not.toContain("Birthday");
     expect(await row(m)).toMatchObject({
       ...full,
       name: "Test Person",
@@ -197,6 +200,20 @@ describe("departments", () => {
     expect(wordsOf(stuck)).toContain("You lead this department");
   });
 
+  it("keeps the last one when two are left at once", async () => {
+    const m = await aPerson();
+    const [seat] = (await row(m)).memberships;
+    const other = await aDepartment("Elsewhere");
+    await callTool(m, "join_department", { department_id: other.id });
+    const both = await Promise.all(
+      [seat.departmentId, other.id].map((department_id) =>
+        callTool(m, "leave_department", { department_id }),
+      ),
+    );
+    expect(both.filter((one) => one.isError)).toHaveLength(1);
+    expect((await row(m)).memberships).toHaveLength(1);
+  });
+
   it("keeps the last seat, and one that isn't there can't be left", async () => {
     const m = await aPerson();
     const [seat] = (await row(m)).memberships;
@@ -222,10 +239,11 @@ describe("complete_onboarding", () => {
   it("finishes the profile from what is on file and what is given", async () => {
     const m = await newcomer({ workPhone: "+998 90 000 00 00" });
     const target = await aDepartment("Design");
+    const club = await aDepartment("Book club", true);
     const input = {
       telegram: "@new_comer",
       birthday: "2000-02-29",
-      department_ids: [target.id],
+      department_ids: [target.id, club.id],
     };
     const half = await callTool(m, "complete_onboarding", {
       ...input,
@@ -243,14 +261,19 @@ describe("complete_onboarding", () => {
 
     const result = await callTool(m, "complete_onboarding", input);
     expect(result.isError).toBeUndefined();
+    expect(wordsOf(result)).toContain("You joined Book club and Design.");
+    expect(wordsOf(result)).toContain("You lead Book club");
     const now = await row(m);
     expect(now).toMatchObject({
       name: "New Comer",
       workPhone: "+998 90 000 00 00",
       telegramUsername: "new_comer",
       birthday: new Date("2000-02-29T00:00:00Z"),
-      memberships: [{ role: "MEMBER", departmentId: target.id }],
     });
+    expect(now.memberships).toHaveLength(2);
+    expect(now.memberships).toContainEqual(
+      expect.objectContaining({ role: "MEMBER", departmentId: target.id }),
+    );
     expect(AVATAR_EMOJIS).toContain(now.avatar);
     expect((await callTool(m, "get_current_goals")).isError).toBeUndefined();
   });

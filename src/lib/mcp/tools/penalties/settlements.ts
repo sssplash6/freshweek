@@ -18,7 +18,8 @@ import {
   type ToolResult,
 } from "@/lib/mcp/define";
 import { nameOf } from "@/lib/mcp/tools/people/who";
-import { dayOf, fineRow, usd } from "@/lib/mcp/tools/penalties/money";
+import { dayOf, fineRow, moneyOf, usd } from "@/lib/mcp/tools/penalties/money";
+import { alone } from "@/lib/mcp/turns";
 import { MAX_PENALTY } from "@/lib/penalties";
 import { prisma } from "@/lib/prisma";
 import { allocateSettlement, totalOwed } from "@/lib/settlement";
@@ -128,6 +129,7 @@ const settleFines = defineTool({
   description:
     "Records that an amount in whole US dollars was cut from a person's salary and puts it against their unpaid fines, oldest first, or against one fine. Admins only. It moves no money itself, but tells the person the amount was deducted from their salary, so do it only when it was. Not for fines a pay request takes off: paying that settles them. undo_settlement takes it back.",
   group: "penalties",
+  keywords: "deduct from salary",
   kind: "destructive",
   input: z
     .object({
@@ -139,50 +141,58 @@ const settleFines = defineTool({
     .strict(),
   available: ({ facts }) => facts.isAdmin,
   run: async ({ user, facts }, { amount_usd, ...given }) => {
-    const open = await openFines(facts.isAdmin, given);
-    if ("content" in open) return open;
-    // The action would quietly take less. Then the figure said to have been cut
-    // from the salary and the one recorded would differ, and nobody would know.
-    if (amount_usd > open.owed) return tooMuch(open.owed);
-    const { person } = open;
-    return fromThrowing(
-      () =>
-        given.fine_id
-          ? settleFineAmount(given.fine_id, amount_usd)
-          : settleAmount(person.id, amount_usd),
-      {
-        refusals: [
-          "Not authorized",
-          "Enter a valid amount to settle.",
-          "Fine not found",
-          "These fines changed while you were settling — reload and try again.",
-        ],
-        worked: async ({ applied, cleared, outstanding }) => {
-          if (applied === 0)
-            return refused(`${person.name} owes nothing any more.`);
-          const receipt = await prisma.finePayment.findFirst({
-            where: {
-              penalty: { userId: person.id },
-              recordedById: user.id,
-              source: "MANUAL",
-            },
-            orderBy: { createdAt: "desc" },
-            select: { batchId: true },
-          });
-          const now = new Date();
-          return done(
-            `Recorded ${usd(applied)} as deducted from ${person.name}'s salary, on ${dayOf(now)}. ${cleared} ${cleared === 1 ? "fine is" : "fines are"} cleared and ${outstanding > 0 ? `${usd(outstanding)} is still owed` : "nothing is owed any more"}. They were notified.`,
-            {
-              batch_id: receipt?.batchId,
-              person_id: person.id,
-              amount_usd: applied,
-              fines_cleared: cleared,
-              still_owed_usd: outstanding,
-            },
-          );
+    const found = await openFines(facts.isAdmin, given);
+    if ("content" in found) return found;
+    const { person } = found;
+    return alone(user.id, moneyOf(person.id), async () => {
+      const open = await openFines(facts.isAdmin, given);
+      if ("content" in open) return open;
+      // The action would quietly take less. Then the figure said to have been cut
+      // from the salary and the one recorded would differ, and nobody would know.
+      if (amount_usd > open.owed) return tooMuch(open.owed);
+      return fromThrowing(
+        () =>
+          given.fine_id
+            ? settleFineAmount(given.fine_id, amount_usd)
+            : settleAmount(person.id, amount_usd),
+        {
+          refusals: [
+            "Not authorized",
+            "Enter a valid amount to settle.",
+            "Fine not found",
+            "These fines changed while you were settling — reload and try again.",
+          ],
+          worked: async ({ applied, cleared, outstanding }) => {
+            if (applied === 0)
+              return refused(`${person.name} owes nothing any more.`);
+            const receipt = await prisma.finePayment.findFirst({
+              where: {
+                penalty: { userId: person.id },
+                recordedById: user.id,
+                source: "MANUAL",
+              },
+              orderBy: { createdAt: "desc" },
+              select: { batchId: true },
+            });
+            // Somebody took a fine away on the website at the same moment.
+            const less =
+              applied === amount_usd
+                ? ""
+                : ` That is less than the ${usd(amount_usd)} asked for: no more was owed by then.`;
+            return done(
+              `Recorded ${usd(applied)} as deducted from ${person.name}'s salary, on ${dayOf(new Date())}.${less} ${cleared} ${cleared === 1 ? "fine is" : "fines are"} cleared and ${outstanding > 0 ? `${usd(outstanding)} is still owed` : "nothing is owed any more"}. They were notified.`,
+              {
+                batch_id: receipt?.batchId,
+                person_id: person.id,
+                amount_usd: applied,
+                fines_cleared: cleared,
+                still_owed_usd: outstanding,
+              },
+            );
+          },
         },
-      },
-    );
+      );
+    });
   },
 });
 
@@ -192,6 +202,7 @@ const undo = defineTool({
   description:
     "Takes back one recorded settlement: every fine it paid owes that money again, and the record of the payment is gone. Admins only. The person is not told, so tell them if it matters. A deduction made by a paid pay request can't be undone here.",
   group: "penalties",
+  keywords: "take back salary deduction reverse",
   kind: "destructive",
   input: z
     .object({
@@ -201,26 +212,37 @@ const undo = defineTool({
     })
     .strict(),
   available: ({ facts }) => facts.isAdmin,
-  run: async ({ facts }, { batch_id }) => {
+  run: async ({ user, facts }, { batch_id }) => {
     if (!facts.isAdmin) return refused(NOT_FOUND, "batch_id");
-    const payments = await prisma.finePayment.findMany({
-      where: { batchId: batch_id },
-      select: {
-        amount: true,
-        penaltyId: true,
-        createdAt: true,
-        penalty: { select: { user: { select: { name: true, email: true } } } },
-      },
-    });
-    if (payments.length === 0) return refused(NOT_FOUND, "batch_id");
-    const total = payments.reduce((sum, one) => sum + one.amount, 0);
-    const fines = new Set(payments.map((one) => one.penaltyId)).size;
-    return fromThrowing(() => undoSettlement(batch_id), {
-      refusals: [
-        "Not authorized",
-        "This deduction came from a processed pay request — it can't be undone here.",
-      ],
-      worked: `Undone: ${nameOf(payments[0].penalty.user)} owes the ${usd(total)} settled on ${dayOf(payments[0].createdAt)} again, on ${fines} ${fines === 1 ? "fine" : "fines"}. They were not told.`,
+    const paymentsOf = () =>
+      prisma.finePayment.findMany({
+        where: { batchId: batch_id },
+        select: {
+          amount: true,
+          penaltyId: true,
+          createdAt: true,
+          penalty: {
+            select: { user: { select: { id: true, name: true, email: true } } },
+          },
+        },
+      });
+    const [first] = await paymentsOf();
+    if (!first) return refused(NOT_FOUND, "batch_id");
+    const person = first.penalty.user;
+    return alone(user.id, moneyOf(person.id), async () => {
+      const payments = await paymentsOf();
+      // The action says nothing about a settlement that is gone already.
+      if (payments.length === 0)
+        return refused("Somebody else has just undone that settlement.");
+      const total = payments.reduce((sum, one) => sum + one.amount, 0);
+      const fines = new Set(payments.map((one) => one.penaltyId)).size;
+      return fromThrowing(() => undoSettlement(batch_id), {
+        refusals: [
+          "Not authorized",
+          "This deduction came from a processed pay request — it can't be undone here.",
+        ],
+        worked: `Undone: ${nameOf(person)} owes the ${usd(total)} settled on ${dayOf(first.createdAt)} again, on ${fines} ${fines === 1 ? "fine" : "fines"}. They were not told.`,
+      });
     });
   },
 });

@@ -27,6 +27,7 @@ const getMine = defineTool({
   description:
     "The signed-in person's own unpaid fines, with what is left on each, how much they have paid off in all, and every bonus they were given. US dollars; fines and bonuses are never set off against each other. As opening the dashboard does, it first brings their own deadline fines up to date, which can add one for a deadline already missed.",
   group: "penalties",
+  keywords: "owe why was I fined rewards penalties",
   kind: "read",
   input: z
     .object({
@@ -86,6 +87,7 @@ const getPolicy = defineTool({
   description:
     "The company's written penalty policy as the Penalties page shows it: what is fined, how much and who it applies to. It is the policy, not what anybody was actually fined.",
   group: "penalties",
+  keywords: "rules",
   kind: "read",
   input: z.object({}).strict(),
   available: () => true,
@@ -113,6 +115,7 @@ const getLedger = defineTool({
   description:
     "Admins only. view owed: who owes fines, the most first, each unpaid fine with its id, oldest first. view settled: who has paid, with each settlement's batch_id, what it went to and whether it can be undone. US dollars. Everybody is listed with a few entries each; give person_id for all of one person's.",
   group: "penalties",
+  keywords: "who was fined unpaid debt",
   kind: "read",
   input: z
     .object({

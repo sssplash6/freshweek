@@ -39,6 +39,9 @@ import {
 } from "@/lib/mcp/tools/admin/people";
 import { performanceReport } from "@/lib/mcp/tools/admin/performance";
 import { nameOf } from "@/lib/mcp/tools/departments/lookup";
+import { listOf } from "@/lib/mcp/tools/goals/shared";
+import { moneyOf } from "@/lib/mcp/tools/penalties/money";
+import { alone, aloneAll } from "@/lib/mcp/turns";
 import { currentMeetingSlot } from "@/lib/meetings";
 import {
   formatMoney,
@@ -122,6 +125,7 @@ const listPeople = defineTool({
   title: "Everyone's goals and standing",
   description: `Admins only. Everybody, leads first, with one period's goals in numbers, when they submitted, fines owed and bonuses. details adds the goals themselves, assigned tasks, open fines and bonuses, with ids. already_on_later_week and stuck_on_earlier_week are for move_user_week_to_current. ${SWEEPS}`,
   group: "admin",
+  keywords: "who has not submitted goals employees",
   kind: "read",
   input: z
     .object({
@@ -377,6 +381,7 @@ const markAttendance = defineTool({
   description:
     "Admins only. Marks a lead for this week's Monday meeting, not an earlier one. skipped fines them $40, plus $20 for each one skipped in a row before it; late fines them $20; they are notified. attended and excused are free. Marking again corrects it: an unpaid fine is changed or taken off without telling them, one with money paid on it stays.",
   group: "admin",
+  keywords: "mark who came to Monday meeting absent late",
   kind: "destructive",
   idempotent: true,
   input: z
@@ -388,38 +393,40 @@ const markAttendance = defineTool({
     })
     .strict(),
   available: admins,
-  run: async (_ctx, { person_id, status }) => {
-    const [person] = await adminTeam(person_id);
-    if (!person) return refused(NOT_FOUND, "person_id");
-    const who = nameOf(person);
-    if (!isExpectedLead(person.memberships))
-      return refused(
-        `${who} doesn't lead a full department, so nobody expects them at the Monday meeting and they can't be marked or fined for it.`,
-        "person_id",
-      );
-    const wanted = status.toUpperCase() as AttendanceStatus;
-    const day = formatYmd(toYmd(currentMeetingSlot()));
-    const marked = (await thisMondayMeeting())?.attendances.find(
-      (a) => a.userId === person_id,
-    );
-    if (marked?.status === wanted)
-      return done(
-        `${who} is marked ${status} for ${day} already. Nothing was changed.`,
-      );
-    const before = await meetingFines(person_id);
-    return fromThrowing(() => setAttendance(person_id, wanted), {
-      refusals: ["Not authorized", "Invalid status"],
-      worked: async () => {
-        const changes = whatChanged(before, await meetingFines(person_id));
-        return done(
-          [
-            `Marked ${who} ${status} for the ${day} meeting.`,
-            ...(changes.length > 0 ? changes : ["No fine changed."]),
-          ].join(" "),
+  // One meeting for everybody marked, and the fine is this person's money.
+  run: ({ user }, { person_id, status }) =>
+    aloneAll(user.id, ["attendance", moneyOf(person_id)], async () => {
+      const [person] = await adminTeam(person_id);
+      if (!person) return refused(NOT_FOUND, "person_id");
+      const who = nameOf(person);
+      if (!isExpectedLead(person.memberships))
+        return refused(
+          `${who} doesn't lead a full department, so nobody expects them at the Monday meeting and they can't be marked or fined for it.`,
+          "person_id",
         );
-      },
-    });
-  },
+      const wanted = status.toUpperCase() as AttendanceStatus;
+      const day = formatYmd(toYmd(currentMeetingSlot()));
+      const marked = (await thisMondayMeeting())?.attendances.find(
+        (a) => a.userId === person_id,
+      );
+      if (marked?.status === wanted)
+        return done(
+          `${who} is marked ${status} for ${day} already. Nothing was changed.`,
+        );
+      const before = await meetingFines(person_id);
+      return fromThrowing(() => setAttendance(person_id, wanted), {
+        refusals: ["Not authorized", "Invalid status"],
+        worked: async () => {
+          const changes = whatChanged(before, await meetingFines(person_id));
+          return done(
+            [
+              `Marked ${who} ${status} for the ${day} meeting.`,
+              ...(changes.length > 0 ? changes : ["No fine changed."]),
+            ].join(" "),
+          );
+        },
+      });
+    }),
 });
 
 const moveWeek = defineTool({
@@ -432,60 +439,63 @@ const moveWeek = defineTool({
   idempotent: true,
   input: z.object({ person_id: id("Who, from admin_list_people.") }).strict(),
   available: admins,
-  run: async (_ctx, { person_id }) => {
-    const [person] = await adminTeam(person_id);
-    if (!person) return refused(NOT_FOUND, "person_id");
-    const who = nameOf(person);
-    // The page has its button only on these rows.
-    const { ahead, behind } = thisCycleWeek(person, currentSubmissionCycle());
-    const off = ahead ?? behind;
-    if (!off)
-      return done(
-        `${who} isn't on a later or an earlier week than the team, so there is nothing to put right. Nothing was changed.`,
-      );
-    const goals = () =>
-      prisma.goal.findMany({
-        where: { week: { userId: person_id } },
-        select: { id: true, title: true },
-      });
-    const before = await goals();
-    return fromThrowing(() => moveUserWeekToCurrent(person_id), {
-      refusals: ["Not authorized", "That user has no current week."],
-      worked: async () => {
-        const [live, after] = await Promise.all([
-          prisma.week.findFirst({
-            where: { userId: person_id, isCurrent: true },
-            orderBy: { startDate: "desc" },
-            select: {
-              startDate: true,
-              endDate: true,
-              submittedAt: true,
-              _count: { select: { goals: true } },
-            },
-          }),
-          goals(),
-        ]);
-        if (live && toYmd(live.startDate) === toYmd(off.startDate))
-          return done(`${who} was on that week already. Nothing was changed.`);
-        const kept = new Set(after.map((g) => g.id));
-        const gone = before.filter((g) => !kept.has(g.id));
+  run: ({ user }, { person_id }) =>
+    alone(user.id, listOf(person_id), async () => {
+      const [person] = await adminTeam(person_id);
+      if (!person) return refused(NOT_FOUND, "person_id");
+      const who = nameOf(person);
+      // The page has its button only on these rows.
+      const { ahead, behind } = thisCycleWeek(person, currentSubmissionCycle());
+      const off = ahead ?? behind;
+      if (!off)
         return done(
-          `Moved ${who} from the week of ${toYmd(off.startDate)} to the week of ${live ? toYmd(live.startDate) : "now"}.${
-            gone.length > 0
-              ? ` ${gone.length} ${gone.length === 1 ? "goal" : "goals"} of the later week went with it, because this week already has ${gone.length === 1 ? "it" : "them"} as far along or further.`
-              : " No goal was deleted."
-          }`,
-          live && {
-            week_from: toYmd(live.startDate),
-            week_to: toYmd(live.endDate),
-            submitted: live.submittedAt !== null,
-            goals: live._count.goals,
-            deleted_goals: gone.slice(0, 50).map((g) => g.title),
-          },
+          `${who} isn't on a later or an earlier week than the team, so there is nothing to put right. Nothing was changed.`,
         );
-      },
-    });
-  },
+      const goals = () =>
+        prisma.goal.findMany({
+          where: { week: { userId: person_id } },
+          select: { id: true, title: true },
+        });
+      const before = await goals();
+      return fromThrowing(() => moveUserWeekToCurrent(person_id), {
+        refusals: ["Not authorized", "That user has no current week."],
+        worked: async () => {
+          const [live, after] = await Promise.all([
+            prisma.week.findFirst({
+              where: { userId: person_id, isCurrent: true },
+              orderBy: { startDate: "desc" },
+              select: {
+                startDate: true,
+                endDate: true,
+                submittedAt: true,
+                _count: { select: { goals: true } },
+              },
+            }),
+            goals(),
+          ]);
+          if (live && toYmd(live.startDate) === toYmd(off.startDate))
+            return done(
+              `${who} was on that week already. Nothing was changed.`,
+            );
+          const kept = new Set(after.map((g) => g.id));
+          const gone = before.filter((g) => !kept.has(g.id));
+          return done(
+            `Moved ${who} from the week of ${toYmd(off.startDate)} to the week of ${live ? toYmd(live.startDate) : "now"}.${
+              gone.length > 0
+                ? ` ${gone.length} ${gone.length === 1 ? "goal" : "goals"} of the later week went with it, because this week already has ${gone.length === 1 ? "it" : "them"} as far along or further.`
+                : " No goal was deleted."
+            }`,
+            live && {
+              week_from: toYmd(live.startDate),
+              week_to: toYmd(live.endDate),
+              submitted: live.submittedAt !== null,
+              goals: live._count.goals,
+              deleted_goals: gone.slice(0, 50).map((g) => g.title),
+            },
+          );
+        },
+      });
+    }),
 });
 
 export const admin: AnyTool[] = [

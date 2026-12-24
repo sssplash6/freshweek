@@ -384,6 +384,33 @@ describe("changing goals", () => {
     ).toBe(true);
   });
 
+  it("lands once for each of two people who delegate to a third at once", async () => {
+    const givers = [await aPerson({ name: "Ann" }), await aPerson()];
+    const friend = await aPerson({ name: "Friend" });
+    const args = await Promise.all(
+      givers.map(async (one) => {
+        const week = await aWeek(one, [
+          {
+            title: "Same goal",
+            subtasks: { create: { title: `By ${one.id}`, position: 1 } },
+          },
+        ]);
+        return { subtask_id: week.goals[0].subtasks[0].id, user_id: friend.id };
+      }),
+    );
+    const both = await Promise.all(
+      givers.map((one, i) => callTool(one, "delegate_subtask", args[i])),
+    );
+    for (const one of both) expect(wordsOf(one)).toContain("Delegated");
+    // Under the one goal of that title, as when they do it one after the other.
+    const theirs = await prisma.goal.findMany({
+      where: { week: { userId: friend.id } },
+      include: { subtasks: true },
+    });
+    expect(theirs).toHaveLength(1);
+    expect(theirs[0].subtasks).toHaveLength(2);
+  });
+
   it("changes only what is given, and tells the people it was delegated to only when theirs changes", async () => {
     const [m, friend] = [await aPerson(), await aPerson({ name: "Friend" })];
     const week = await aWeek(m, [
@@ -420,6 +447,9 @@ describe("changing goals", () => {
       deadline: "2026-12-27",
     });
     expect(wordsOf(moved)).toContain("Friend was told");
+    expect(wordsOf(moved)).toContain(
+      "Deadline: “2026-12-25 14:30” before, “2026-12-27 14:30” now.",
+    );
     expect(await goalNow(goal_id)).toMatchObject({
       title: "Plan",
       priority: "HIGH",
@@ -813,6 +843,8 @@ describe("start_new_week", () => {
       ],
       [{ carry_over: [{ goal_id: "other" }] }, "can be carried over"],
       [{ start_date: "2027-01-04" }, "can't be later than 2026-12-28"],
+      // A slip of the year.
+      [{ start_date: "2025-12-28" }, "before the week being closed began"],
     ] as const) {
       const result = await ask(more);
       expect(result.isError).toBe(true);

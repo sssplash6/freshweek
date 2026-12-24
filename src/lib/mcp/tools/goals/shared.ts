@@ -120,7 +120,10 @@ export const periodWords = (period: { startDate: Date }, of: Scope) =>
     : `the week of ${toYmd(period.startDate)}`;
 
 /** A deadline as it was typed. No time chosen is stored as the end of the day, and says nothing here. */
-export function deadlineOf(stamp: string | null) {
+export function deadlineOf(stamp: string | null): {
+  deadline: string | null;
+  deadline_time?: string;
+} {
   if (stamp === null) return { deadline: null };
   const hm = stamp.slice(11);
   return {
@@ -128,6 +131,15 @@ export function deadlineOf(stamp: string | null) {
     ...(hm === END_OF_DAY ? {} : { deadline_time: hm }),
   };
 }
+
+/** The same in words, for what an answer says it was. */
+export function dueWords(stamp: string | null): string | null {
+  const { deadline, deadline_time } = deadlineOf(stamp);
+  return [deadline, deadline_time].filter(Boolean).join(" ") || null;
+}
+
+/** Held while a goal or a subtask lands on somebody's list, so that two arrive one after the other. */
+export const listOf = (personId: string) => `goals:${personId}`;
 
 /** One goal, written out from what its card shows. */
 export function goalOut(goal: WeekGoal) {

@@ -17,6 +17,7 @@ import {
   paging,
   refused,
   type AnyTool,
+  type ToolResult,
 } from "@/lib/mcp/define";
 import type { ToolContext } from "@/lib/mcp/context";
 import {
@@ -29,6 +30,10 @@ import {
   unknownPerson,
   wrongName,
 } from "@/lib/mcp/tools/departments/lookup";
+import { moneyOf } from "@/lib/mcp/tools/penalties/money";
+import { alone } from "@/lib/mcp/turns";
+import { formatMoney } from "@/lib/penalties";
+import { prisma } from "@/lib/prisma";
 import { weekPercent } from "@/lib/progress";
 
 /** What a department's lead does with the people in it. */
@@ -42,6 +47,7 @@ const getMyDepartmentPanel = defineTool({
   description:
     "The people in the departments the signed-in person leads: how many goals they have this week and percent done, when they submitted, fines owed, open assigned tasks, their latest bonuses, and what the signed-in person may do to each. Counts only, not the goals themselves.",
   group: "departments",
+  keywords: "who has not submitted goals team members",
   kind: "read",
   input: z
     .object({
@@ -127,7 +133,7 @@ const addMember = defineTool({
   idempotent: true,
   input: z
     .object({
-      person_id: id("Who, from list_people."),
+      person_id: id("Who, from list_people with purpose department."),
       department_id: id("Which one, from get_my_department_panel."),
     })
     .strict(),
@@ -198,8 +204,9 @@ const deleteAccount = defineTool({
   name: "delete_member_account",
   title: "Delete someone's account",
   description:
-    "Deletes a person's whole FreshWeek account for good: goals, weeks, fines, bonuses and pay requests with their history. It can't be undone, and they are not told. Admins may delete anyone but themselves; a lead only a plain member whose every department they lead. For a change of teams, take them out of the department instead.",
+    "Deletes a person's whole FreshWeek account for good: goals, weeks, fines, bonuses and pay requests with their history. It can't be undone, and they are not told. Admins may delete anyone but themselves; a lead only a plain member whose every department they lead. The first call says what would go and deletes nothing, if there is anything to lose. For a change of teams, take them out of the department instead.",
   group: "departments",
+  keywords: "employee fire dismiss",
   kind: "destructive",
   input: z
     .object({
@@ -212,38 +219,110 @@ const deleteAccount = defineTool({
         .describe(
           "Their name as listed there, to be sure it is the right one.",
         ),
+      delete_records: z
+        .boolean()
+        .optional()
+        .describe(
+          "true deletes their records too. Only once the person has seen what the first call listed and said yes.",
+        ),
     })
     .strict(),
   available: async ({ facts }) =>
     facts.isAdmin || (await facts.leadsWithPowers()).size > 0,
-  run: async ({ user, facts }, { person_id, name }) => {
-    if (person_id === user.id)
-      return refused("You can't delete your own account.", "person_id");
-    const target = await personById(person_id);
-    // A lead is told why not only about somebody on their own panel.
-    const led = new Set((await facts.leadOf()).map((s) => s.departmentId));
-    if (
-      !target ||
-      !(
-        facts.isAdmin || target.memberships.some((s) => led.has(s.departmentId))
-      )
-    )
-      return unknownPerson();
-    const who = nameOf(target);
-    const allowed = canDeleteAccount(user, await facts.leadsWithPowers(), {
-      ...target,
-      seats: target.memberships,
-    });
-    const wrong = allowed ? wrongName(name, who) : null;
-    if (wrong) return wrong;
-    return fromThrowing(() => deleteMemberAccount(person_id), {
-      refusals: [
-        "You can only delete someone whose every department you lead. Remove them from yours instead, or ask an admin.",
-      ],
-      worked: `Deleted the account of ${who}${target.email && target.email !== who ? ` (${target.email})` : ""} and everything in it.`,
-    });
-  },
+  run: async (ctx, given) =>
+    // Nothing is paid, fined or settled in an account while it goes.
+    alone(ctx.user.id, moneyOf(given.person_id), () => erase(ctx, given)),
 });
+
+/** What goes with an account, in the order somebody would regret it. */
+async function recordsOf(userId: string): Promise<string[]> {
+  const [requests, paid, fines, bonuses, weeks, reports, seats] =
+    await Promise.all([
+      prisma.payrollSubmission.count({ where: { userId } }),
+      prisma.payrollSubmission.count({
+        where: { userId, status: "PROCESSED" },
+      }),
+      prisma.penalty.findMany({
+        where: { userId },
+        select: { amount: true, paidAmount: true, paidAt: true },
+      }),
+      prisma.bonus.count({ where: { userId } }),
+      prisma.week.count({ where: { userId, goals: { some: {} } } }),
+      prisma.dailyReport.count({ where: { userId } }),
+      prisma.departmentMembership.findMany({
+        where: { userId, role: "LEAD" },
+        select: {
+          department: {
+            select: {
+              name: true,
+              _count: { select: { memberships: { where: { role: "LEAD" } } } },
+            },
+          },
+        },
+      }),
+    ]);
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const owed = fines
+    .filter((fine) => fine.paidAt === null)
+    .reduce((sum, fine) => sum + fine.amount - fine.paidAmount, 0);
+  return [
+    ...(requests > 0
+      ? [
+          `${count(requests, "pay request")}${paid > 0 ? `, ${paid} of them paid, with the record of the money` : ""}`,
+        ]
+      : []),
+    ...(fines.length > 0
+      ? [
+          `${count(fines.length, "fine")}${owed > 0 ? `, ${formatMoney(owed)} of it still owed` : ""}`,
+        ]
+      : []),
+    ...(bonuses > 0 ? [bonuses === 1 ? "1 bonus" : `${bonuses} bonuses`] : []),
+    ...(weeks > 0 ? [`the goals of ${count(weeks, "week")}`] : []),
+    ...(reports > 0 ? [count(reports, "daily report")] : []),
+    ...seats
+      .filter(({ department }) => department._count.memberships === 1)
+      .map(({ department }) => `the only lead ${department.name} has`),
+  ];
+}
+
+async function erase(
+  { user, facts }: ToolContext,
+  {
+    person_id,
+    name,
+    delete_records,
+  }: { person_id: string; name: string; delete_records?: boolean },
+): Promise<ToolResult> {
+  if (person_id === user.id)
+    return refused("You can't delete your own account.", "person_id");
+  const target = await personById(person_id);
+  // A lead is told why not only about somebody on their own panel.
+  const led = new Set((await facts.leadOf()).map((s) => s.departmentId));
+  if (
+    !target ||
+    !(facts.isAdmin || target.memberships.some((s) => led.has(s.departmentId)))
+  )
+    return unknownPerson();
+  const who = nameOf(target);
+  const allowed = canDeleteAccount(user, await facts.leadsWithPowers(), {
+    ...target,
+    seats: target.memberships,
+  });
+  const wrong = allowed ? wrongName(name, who) : null;
+  if (wrong) return wrong;
+  const records = allowed ? await recordsOf(person_id) : [];
+  if (records.length > 0 && !delete_records)
+    return refused(
+      `Nothing was deleted yet. With the account of ${who} would go, for good: ${records.join("; ")}. Tell the person this. If they still want it, send the call again with delete_records: true.`,
+      "delete_records",
+    );
+  return fromThrowing(() => deleteMemberAccount(person_id), {
+    refusals: [
+      "You can only delete someone whose every department you lead. Remove them from yours instead, or ask an admin.",
+    ],
+    worked: `Deleted the account of ${who}${target.email && target.email !== who ? ` (${target.email})` : ""} and everything in it${records.length > 0 ? `: ${records.join("; ")}` : ""}.`,
+  });
+}
 
 export const lead: AnyTool[] = [
   getMyDepartmentPanel,

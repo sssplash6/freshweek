@@ -185,6 +185,7 @@ export const performanceReport = defineTool({
   description:
     "Admins only. Scores out of 100 for the team, each department and everybody, best first: half goal completion, a quarter Monday meetings, a quarter submitting on time; null is no goals to go by. person_id or department gives that one's full card instead. Late fines are brought up to date first, as when the admin page is opened, which can fine someone.",
   group: "admin",
+  keywords: "best performer ranking kpi",
   kind: "read",
   input: z
     .object({

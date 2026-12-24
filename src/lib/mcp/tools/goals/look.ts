@@ -124,7 +124,7 @@ const previewStartNewPeriod = defineTool({
   name: "preview_start_new_period",
   title: "Preview closing the week or month",
   description:
-    "What closing the current week or month and starting the next one would take, without doing it: which goals are below 100% and need a reason, which could be carried over, the new dates, and for a week whether it can be started yet (from Friday noon) and when its goals are due. Show this to the person before start_new_week or start_new_month, which can't be undone.",
+    "What closing the current week or month and starting the next one would take, without doing it: which goals are below 100% and need a reason, which could be carried over, the new dates, and for a week whether it can be started yet (from Friday noon) and when its goals are due. Show this to the person before start_new_week or start_new_month, which can't be undone. If they have no week or month yet, looking opens an empty one.",
   group: "goals",
   kind: "read",
   input: z.object({ scope }).strict(),

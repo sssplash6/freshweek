@@ -24,7 +24,9 @@ const PAID_OUT =
 
 const amount = z.number().int().min(1).max(MAX_PENALTY);
 const note = z.string().trim().max(500);
-const bonusId = id("The bonus, as listed with the person's others.");
+const bonusId = id(
+  "The bonus, from get_my_department_panel, or for an admin from admin_list_people with person_id, or admin_list_logs.",
+);
 const available = async (ctx: ToolContext) =>
   (await offeredFor(ctx, "fine_or_bonus")) !== null;
 
@@ -49,6 +51,7 @@ const giveBonus = defineTool({
   description:
     "Gives one person a bonus in whole US dollars: real money, paid with the next pay request they file. They are notified at once with the amount and the note. Admins may reward anyone, a department lead the members under them and themselves.",
   group: "penalties",
+  keywords: "give reward",
   kind: "destructive",
   input: z
     .object({
@@ -69,7 +72,14 @@ const giveBonus = defineTool({
       ],
       worked: async () => {
         const bonus = await prisma.bonus.findFirst({
-          where: { userId: person_id, issuedById: ctx.user.id },
+          // The action says no id. One just like it, given in a browser this
+          // very second, would be the same bonus for all it is used for.
+          where: {
+            userId: person_id,
+            issuedById: ctx.user.id,
+            amount: amount_usd,
+            note: note || null,
+          },
           orderBy: { createdAt: "desc" },
           select: { id: true },
         });

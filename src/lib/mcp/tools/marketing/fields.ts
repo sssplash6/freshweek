@@ -2,6 +2,7 @@ import * as z from "zod";
 
 import type { ToolContext } from "@/lib/mcp/context";
 import { PROGRAMS, tashkentHm, tashkentYmd } from "@/lib/marketing";
+import { prisma } from "@/lib/prisma";
 
 /** What the tools that write to the content plan share. */
 
@@ -49,3 +50,33 @@ export const clearable = <T extends z.ZodType>(field: T) =>
     .nullable()
     .optional()
     .describe(field.description ?? "");
+
+/** What an edit answers when everything it names is so already. Nothing is saved then, and nobody told. */
+export const NOTHING_NEW =
+  "Nothing to change: it is like that already. Nobody was notified.";
+
+export const whenWords = ({ date, time }: { date: string; time: string }) =>
+  `${date} ${time}`;
+
+/** The people behind some ids, by name. */
+export async function namesFor(ids: readonly (string | null)[]) {
+  const people = await prisma.user.findMany({
+    where: { id: { in: ids.filter((one) => one !== null) } },
+    select: { id: true, name: true, email: true },
+  });
+  const names = new Map(people.map((p) => [p.id, p.name ?? p.email]));
+  return (id: string | null) => (id === null ? null : (names.get(id) ?? null));
+}
+
+/** Who heard of it. The actions tell everybody it concerns but whoever did it. */
+export function notified(
+  me: string,
+  name: (id: string) => string | null,
+  ids: readonly (string | null)[],
+): string {
+  const names = [...new Set(ids)].flatMap((one) =>
+    one && one !== me ? [name(one) ?? "Somebody"] : [],
+  );
+  if (names.length === 0) return "Nobody else was notified.";
+  return `${names.join(" and ")} ${names.length > 1 ? "were" : "was"} notified.`;
+}

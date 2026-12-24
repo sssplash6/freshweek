@@ -28,14 +28,17 @@ import {
   type AnyTool,
   type ToolResult,
 } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import {
   currentPeriod,
   deadlineTime,
   dueDay,
+  dueWords,
   GOAL_TITLE_MOST,
   goalId,
   goalInReach,
   goalOut,
+  listOf,
   LOCKED,
   lockedWords,
   periodWords,
@@ -46,6 +49,7 @@ import {
   subtaskInReach,
   toldWords,
 } from "@/lib/mcp/tools/goals/shared";
+import { alone } from "@/lib/mcp/turns";
 import type { ToolContext } from "@/lib/mcp/context";
 import { MAX_GOAL_TITLE } from "@/lib/goals";
 import type { Priority } from "@/lib/priority";
@@ -195,15 +199,36 @@ const updateGoal = defineTool({
       },
       {
         refusals: goalRefusals,
-        worked: async () =>
-          done(
-            `Changed the ${changes.map((one) => one.what).join(" and the ")}.${
-              changes.some((one) => one.reaches)
-                ? toldWords(goal.sharesOut, ", and their copies changed too")
-                : ""
-            }`,
-            await goalNow(user.id, goal_id),
-          ),
+        worked: async () => {
+          const now = await goalNow(user.id, goal_id);
+          return withLines(
+            done(
+              `Changed the ${changes.map((one) => one.what).join(" and the ")} of “${goal.title}”.${
+                changes.some((one) => one.reaches)
+                  ? toldWords(goal.sharesOut, ", and their copies changed too")
+                  : ""
+              }`,
+              now,
+            ),
+            now
+              ? whatChanged([
+                  ["Title", goal.title, now.title],
+                  [
+                    "Deadline",
+                    dueWords(goal.deadline && toStamp(goal.deadline)),
+                    dueWords(
+                      now.deadline && stampOf(now.deadline, now.deadline_time),
+                    ),
+                  ],
+                  [
+                    "Priority",
+                    goal.priority?.toLowerCase() ?? null,
+                    now.priority,
+                  ],
+                ])
+              : [],
+          );
+        },
       },
     );
   },
@@ -215,6 +240,7 @@ const setGoalProgress = defineTool({
   description:
     "Sets how far along one of the signed-in person's own goals is, 0 to 100 percent, in place of what its subtasks add up to. Ticking a subtask afterwards goes back to the subtasks. It does not mark the goal complete: use complete_goal for that. Works while the goals are submitted. Nobody is told.",
   group: "goals",
+  keywords: "percent done",
   kind: "write",
   idempotent: true,
   input: z
@@ -236,7 +262,7 @@ const setGoalProgress = defineTool({
       refusals: goalRefusals,
       worked: async () =>
         done(
-          `“${found.goal.title}” is at ${percent}%.`,
+          `“${found.goal.title}” is at ${percent}%. It was at ${goalPercent(found.goal)}%.`,
           await goalNow(user.id, goal_id),
         ),
     });
@@ -487,7 +513,8 @@ const delegateGoal = defineTool({
   description:
     "Gives a teammate a copy of one of the signed-in person's own goals, with its priority, deadline and subtasks, and notifies them. It lands in the teammate's own current week or month, even if they have submitted theirs. The original stays; later changes to its title or deadline reach the copy. It can't be taken back. Works while the goals are submitted.",
   group: "goals",
-  kind: "write",
+  // It lands on somebody else's list, and nothing here takes it off again.
+  kind: "destructive",
   // Each goal goes to each person once: the action skips a second time.
   idempotent: true,
   input: z.object({ goal_id: goalId, user_id: recipient }).strict(),
@@ -502,9 +529,11 @@ const delegateGoal = defineTool({
       return done(
         `${displayName(to)} already has “${goal.title}”. Nothing was sent again.`,
       );
-    return fromActionState(
-      await shareGoal(goal_id, user_id),
-      `Delegated “${goal.title}” to ${displayName(to)}, who was notified. It is in their current ${found.month ? "month" : "week"}.`,
+    return alone(user.id, listOf(user_id), async () =>
+      fromActionState(
+        await shareGoal(goal_id, user_id),
+        `Delegated “${goal.title}” to ${displayName(to)}, who was notified. It is in their current ${found.month ? "month" : "week"}.`,
+      ),
     );
   },
 });
@@ -515,7 +544,7 @@ const delegateSubtask = defineTool({
   description:
     "Gives a teammate a copy of one subtask of the signed-in person's own goals, and notifies them. It lands in the teammate's own current week or month, under a goal of the same title, which is made if they have none. The original stays; a later rename reaches the copy. It can't be taken back. Works while the goals are submitted.",
   group: "goals",
-  kind: "write",
+  kind: "destructive",
   idempotent: true,
   input: z.object({ subtask_id: subtaskId, user_id: recipient }).strict(),
   available: onboarded,
@@ -528,9 +557,11 @@ const delegateSubtask = defineTool({
         return done(
           `${displayName(to)} already has “${subtask.title}”. Nothing was sent again.`,
         );
-      return fromActionState(
-        await shareSubtask(subtask_id, user_id),
-        `Delegated “${subtask.title}” to ${displayName(to)}, who was notified. It is in their current ${found.month ? "month" : "week"}, under “${goal.title}”.`,
+      return alone(ctx.user.id, listOf(user_id), async () =>
+        fromActionState(
+          await shareSubtask(subtask_id, user_id),
+          `Delegated “${subtask.title}” to ${displayName(to)}, who was notified. It is in their current ${found.month ? "month" : "week"}, under “${goal.title}”.`,
+        ),
       );
     }),
 });

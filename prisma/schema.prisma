@@ -1529,9 +1529,13 @@ model McpUpload {
 // twice is done once, whichever instance hears it (src/lib/mcp/repeat.ts).
 // FreshWeek's alone: Freshlog runs as one instance and remembers these in
 // memory. Swept 90 seconds after the change was made.
+//
+// Whose turn it is to change something is kept here too, in rows without an
+// answer (src/lib/mcp/turns.ts).
 model McpAnswer {
   id        Int       @id @default(autoincrement())
-  // SHA-256 of who asked, which tool, and what with.
+  // SHA-256 of who asked, which tool, and what with; or what somebody has the
+  // turn at: "turn:" and whose changes, "alone:" and what they change.
   key       String
   userId    String
   startedAt DateTime

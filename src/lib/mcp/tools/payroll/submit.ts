@@ -21,12 +21,16 @@ import {
   lower,
   nameOf,
   payBy,
+  payoutDetailsOnFile,
   prose,
   statusOf,
   toCents,
   wholeDollars,
   withChanges,
 } from "@/lib/mcp/tools/payroll/shared";
+import { withLines } from "@/lib/mcp/tools/changes";
+import { moneyOf } from "@/lib/mcp/tools/penalties/money";
+import { alone } from "@/lib/mcp/turns";
 import { withUpload } from "@/lib/mcp/uploads";
 import { formatTashkent } from "@/lib/payroll";
 import { approvingLeadsFor } from "@/lib/payrollApproval";
@@ -286,7 +290,19 @@ function withReceipts(
   );
 }
 
-async function filed(mine: MyPayroll, userId: string): Promise<ToolResult> {
+/** What stood before a filing, for the answer to say beside what stands now. */
+type Before = {
+  /** The request this one took the place of. */
+  rewritten: MyPayroll["current"];
+  /** The way of being paid whose details don't go along. */
+  detailsLeft: PayrollMethod | null;
+};
+
+async function filed(
+  mine: MyPayroll,
+  userId: string,
+  { rewritten, detailsLeft }: Before,
+): Promise<ToolResult> {
   const now = await prisma.payrollSubmission.findFirstOrThrow({
     where: { userId, periodId: mine.period.id },
     orderBy: { filing: "desc" },
@@ -314,39 +330,73 @@ async function filed(mine: MyPayroll, userId: string): Promise<ToolResult> {
   const waitsFor = now.parts
     .filter((part) => part.approvedAt === null)
     .map((part) => part.departmentName);
-  const leads = (await approvingLeadsFor(prisma, userId))
-    .filter(
-      (lead) =>
-        now.parts.length === 0 ||
-        lead.departments.some((name) => waitsFor.includes(name)),
-    )
-    .map((lead) => (lead.id === userId ? "you" : nameOf(lead)));
+  const leads = (await approvingLeadsFor(prisma, userId)).filter(
+    (lead) =>
+      now.parts.length === 0 ||
+      lead.departments.some((name) => waitsFor.includes(name)),
+  );
+  const others = leads.filter((lead) => lead.id !== userId).map(nameOf);
+  const own = others.length < leads.length;
   const next =
     now.status === "WITH_LEAD"
-      ? `It waits for approval by ${leads.join(" and ")}. Finance hears of it after that.`
-      : "It is with finance for payment.";
-  return done(
-    `Sent for ${requestLabel(mine)}: ${formatMoney(now.netTotal)} net. ${next} Whoever it waits for was notified and emailed the invoice.`,
-    {
-      request_id: now.id,
-      ...statusOf(now),
-      salary_usd: now.baseSalary,
-      bonuses_usd: now.bonusesTotal,
-      fines_usd: now.finesTotal,
-      expenses_usd: fromCents(now.expensesTotalCents),
-      net_usd: now.netTotal,
-      ...payBy(now.paymentMethod),
-      ...(now.parts.length > 0
-        ? {
-            parts: now.parts.map((part) => ({
-              department: part.departmentName,
-              amount_usd: partAmount(part, now.parts, now.netTotal),
-              approved: part.approvedAt !== null,
-            })),
-          }
-        : {}),
-      url: siteUrl("/payroll"),
-    },
+      ? `It waits for approval by ${[...others, ...(own ? ["you"] : [])].join(" and ")}. ${
+          others.length > 0
+            ? `${others.join(" and ")} ${others.length > 1 ? "were" : "was"} notified.`
+            : "Nobody else was told."
+        }${own ? " Your own part is approved with approve_pay_request." : ""} Finance hears of it after that.`
+      : "It is with finance for payment, and they were notified.";
+  const approvals = !rewritten
+    ? []
+    : rewritten.parts.length > 0
+      ? rewritten.parts
+          .filter((part) => part.approvedAt !== null)
+          .map((part) => part.departmentName)
+      : // One without parts is only with finance once a lead has approved it.
+        rewritten.status === "SUBMITTED" && now.status === "WITH_LEAD"
+        ? ["the whole request"]
+        : [];
+  const lines = [
+    ...(rewritten
+      ? [
+          `It was ${formatMoney(rewritten.netTotal)} net before (${PAYROLL_STATUS_LABEL[rewritten.status].toLowerCase()}).`,
+        ]
+      : []),
+    ...(approvals.length > 0
+      ? [
+          `The approval for ${approvals.join(" and ")} is lost and has to be given again.`,
+        ]
+      : []),
+    ...(detailsLeft
+      ? [
+          `The payout details for ${PAYROLL_METHOD_LABEL[detailsLeft]} don't go along with this one. To be paid that way again, they are entered on the website.`,
+        ]
+      : []),
+  ];
+  return withLines(
+    done(
+      `Sent for ${requestLabel(mine)}: ${formatMoney(now.netTotal)} net. ${next}`,
+      {
+        request_id: now.id,
+        ...statusOf(now),
+        salary_usd: now.baseSalary,
+        bonuses_usd: now.bonusesTotal,
+        fines_usd: now.finesTotal,
+        expenses_usd: fromCents(now.expensesTotalCents),
+        net_usd: now.netTotal,
+        ...payBy(now.paymentMethod),
+        ...(now.parts.length > 0
+          ? {
+              parts: now.parts.map((part) => ({
+                department: part.departmentName,
+                amount_usd: partAmount(part, now.parts, now.netTotal),
+                approved: part.approvedAt !== null,
+              })),
+            }
+          : {}),
+        url: siteUrl("/payroll"),
+      },
+    ),
+    lines,
   );
 }
 
@@ -354,94 +404,108 @@ export const submitPayRequest = defineTool({
   name: "submit_pay_request",
   title: "Send my pay request",
   description:
-    "Files the signed-in person's pay request for the current month, or rewrites the one in replace_request_id. Outstanding bonuses and fines are pulled in by themselves: look at preview_pay_request first, and confirm the figures with the person. What is left out of a rewrite stays, but every approval is lost, hours changes too, and it waits again. Notifies and emails the invoice to the department lead, or to finance. Money goes to the payout details of the last request; those can only be seen and changed on the website.",
+    "Files the signed-in person's pay request for the current month, or rewrites the one in replace_request_id. Outstanding bonuses and fines are pulled in by themselves: look at preview_pay_request first, and confirm the figures with the person. What is left out of a rewrite stays, but every approval is lost, hours changes too, and it waits again. Notifies and emails the invoice to the department lead, or to finance. Money goes to the payout details of the last request; those can only be seen and changed on the website, and a change of pay_by to a way that needs none doesn't take them along.",
   group: "payroll",
+  keywords: "file submit payroll ask for salary wage",
   kind: "destructive",
   openWorld: true,
   input,
   available: () => true,
-  run: async (ctx, given) => {
-    const { user } = ctx;
-    const mine = await myPayroll(ctx);
-    if ("refusal" in mine) return refused(mine.refusal);
-
-    const { current, latest } = mine;
-    const rewrites = current && !mine.filingAgain ? current : null;
-    // The website shows which of the two it is; here the action would decide it silently.
-    if (given.replace_request_id === undefined && rewrites) {
-      return refused(
-        whyNot(mine) ??
-          `There is already a ${requestLabel(mine)} request (${PAYROLL_STATUS_LABEL[rewrites.status]}, ${formatMoney(rewrites.netTotal)} net). To rewrite it, send replace_request_id: ${rewrites.id}.`,
-      );
-    }
-    if (
-      given.replace_request_id !== undefined &&
-      given.replace_request_id !== rewrites?.id
-    )
-      return refused(
-        "That isn't this month's request. get_payroll_status has its id, if there is one to rewrite.",
-        "replace_request_id",
-      );
-    const not = whyNot(mine);
-    if (not) return refused(not);
-
-    const pay = salaries(mine, given);
-    if ("wrong" in pay) return refused(pay.wrong, pay.field);
-
-    const before = rewrites ?? latest;
-    const wanted = given.pay_by?.toUpperCase() as PayrollMethod | undefined;
-    const method = wanted ?? before?.paymentMethod;
-    if (!method || !PAYROLL_METHODS_OFFERED.includes(method))
-      return refused(
-        "Ask how the person wants to be paid. get_payroll_status has the ways.",
-        "pay_by",
-      );
-    // The form starts from these too. They go from the database to the action and nowhere else.
-    const details = parsePaymentDetails(before?.paymentDetails);
-    if (validatePaymentDetails(method, details) !== null)
-      return refused(
-        `${PAYROLL_METHOD_LABEL[method]} needs payout details that aren't on file, and those are never given here. Open ${siteUrl("/payroll")} and send the request there.`,
-        "pay_by",
-      );
-
-    const merged = withChanges(rewrites?.expenses ?? [], given.expenses ?? []);
-    if ("error" in merged) return refused(merged.error, "expenses");
-    const { lines } = merged;
-
-    return withReceipts(
-      user.id,
-      lines.flatMap(({ change }, at) =>
-        change?.receipt_upload_id
-          ? [{ at, uploadId: change.receipt_upload_id }]
-          : [],
-      ),
-      async (receipts) =>
-        fromActionState(
-          await submitPayroll(
-            formOf({
-              ...pay,
-              paymentMethod: method,
-              ...Object.fromEntries(
-                paymentFieldsFor(method).map((field) => [
-                  `detail_${field.key}`,
-                  details[field.key],
-                ]),
-              ),
-              expenses: JSON.stringify(
-                lines.map((line) => ({
-                  ...(line.id ? { id: line.id } : {}),
-                  label: line.label,
-                  amount: fromCents(line.amountCents).toFixed(2),
-                })),
-              ),
-              ...receipts,
-            }),
-          ),
-          () => filed(mine, user.id),
-        ),
-    );
-  },
+  // Finance corrects the same request, and pays it.
+  run: (ctx, given) =>
+    alone(ctx.user.id, moneyOf(ctx.user.id), () => send(ctx, given)),
 });
+
+async function send(ctx: ToolContext, given: Input): Promise<ToolResult> {
+  const { user } = ctx;
+  const mine = await myPayroll(ctx);
+  if ("refusal" in mine) return refused(mine.refusal);
+
+  const { current, latest } = mine;
+  const rewrites = current && !mine.filingAgain ? current : null;
+  // The website shows which of the two it is; here the action would decide it silently.
+  if (given.replace_request_id === undefined && rewrites) {
+    return refused(
+      whyNot(mine) ??
+        `There is already a ${requestLabel(mine)} request (${PAYROLL_STATUS_LABEL[rewrites.status]}, ${formatMoney(rewrites.netTotal)} net). To rewrite it, send replace_request_id: ${rewrites.id}.`,
+    );
+  }
+  if (
+    given.replace_request_id !== undefined &&
+    given.replace_request_id !== rewrites?.id
+  )
+    return refused(
+      "That isn't this month's request. get_payroll_status has its id, if there is one to rewrite.",
+      "replace_request_id",
+    );
+  const not = whyNot(mine);
+  if (not) return refused(not);
+
+  const pay = salaries(mine, given);
+  if ("wrong" in pay) return refused(pay.wrong, pay.field);
+
+  const before = rewrites ?? latest;
+  const wanted = given.pay_by?.toUpperCase() as PayrollMethod | undefined;
+  const method = wanted ?? before?.paymentMethod;
+  if (!method || !PAYROLL_METHODS_OFFERED.includes(method))
+    return refused(
+      "Ask how the person wants to be paid. get_payroll_status has the ways.",
+      "pay_by",
+    );
+  // The form starts from these too. They go from the database to the action and nowhere else.
+  const details = parsePaymentDetails(before?.paymentDetails);
+  if (validatePaymentDetails(method, details) !== null)
+    return refused(
+      `${PAYROLL_METHOD_LABEL[method]} needs payout details that aren't on file, and those are never given here. Open ${siteUrl("/payroll")} and send the request there.`,
+      "pay_by",
+    );
+
+  const merged = withChanges(rewrites?.expenses ?? [], given.expenses ?? []);
+  if ("error" in merged) return refused(merged.error, "expenses");
+  const { lines } = merged;
+
+  return withReceipts(
+    user.id,
+    lines.flatMap(({ change }, at) =>
+      change?.receipt_upload_id
+        ? [{ at, uploadId: change.receipt_upload_id }]
+        : [],
+    ),
+    async (receipts) =>
+      fromActionState(
+        await submitPayroll(
+          formOf({
+            ...pay,
+            paymentMethod: method,
+            ...Object.fromEntries(
+              paymentFieldsFor(method).map((field) => [
+                `detail_${field.key}`,
+                details[field.key],
+              ]),
+            ),
+            expenses: JSON.stringify(
+              lines.map((line) => ({
+                ...(line.id ? { id: line.id } : {}),
+                label: line.label,
+                amount: fromCents(line.amountCents).toFixed(2),
+              })),
+            ),
+            ...receipts,
+          }),
+        ),
+        () =>
+          filed(mine, user.id, {
+            rewritten: rewrites,
+            detailsLeft:
+              before &&
+              payoutDetailsOnFile(method, before.paymentDetails) === null &&
+              payoutDetailsOnFile(before.paymentMethod, before.paymentDetails)
+                ? before.paymentMethod
+                : null,
+          }),
+      ),
+  );
+}
 
 /** What a filing with these figures would come to, worked out as the form does. */
 export function netOf(

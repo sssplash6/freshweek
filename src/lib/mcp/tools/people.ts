@@ -23,15 +23,16 @@ const listPeople = defineTool({
   name: "list_people",
   title: "Find who to pick",
   description:
-    "Ids of the people the signed-in person may pick for one purpose, by name. The crowd differs with the purpose: assign and fine_or_bonus are only for admins and department leads, marketing only for the content plan. Two people can match one name: ask which, never guess. For phones and emails use list_team.",
+    "Ids of the people the signed-in person may pick for one purpose, by name. The crowd differs with the purpose: assign, fine_or_bonus and department are only for admins and department leads, marketing only for the content plan. Two people can match one name: ask which, never guess. For phones and emails use list_team.",
   group: "people",
+  keywords: "find colleague employee staff",
   kind: "read",
   input: z
     .object({
       purpose: z
         .enum(PURPOSES)
         .describe(
-          "delegate: hand over an own goal. assign: assign a task. fine_or_bonus: give either. report: report a colleague. meeting: a meeting's attendees. marketing: content plan work.",
+          "delegate: hand over an own goal. assign: assign a task. fine_or_bonus: give either. report: report a colleague. meeting: a meeting's attendees. marketing: content plan work. department: somebody to put in a department.",
         ),
       query: search(
         "Words from a name or a department; all of them must match. Leave out for everybody.",
@@ -61,6 +62,10 @@ const listPeople = defineTool({
       },
     });
     const terms = searchTerms(query);
+    const matches = (row: { name: string; department: string | null }) => {
+      const words = `${row.name} ${row.department ?? ""}`.toLowerCase();
+      return terms.every((term) => words.includes(term));
+    };
     const rows = people
       .map((one) => ({
         id: one.id,
@@ -69,12 +74,22 @@ const listPeople = defineTool({
         department: one.approvedAt ? departmentLine(one.memberships) : null,
         is_me: one.id === ctx.user.id,
       }))
-      .filter((row) => {
-        const words = `${row.name} ${row.department ?? ""}`.toLowerCase();
-        return terms.every((term) => words.includes(term));
-      });
+      .filter(matches);
     const { items, ...page } = pageOf(rows, { limit, offset });
-    return data({ people: items, ...page });
+    // An empty list reads as "there is no such person", and an app then looks
+    // for somebody with a name like it.
+    const elsewhere =
+      rows.length === 0 && terms.length > 0
+        ? (await teamRoster(ctx.user.id)).filter((one) =>
+            matches({ name: nameOf(one), department: one.department }),
+          ).length
+        : 0;
+    return data(
+      { people: items, ...page },
+      elsewhere > 0
+        ? `${elsewhere === 1 ? "Somebody" : `${elsewhere} people`} on the team ${elsewhere === 1 ? "matches" : "match"} that, but nobody the signed-in person may pick for ${purpose}. Tell them so: don't take somebody else instead.`
+        : undefined,
+    );
   },
 });
 
@@ -84,6 +99,7 @@ const listTeam = defineTool({
   description:
     "The company's team directory: each person's departments, whether they lead one, work email, work phone, Telegram, LinkedIn, Instagram and birthday (day and month). excel_url downloads the same people as a spreadsheet, without the social links and birthdays.",
   group: "people",
+  keywords: "phone number telegram contact colleague employee staff",
   kind: "read",
   input: z
     .object({

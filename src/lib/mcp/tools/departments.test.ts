@@ -207,6 +207,34 @@ describe("delete_member_account", () => {
       expect(await exists(user)).toBe(true);
   });
 
+  it("first says what goes with it, and deletes nothing", async () => {
+    const boss = await anAdmin();
+    const home = await aDepartment("Home");
+    const lead = await aPerson({
+      name: "Lee",
+      role: "LEAD",
+      departmentId: home.id,
+    });
+    await prisma.penalty.create({
+      data: { userId: lead.id, amount: 40, paidAmount: 15, type: "OTHER" },
+    });
+    await prisma.bonus.create({ data: { userId: lead.id, amount: 5 } });
+    const what =
+      "1 fine, $25 of it still owed; 1 bonus; the only lead Home has";
+    const first = await remove(boss, lead);
+    expect(first.isError).toBe(true);
+    expect(wordsOf(first)).toContain("Nothing was deleted yet");
+    expect(wordsOf(first)).toContain(what);
+    expect(await exists(lead)).toBe(true);
+    const second = await callTool(boss, "delete_member_account", {
+      person_id: lead.id,
+      name: "Lee",
+      delete_records: true,
+    });
+    expect(wordsOf(second)).toContain(`everything in it: ${what}.`);
+    expect(await exists(lead)).toBe(false);
+  });
+
   it("lets an admin delete anyone but themselves, and a lead never an admin", async () => {
     const boss = await anAdmin();
     const [seatOfBoss] = await prisma.departmentMembership.findMany({
@@ -220,7 +248,15 @@ describe("delete_member_account", () => {
     expect((await remove(lead, boss)).isError).toBe(true);
     expect(wordsOf(await remove(boss, boss))).toContain("your own account");
     expect(await exists(boss)).toBe(true);
-    expect(wordsOf(await remove(boss, lead))).toContain("Deleted");
+    expect(
+      wordsOf(
+        await callTool(boss, "delete_member_account", {
+          person_id: lead.id,
+          name: "Lee",
+          delete_records: true,
+        }),
+      ),
+    ).toContain("Deleted");
     expect(await exists(lead)).toBe(false);
   });
 });
@@ -379,6 +415,24 @@ describe("the departments themselves", () => {
     );
     expect(await exists(only)).toBe(true);
     expect(await prisma.department.count({ where: { id: other.id } })).toBe(0);
+  });
+
+  it("are made once when two admins ask at the same moment", async () => {
+    const [one, two] = [await anAdmin(), await anAdmin()];
+    vi.stubEnv("ADMIN_EMAILS", `${one.email},${two.email}`);
+    const both = await Promise.all(
+      [one, two].map((boss) =>
+        callTool(boss, "create_department", { name: "Twice" }),
+      ),
+    );
+    const words = both.map(wordsOf);
+    expect(words).toContainEqual(
+      expect.stringContaining("Created the department Twice."),
+    );
+    expect(words).toContainEqual(
+      expect.stringContaining('"Twice" already exists.'),
+    );
+    expect(await prisma.department.count({ where: { name: "Twice" } })).toBe(1);
   });
 
   it("never gives or takes the name that opens the content plan", async () => {

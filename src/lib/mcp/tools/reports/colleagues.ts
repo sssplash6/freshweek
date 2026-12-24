@@ -36,6 +36,7 @@ const report = defineTool({
   description:
     "Files one report about one or more colleagues with the admin team, for example for not answering in 2 business days. It is not anonymous: every admin is notified with the signed-in person's name, the names reported and the reason. It can't be edited or withdrawn, so confirm the names and the words first.",
   group: "reports",
+  keywords: "complain complaint",
   kind: "destructive",
   input: z
     .object({
@@ -151,7 +152,8 @@ const setStatus = defineTool({
   description:
     "Admins only. Marks a colleague report actioned or dismissed, with an optional note on what was done or why not, or opens it again, which erases who closed it and the note. The person who filed it can see the outcome and the note; nobody is notified. Actioned records a decision: it fines nobody.",
   group: "reports",
-  kind: "write",
+  // Opening one again erases a note that is kept nowhere else.
+  kind: "destructive",
   input: z
     .object({
       report_id: id("The report, from list_colleague_reports."),
@@ -174,7 +176,11 @@ const setStatus = defineTool({
     if (!facts.isAdmin) return refused(NOT_FOUND, "report_id");
     const now = await prisma.colleagueReport.findUnique({
       where: { id: report_id },
-      select: { status: true, resolution: true },
+      select: {
+        status: true,
+        resolution: true,
+        closedBy: { select: { name: true, email: true } },
+      },
     });
     if (!now) return refused(NOT_FOUND, "report_id");
     if (now.status === STATUS[status])
@@ -192,7 +198,7 @@ const setStatus = defineTool({
         worked: () =>
           done(
             status === "open"
-              ? `The report is open again.${now.resolution ? ` Its note was erased: “${now.resolution}”.` : ""}`
+              ? `The report is open again. It was ${WORD[now.status]}${now.closedBy ? `, closed by ${nameOf(now.closedBy)}` : ""}.${now.resolution ? ` Its note was erased: “${now.resolution}”.` : ""}`
               : `The report is marked ${status}${kept ? `, with the note “${kept}”` : ""}. Nobody was notified.`,
             { report_id, status },
           ),

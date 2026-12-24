@@ -90,6 +90,7 @@ describe("assign_tasks", () => {
     });
     expect(result.isError).toBeFalsy();
     expect(wordsOf(result)).toContain("Member and Second");
+    expect(wordsOf(result)).toContain("4 tasks in all");
     const made = await prisma.assignedTask.findMany({
       where: { assignedById: lead.id },
     });
@@ -171,12 +172,15 @@ describe("edit_assigned_task", () => {
       deadline: new Date("2026-12-31"),
       scope: "MONTHLY",
     });
-    await callTool(lead, "edit_assigned_task", {
+    const cleared = await callTool(lead, "edit_assigned_task", {
       task_id: task.id,
       deadline: null,
       note: null,
       period: "weekly",
     });
+    expect(wordsOf(cleared)).toContain(
+      "Note: “Ring twice” before, nothing now.",
+    );
     expect(await read(task.id)).toMatchObject({
       title: "Call the college",
       note: null,

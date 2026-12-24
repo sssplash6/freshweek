@@ -34,6 +34,7 @@ import {
   unknownPerson,
   wrongName,
 } from "@/lib/mcp/tools/departments/lookup";
+import { alone } from "@/lib/mcp/turns";
 import { prisma } from "@/lib/prisma";
 import { ROLE_LABEL } from "@/lib/team";
 
@@ -62,6 +63,9 @@ const namesake = (name: string) =>
     where: { name: { equals: name, mode: "insensitive" } },
     select: { id: true, name: true },
   });
+
+/** Held from looking whether a name is free until it is taken. */
+const NAMES = "department names";
 
 const nameTaken = (name: string) => `"${name}" already exists.`;
 
@@ -130,19 +134,20 @@ const create = defineTool({
   kind: "write",
   input: z.object({ name: nameField }).strict(),
   available: admins,
-  run: async (_ctx, { name }) => {
-    const clash = await namesake(tidy(name));
-    if (clash) return refused(nameTaken(clash.name), "name");
-    return fromThrowing(() => createDepartment(name), {
-      refusals: ["Not authorized", nameTaken(tidy(name))],
-      worked: async () => {
-        const made = await namesake(tidy(name));
-        return done(`Created the department ${tidy(name)}.`, {
-          department_id: made?.id ?? null,
-        });
-      },
-    });
-  },
+  run: ({ user }, { name }) =>
+    alone(user.id, NAMES, async () => {
+      const clash = await namesake(tidy(name));
+      if (clash) return refused(nameTaken(clash.name), "name");
+      return fromThrowing(() => createDepartment(name), {
+        refusals: ["Not authorized", nameTaken(tidy(name))],
+        worked: async () => {
+          const made = await namesake(tidy(name));
+          return done(`Created the department ${tidy(name)}.`, {
+            department_id: made?.id ?? null,
+          });
+        },
+      });
+    }),
 });
 
 const rename = defineTool({
@@ -156,7 +161,7 @@ const rename = defineTool({
     .object({ department_id: departmentId, new_name: nameField })
     .strict(),
   available: admins,
-  run: async (_ctx, { department_id, new_name }) => {
+  run: async ({ user }, { department_id, new_name }) => {
     const department = await departmentById(department_id);
     if (!department) return unknownDepartment();
     const name = tidy(new_name);
@@ -166,12 +171,14 @@ const rename = defineTool({
       return refused(
         `The name ${MARKETING_DEPARTMENT} is what lets a department's people into the content plan, so it isn't given or taken away here. If that is really meant, do it on ${siteUrl("/departments")}`,
       );
-    const clash = await namesake(name);
-    if (clash && clash.id !== department_id)
-      return refused(nameTaken(clash.name), "new_name");
-    return fromThrowing(() => renameDepartment(department_id, name), {
-      refusals: ["Not authorized", "Department not found", nameTaken(name)],
-      worked: `Renamed ${department.name} to ${name}.`,
+    return alone(user.id, NAMES, async () => {
+      const clash = await namesake(name);
+      if (clash && clash.id !== department_id)
+        return refused(nameTaken(clash.name), "new_name");
+      return fromThrowing(() => renameDepartment(department_id, name), {
+        refusals: ["Not authorized", "Department not found", nameTaken(name)],
+        worked: `Renamed ${department.name} to ${name}.`,
+      });
     });
   },
 });

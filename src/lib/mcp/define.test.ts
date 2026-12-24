@@ -25,7 +25,8 @@ describe("answers", () => {
   it("sends an object both ways, and the same both ways", () => {
     const at = new Date("2026-12-24T10:00:00.000Z");
     const result = data({ at, gone: undefined }, "1 of 1.");
-    expect(result.structuredContent).toEqual({ at: at.toISOString() });
+    // On the clock everybody here goes by, which the instructions promise.
+    expect(result.structuredContent).toEqual({ at: "2026-12-24T15:00+05:00" });
     expect(JSON.parse(wordsOf(result).split("\n")[0])).toEqual(
       result.structuredContent,
     );

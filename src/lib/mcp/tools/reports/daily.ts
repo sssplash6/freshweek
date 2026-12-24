@@ -5,7 +5,10 @@ import {
   reconcileDailyReportFines,
   reconcileDailyReportReminders,
 } from "@/lib/dailyReportFines";
-import { dailyReporterFirstName } from "@/lib/dailyReports";
+import {
+  dailyReporterFirstName,
+  dailyReportRecipient,
+} from "@/lib/dailyReports";
 import {
   DAILY_REPORTS_EPOCH,
   dayDeadline,
@@ -35,6 +38,8 @@ import {
   refused,
   type AnyTool,
 } from "@/lib/mcp/define";
+import { emailIsOn } from "@/lib/mcp/tools/changes";
+import { prisma } from "@/lib/prisma";
 
 /** Daily reports: a few people write one each weekday, and one person reads them. */
 
@@ -100,7 +105,9 @@ const send = defineTool({
   title: "Send a daily report",
   description: `Sends the signed-in person's report for one day, or a corrected one in its place. Every send notifies and emails the person who reads the reports, so show the text first. Days are Tashkent days: just after midnight people often mean yesterday, so name the day. Only today and days list_my_daily_reports shows. A late one doesn't take back its fine.`,
   group: "reports",
-  kind: "write",
+  keywords: "write submit file day",
+  // It goes to somebody's inbox, and replaces a text that is not kept.
+  kind: "destructive",
   openWorld: true,
   input: z
     .object({
@@ -115,7 +122,7 @@ const send = defineTool({
         .boolean()
         .default(false)
         .describe(
-          "true to replace a report already sent for that day. The old text is not kept.",
+          "true to replace a report already sent for that day. The old text is kept only in the answer.",
         ),
     })
     .strict(),
@@ -140,14 +147,32 @@ const send = defineTool({
         `A report for ${dayLabel(ymd)} was already sent. Send replace: true to put this one in its place.`,
         "replace",
       );
+    const reader = await prisma.user.findFirst({
+      where: {
+        email: { equals: dailyReportRecipient(), mode: "insensitive" },
+        NOT: { id: user.id },
+      },
+      select: { id: true },
+    });
+    const own =
+      user.email?.toLowerCase() === dailyReportRecipient().toLowerCase();
+    const told = [
+      ...(reader ? ["notified"] : []),
+      ...(emailIsOn() && !own ? ["emailed"] : []),
+    ].join(" and ");
     return fromActionState(await sendDailyReport(ymd, text), () => {
       const late =
         !existing.report &&
         isRequiredDay(fromYmd(ymd)) &&
         Date.now() > dayDeadline(fromYmd(ymd)).getTime();
       return done(
-        `${existing.report ? "Replaced" : "Sent"} your report for ${dayLabel(ymd)}. Its reader was notified, and emailed if email is on.${late ? " It counts as late: it was due by 5 AM the next morning." : ""}`,
-        { day: ymd },
+        `${existing.report ? "Replaced" : "Sent"} your report for ${dayLabel(ymd)}. ${told ? `Its reader was ${told}.` : "Nobody was notified: its reader has no account here yet, and email is switched off."}${late ? " It counts as late: it was due by 5 AM the next morning." : ""}`,
+        {
+          day: ymd,
+          ...(existing.report
+            ? { replaced_text: existing.report.content }
+            : {}),
+        },
       );
     });
   },

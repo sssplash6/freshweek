@@ -372,6 +372,25 @@ describe("Monday attendance", () => {
     expect((await finesOf(lead)).map((f) => f.amount)).toEqual([40, 60]);
   });
 
+  it("marks two leads at once, and one lead once by two admins", async () => {
+    const [one, two] = [await anAdmin(), await anAdmin()];
+    vi.stubEnv("ADMIN_EMAILS", `${one.email},${two.email}`);
+    const [first, second] = [
+      await aPerson({ role: "LEAD" }),
+      await aPerson({ role: "LEAD" }),
+    ];
+    const all = await Promise.all([
+      mark(one, first, "skipped"),
+      mark(two, second, "late"),
+      mark(two, first, "skipped"),
+    ]);
+    for (const result of all)
+      expect(result.isError, wordsOf(result)).toBeFalsy();
+    expect(await prisma.meeting.count()).toBe(1);
+    expect(await finesOf(first)).toHaveLength(1);
+    expect(await finesOf(second)).toHaveLength(1);
+  });
+
   it("marks nobody who isn't expected there", async () => {
     const boss = await anAdmin();
     const mini = await prisma.department.create({
@@ -432,6 +451,42 @@ describe("move_user_week_to_current", () => {
     expect(
       wordsOf(await callTool(boss, "move_user_week_to_current", args)),
     ).toContain("Nothing was changed");
+  });
+
+  it("slides a chain of weeks opened too early back by one each", async () => {
+    const boss = await anAdmin();
+    const user = await aPerson();
+    const { start } = getWeekBounds(currentSubmissionCycle().weekStart);
+    const before = (weeks: number) =>
+      new Date(start.getTime() - weeks * WEEK_MS);
+    // Handed in a week before its dates, each of them.
+    const oldest = await aWeek(user, -1, {
+      submittedAt: before(2),
+      goals: [{ title: "Oldest", completedAt: before(2) }],
+    });
+    const middle = await aWeek(user, 0, {
+      submittedAt: before(1),
+      goals: [{ title: "Middle", completedAt: before(1) }],
+    });
+    const live = await aWeek(user, 1, {
+      isCurrent: true,
+      submittedAt: start,
+      goals: [{ title: "Live" }],
+    });
+    const result = await callTool(boss, "move_user_week_to_current", {
+      person_id: user.id,
+    });
+    expect(wordsOf(result)).toContain("No goal was deleted.");
+    const weeks = await prisma.week.findMany({
+      where: { userId: user.id },
+      orderBy: { startDate: "asc" },
+      select: { id: true, startDate: true, isCurrent: true },
+    });
+    expect(weeks).toEqual([
+      { id: oldest.id, startDate: before(2), isCurrent: false },
+      { id: middle.id, startDate: before(1), isCurrent: false },
+      { id: live.id, startDate: start, isCurrent: true },
+    ]);
   });
 
   it("brings a stuck week forward, to be submitted again", async () => {

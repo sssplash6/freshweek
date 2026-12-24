@@ -325,6 +325,17 @@ describe("shoots", () => {
     });
     expect(await toldOf(mate)).toHaveLength(1);
 
+    // What is so already is not saved, and nobody hears of it.
+    const same = await edit({ time: "12:30", title: " Renamed " });
+    expect(wordsOf(same)).toMatch(/^Nothing to change/);
+    expect(await toldOf(mate)).toHaveLength(1);
+    const words = wordsOf(await edit({ time: "13:00", location: "Roof" }));
+    expect(words).toContain("Saved the shoot “Renamed”. Mira was notified.");
+    expect(words).toContain(
+      "When: “2030-05-04 12:30” before, “2030-05-04 13:00” now.",
+    );
+    expect(words).toContain("Where: “Studio” before, “Roof” now.");
+
     await edit({ brief: null, assignee_id: null, program: null });
     expect(await shootNow(shoot.id)).toMatchObject({
       title: "Renamed",
@@ -349,7 +360,7 @@ describe("shoots", () => {
     });
     expect(wordsOf(await file({ raw_url: "drive" }))).toContain("full link");
     expect(wordsOf(await file({ raw_url: "https://drive.test/raw" }))).toBe(
-      "The report was filed.",
+      "Filed the report for “Open day”. Mira was notified.",
     );
     await file({ finished_url: "https://drive.test/done" });
     expect(await shootNow(shoot.id)).toMatchObject({
@@ -357,7 +368,10 @@ describe("shoots", () => {
       finishedUrl: "https://drive.test/done",
       reportedById: me.id,
     });
-    await file({ raw_url: null });
+    // The link it takes away is kept nowhere else.
+    expect(wordsOf(await file({ raw_url: null }))).toBe(
+      "Saved the links of “Open day”. Nobody else was notified.\nRaw materials: “https://drive.test/raw” before, nothing now.",
+    );
     expect((await file({ finished_url: null })).isError).toBe(true);
     expect(await shootNow(shoot.id)).toMatchObject({
       rawUrl: null,
@@ -438,7 +452,14 @@ describe("posts", () => {
     });
     expect(tashkentYmd(now.publishAt)).toBe(day);
     expect(tashkentHm(now.publishAt)).toBe(tashkentHm(post.publishAt));
-    await edit({ caption: null, shoot_id: null, platforms: [] });
+    expect(wordsOf(await edit({ caption: "Come along", date: day }))).toMatch(
+      /^Nothing to change/,
+    );
+    const words = wordsOf(
+      await edit({ caption: null, shoot_id: null, platforms: [] }),
+    );
+    expect(words).toContain("Caption: “Come along” before, nothing now.");
+    expect(words).toContain("Shoot: “Open day” before, nothing now.");
     expect(await postNow(post.id)).toMatchObject({
       title: "Renamed",
       caption: null,
@@ -473,7 +494,9 @@ describe("posts", () => {
       expect(
         wordsOf(await callTool(me, name, { post_id: post.id, ...args })),
       ).toContain("marked published");
-    await mark({ published: false });
+    expect(wordsOf(await mark({ published: false }))).toContain(
+      "Its link was dropped: https://t.me/x/2",
+    );
     expect(await postNow(post.id)).toMatchObject({
       publishedAt: null,
       postUrl: null,
@@ -512,7 +535,10 @@ describe("tasks", () => {
   });
 
   it("is changed by who set it, Marketing's lead or an admin, and keeps what is left out", async () => {
-    const [setter, mate] = [await inMarketing(), await inMarketing()];
+    const [setter, mate] = [
+      await inMarketing("Sana"),
+      await inMarketing("Otabek"),
+    ];
     const lead = await inMarketing("Lead", "LEAD");
     const email = anEmail();
     vi.stubEnv("ADMIN_EMAILS", email);
@@ -540,7 +566,16 @@ describe("tasks", () => {
       assigneeId: mate.id,
     });
     await edit(lead, { due: null });
-    await edit(admin, { note: null, assignee_id: setter.id });
+    const toMate = await toldOf(mate);
+    expect(wordsOf(await edit(lead, { title: "One", due: null }))).toMatch(
+      /^Nothing to change/,
+    );
+    expect(await toldOf(mate)).toEqual(toMate);
+    const handed = wordsOf(
+      await edit(admin, { note: null, assignee_id: setter.id }),
+    );
+    expect(handed).toContain("Sana and Otabek were notified.");
+    expect(handed).toContain("Who has it: “Otabek” before, “Sana” now.");
     expect(await taskNow(task.id)).toMatchObject({
       title: "One",
       note: null,
@@ -574,14 +609,16 @@ describe("tasks", () => {
     expect(await taskNow(task.id)).toMatchObject({ percent: 50 });
     expect(await toldOf(setter)).toEqual([]);
 
-    expect(wordsOf(await move(mate, { done: true }))).toBe("The task is done.");
+    expect(wordsOf(await move(mate, { done: true }))).toBe(
+      "“Cut the reel” is done.",
+    );
     await move(mate, { done: true });
     expect(await taskNow(task.id)).toMatchObject({ percent: 100 });
     expect(await toldOf(setter)).toHaveLength(1);
 
     expect(wordsOf(await move(setter, { percent: 40 }))).toContain("reopen it");
     expect(wordsOf(await move(setter, { done: false }))).toBe(
-      "The task is open, at 90 percent.",
+      "“Cut the reel” is open, at 90 percent. It was at 100.",
     );
     expect(await toldOf(mate)).toHaveLength(1);
     for (const wrong of [{}, { percent: 10, done: true }, { percent: 33 }])

@@ -53,6 +53,8 @@ const PDF = Buffer.from("%PDF-1.4\n%%EOF");
 beforeEach(() => {
   forgetHits();
   vi.stubEnv("ADMIN_EMAILS", "");
+  // Set, as where mail goes out. Nothing does: lib/email is the one above.
+  vi.stubEnv("RESEND_API_KEY", "test");
   outside.jobs.length = 0;
   outside.mails.length = 0;
   outside.mailWorks = true;
@@ -568,9 +570,11 @@ describe("editing a meeting", () => {
     const meeting = await aMeeting(owner, { attendees: [guest] });
     const rename = (title: string | null) =>
       callTool(guest, "rename_meeting", { meeting_id: meeting.id, title });
-    expect(wordsOf(await rename("Budget"))).toBe("Renamed to “Budget”.");
+    expect(wordsOf(await rename("Budget"))).toBe("Renamed “Sync” to “Budget”.");
     expect((await rowOf(meeting.id)).title).toBe("Budget");
-    await rename(null);
+    expect(wordsOf(await rename(null))).toContain(
+      "“Budget” is called “Suggested title” again",
+    );
     expect((await rowOf(meeting.id)).title).toBeNull();
     // The page has nothing to rename with before the notes are there.
     const live = await aMeeting(owner, { status: "RECORDING" });
@@ -632,7 +636,9 @@ describe("editing a meeting", () => {
     expect(wordsOf(await replace(written.id))).toBe(
       "This meeting has no PDF to replace.",
     );
-    expect(wordsOf(await replace(pdf.id))).toBe("The PDF was replaced.");
+    expect(wordsOf(await replace(pdf.id))).toMatch(
+      /^“.+” was replaced with “Corrected\.pdf”\.$/,
+    );
     expect((await rowOf(pdf.id)).file?.filename).toBe("Corrected.pdf");
   });
 
@@ -654,6 +660,12 @@ describe("editing a meeting", () => {
       decisions: ["Drop it."],
     });
     expect(saved.structuredContent!.version).toBe(row.updatedAt.toISOString());
+    // Only what was replaced: the site keeps it nowhere.
+    expect(saved.structuredContent!.replaced).toEqual({
+      decisions: ["Keep it."],
+      open_questions: ["How much?"],
+    });
+    expect(wordsOf(saved)).toContain("Changed: decisions, open_questions.");
     expect(wordsOf(await save({ summary: "Mine" }))).toContain(
       "changed these notes since that version",
     );
@@ -676,7 +688,9 @@ describe("editing a meeting", () => {
     const remove = (meeting_id: string) =>
       callTool(m, "delete_meeting", { meeting_id });
     expect((await remove(live.id)).isError).toBe(true);
-    expect((await remove(meeting.id)).isError).toBeFalsy();
+    expect(wordsOf(await remove(meeting.id))).toBe(
+      "Deleted “Sync” for good: its notes and transcript, 0 to-dos and a list of 0 attendees. Nobody was told.",
+    );
     expect(await prisma.meetingNote.findMany()).toHaveLength(1);
   });
 });
@@ -711,7 +725,9 @@ describe("to-dos", () => {
       prisma.meetingNoteTodo.findUniqueOrThrow({ where: { id: todo_id } });
 
     await edit(lead, { due: "2026-05-04", owner_id: member.id });
-    await edit(member, { title: "Call them" });
+    const edited = wordsOf(await edit(member, { title: "Call them" }));
+    expect(edited).toContain("Words: “Call” before, “Call them” now.");
+    expect(edited).not.toContain("Due:");
     expect(await now()).toMatchObject({
       title: "Call them",
       due: new Date("2026-05-04"),
@@ -828,11 +844,32 @@ describe("send_meeting_notes", () => {
     const send = () =>
       callTool(m, "send_meeting_notes", { meeting_id: meeting.id });
     outside.mailWorks = false;
-    expect(wordsOf(await send())).toContain("didn't go out");
+    // Not a plain refusal: some have arrived, and a second try reaches those again.
+    expect(wordsOf(await send())).toContain(
+      "Sending again mails everybody on the list again",
+    );
     expect((await rowOf(meeting.id)).sentAt).toBeNull();
     outside.mailWorks = true;
     expect(wordsOf(await send())).toContain("with the PDF attached");
     expect(outside.mails[1].attachments).toHaveLength(1);
+  });
+
+  it("doesn't say anybody was emailed where email is switched off", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    const [owner, mate] = [await aPerson(), await aPerson({ name: "Mate" })];
+    const meeting = await aMeeting(owner, {
+      attendees: [mate],
+      guests: ["guest@example.com"],
+    });
+    const sent = await callTool(owner, "send_meeting_notes", {
+      meeting_id: meeting.id,
+    });
+    expect(wordsOf(sent)).toContain("nobody was emailed");
+    expect(wordsOf(sent)).toContain("heard nothing: guest@example.com");
+    expect(sent.structuredContent).toMatchObject({
+      recipients: [],
+      notified: ["Mate"],
+    });
   });
 
   it("needs somebody to send to, and notes", async () => {

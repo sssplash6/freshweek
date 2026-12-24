@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetHits } from "@/lib/mcp/limits";
+import { TOOLS } from "@/lib/mcp/tools";
 import { payrollMine } from "@/lib/mcp/tools/payroll-mine";
 import { payrollReview } from "@/lib/mcp/tools/payroll-review";
 import {
@@ -80,6 +81,8 @@ const HARMLESS = {
     "id submissionId actorId fromStatus toStatus note partAction createdAt",
   PayrollHoursLine:
     "id submissionId sessionId sessionDate loggedAt minutes centsPerHour student program noShow extra disputed kind position",
+  // Where somebody would first think to put "their" card: every column a person has.
+  User: "id name email emailVerified image createdAt requestedDepartmentId approvedAt approvedById workPhone telegramUsername birthday linkedin instagram avatar freshlogEmail",
   PayrollHoursAdjustment:
     "id submissionId requestedById note expectedSalary status amount decisionNote decidedById decidedAt createdAt",
 };
@@ -89,6 +92,7 @@ const ONLY_SOUNDS_LIKE_IT = [
   "Account.provider",
   "Account.providerAccountId",
   "Bonus.payrollSubmissionId",
+  "User.workPhone",
 ];
 
 /** Every column of every model, relations left out, read from the schema itself. */
@@ -114,7 +118,7 @@ describe("the payout fields there are", () => {
     const all = columns();
     expect(all.length).toBeGreaterThan(100);
     const payroll = all
-      .filter(({ model }) => model.startsWith("Payroll"))
+      .filter(({ model }) => model.startsWith("Payroll") || model === "User")
       .map(({ model, column }) => `${model}.${column}`);
     expect(payroll.filter((name) => !harmless.has(name)).sort()).toEqual(
       Object.keys(SEEDED).sort(),
@@ -124,7 +128,7 @@ describe("the payout fields there are", () => {
       .filter(
         ({ model, column }) =>
           !model.startsWith("Payroll") &&
-          /iban|swift|bic\b|card|wallet|bank|holder|payout|payment|payroll|routing|account|provider$/i.test(
+          /iban|swift|bic\b|card|wallet|bank|holder|payout|payment|payroll|routing|account|provider$|wise|payme|pay_?to|requisite|beneficiary|crypto|usdt|uzcard|humo|click|paypal|phone|remit/i.test(
             column,
           ),
       )
@@ -179,7 +183,7 @@ function tracesIn(words: string): string[] {
     .replace(/\bc[a-z0-9]{20,}\b/g, "")
     .replace(/\b[0-9a-f]{64}\b/g, "")
     .replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "")
-    .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "")
+    .replace(/\d{4}-\d\d-\d\dT[\d:.]+(Z|\+05:00)/g, "")
     .toLowerCase();
   const encoded = Buffer.from(DOCUMENT).toString("base64").toLowerCase();
   return [
@@ -524,6 +528,27 @@ describe("payout details", () => {
       expect(tracesIn(JSON.stringify(call))).toEqual([]);
     expect(kept.size).toBeGreaterThan(5);
   }, 300_000);
+
+  it("are in nothing any other tool looks up, the dashboard's reminder of them included", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { people } = await company();
+    const { id } = await seeded(people.self, "BANK_TRANSFER");
+    // Unusable, so the dashboard asks for them.
+    await prisma.payrollSubmission.update({
+      where: { id },
+      data: { paymentDetails: { ...DETAILS, accountNumber: "" } },
+    });
+    const dashboard = await callTool(people.self, "get_dashboard");
+    expect(JSON.stringify(dashboard)).toContain("not on file");
+    for (const [role, user] of Object.entries(people))
+      for (const tool of TOOLS.filter((one) => one.kind === "read")) {
+        forgetHits();
+        expect(
+          tracesIn(JSON.stringify(await callTool(user, tool))),
+          `${tool.name} as ${role}`,
+        ).toEqual([]);
+      }
+  }, 120_000);
 
   it("are in no reason for a refusal, for any way of being paid", async () => {
     const { people } = await company();

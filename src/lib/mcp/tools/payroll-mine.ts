@@ -72,6 +72,7 @@ const getPayrollStatus = defineTool({
   title: "Where my pay stands",
   description: `Start here for the signed-in person's own pay: this month's request and what can be done with it, when filing opens and closes, the departments that pay them, the ways to be paid, and whether each has its payout details on file (null: that way needs none). They are never shown or taken here: the person sees and changes them at payout_details.url. ${upkeep}`,
   group: "payroll",
+  keywords: "salary wage how much will I be paid",
   kind: "read",
   openWorld: true,
   input: nothing,
@@ -139,6 +140,7 @@ const getMyPayRequest = defineTool({
   description:
     "One of the signed-in person's own pay requests in full: salary, bonuses, fines, expenses, net, Freshlog hours, each department's part, and its history with who decided what and why. Without request_id, this month's. Never the payout details, only whether they are on file.",
   group: "payroll",
+  keywords: "salary wage",
   kind: "read",
   input: z
     .object({
@@ -182,6 +184,7 @@ const listMyPayRequests = defineTool({
   description:
     "Every pay request the signed-in person has filed, newest first, with its status and net in USD. invoice_url opens its invoice on the website.",
   group: "payroll",
+  keywords: "salary wage history",
   kind: "read",
   input: z.object(paging(100, 24)).strict(),
   available: everyone,
@@ -224,9 +227,9 @@ const listMyPayRequests = defineTool({
 const previewPayRequest = defineTool({
   name: "preview_pay_request",
   title: "Preview my pay request",
-  description:
-    "What the signed-in person's request would hold if it were sent now: the bonuses and outstanding fines it pulls in, their unpaid Freshlog hours if they are paid by the hour, and the net for the salary and expenses given. Sends nothing.",
+  description: `What the signed-in person's request would hold if it were sent now: the bonuses and outstanding fines it pulls in, their unpaid Freshlog hours if they are paid by the hour, and the net for the salary and expenses given. It doesn't send the request. ${upkeep}`,
   group: "payroll",
+  keywords: "how much will I be paid salary",
   kind: "read",
   openWorld: true,
   input: z

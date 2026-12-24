@@ -49,7 +49,10 @@ const getDashboard = defineTool({
   description:
     "Where the signed-in person stands now: their week or month and its unfinished goals, tasks assigned to them, fines still owed and rewards in US dollars, unread notifications, birthdays, and what is waiting on them. Like opening the dashboard, it also issues what has fallen due: this person's fines for goals or daily reports not sent in time, and the team's reminders.",
   group: "account",
+  keywords: "today to do agenda this week day",
   kind: "read",
+  // Among the reminders is payroll's, which goes out by email too.
+  openWorld: true,
   input: z.object({ scope }).strict(),
   available: onboarded,
   run: async ({ user, facts }, { scope }) => {
@@ -308,6 +311,7 @@ const sendFeedback = defineTool({
   description:
     "Sends a message about FreshWeek itself, an idea or something broken, to the people who run it, with the signed-in person's name on it. It can't be taken back. One a minute at most.",
   group: "account",
+  keywords: "report a bug problem idea suggestion",
   kind: "write",
   input: z
     .object({

@@ -38,6 +38,7 @@ const listPendingSignups = defineTool({
   description:
     "People who signed up and wait to be let in, oldest first, with the department each says they are joining. For admins and leads of full departments, who all see the whole queue. already_has_access is a company account that is in already.",
   group: "departments",
+  keywords: "new employee waiting",
   kind: "read",
   input: z.object({ ...paging(100, 50) }).strict(),
   available: reviews,
@@ -69,6 +70,7 @@ const approve = defineTool({
   description:
     "Lets somebody waiting onto FreshWeek, whichever department they named. They are notified, and pick a department and fill in their profile next. For admins and leads of full departments. It opens the company's site to that account and there is no un-approve: check the name and email first.",
   group: "departments",
+  keywords: "let new employee in accept join",
   kind: "destructive",
   idempotent: true,
   input: z

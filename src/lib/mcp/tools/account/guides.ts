@@ -32,6 +32,7 @@ const listGuides = defineTool({
   description:
     "The company's internal guides: what each is for, its sections, its owner and how long it is, and whether the signed-in person may open it. Some are for one department only; those are listed here, as on the website, but can_open is false for everybody else.",
   group: "account",
+  keywords: "rules handbook policy",
   kind: "read",
   input: z.object({}).strict(),
   available: () => true,
