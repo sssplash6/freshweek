@@ -2,15 +2,18 @@ import type { Metadata } from "next";
 import { signIn, devLoginEnabled } from "@/auth";
 import { googleEnabled } from "@/auth.config";
 import { COMPANY_EMAIL_DOMAIN } from "@/lib/company";
+import { nextOrHome } from "@/lib/safe-next";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string | string[] }>;
 }) {
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
+  // Where they were going when they were asked to sign in, else the dashboard.
+  const redirectTo = nextOrHome(next);
 
   return (
     <main className="flex flex-1 items-center justify-center bg-canvas px-6">
@@ -37,7 +40,7 @@ export default async function SignInPage({
           <form
             action={async () => {
               "use server";
-              await signIn("google", { redirectTo: "/dashboard" });
+              await signIn("google", { redirectTo });
             }}
           >
             <button
@@ -66,7 +69,7 @@ export default async function SignInPage({
           <form
             action={async () => {
               "use server";
-              await signIn("dev", { redirectTo: "/dashboard" });
+              await signIn("dev", { redirectTo });
             }}
             className="mt-3"
           >

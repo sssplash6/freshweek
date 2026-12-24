@@ -1,0 +1,816 @@
+import { notFound, redirect } from "next/navigation";
+import * as z from "zod";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { auth } from "@/auth";
+import {
+  data,
+  defineTool,
+  done,
+  image,
+  MAX_IMAGE_BYTES,
+  refused,
+  type AnyTool,
+  type ToolKind,
+  type ToolResult,
+} from "@/lib/mcp/define";
+import { idsAmong, KEEP_DAYS, sweepCalls } from "@/lib/mcp/audit";
+import {
+  CALLS_PER_DAY,
+  CALLS_PER_MINUTE,
+  forgetHits,
+  take,
+} from "@/lib/mcp/limits";
+import {
+  NOT_FINISHED,
+  once,
+  REPEAT_WINDOW_MS,
+  repeatKey,
+} from "@/lib/mcp/repeat";
+import {
+  LOOK_ONLY,
+  MAX_ANSWER_CHARS,
+  NOT_APPROVED,
+  OPEN_TO_PENDING,
+  READ_FAILED,
+  runTool,
+  WRITE_FAILED,
+} from "@/lib/mcp/run";
+import { prisma } from "@/lib/prisma";
+import { aPerson, anEmail, callTool, contextOf, wordsOf } from "@/test/mcp";
+
+vi.mock("@/auth", () => import("@/test/auth"));
+
+beforeEach(() => {
+  forgetHits();
+  vi.restoreAllMocks();
+  // The failures below are on purpose, and would fill the run's output.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+/** A tool of the test's own, around whatever it should do. */
+const tool = (
+  run: AnyTool["run"],
+  {
+    kind = "write",
+    ...rest
+  }: Partial<Pick<AnyTool, "available" | "idempotent">> & {
+    kind?: ToolKind;
+  } = {},
+): AnyTool =>
+  defineTool({
+    name: "try_it",
+    title: "Try it",
+    description: "A tool for the tests of what is around every tool.",
+    group: "tests",
+    kind,
+    available: () => true,
+    ...rest,
+    input: z
+      .object({
+        person_id: z.string().optional().describe("A person."),
+        note: z.string().max(5).optional().describe("Words."),
+      })
+      .strict(),
+    run,
+  });
+
+const A_CUID = "cm4abcdefghijklmnopqrstuv";
+
+const calls = () => prisma.mcpCall.findMany({ orderBy: { createdAt: "asc" } });
+
+describe("who a tool runs as", () => {
+  it("is the person the connection belongs to, though nobody is signed in to the website", async () => {
+    const m = await aPerson();
+    const who = tool(
+      async () => data({ id: (await auth())?.user?.id ?? null }),
+      { kind: "read" },
+    );
+    expect((await callTool(m, who)).structuredContent).toEqual({ id: m.id });
+    // And it ends with the call.
+    expect(await auth()).toBeNull();
+  });
+
+  it("never leaks between people calling at the same time", async () => {
+    const people = await Promise.all(
+      Array.from({ length: 12 }, () => aPerson()),
+    );
+    // Asks who it is, waits for the others to get in between, and asks again.
+    const who = tool(
+      async () => {
+        const before = (await auth())?.user?.id;
+        await new Promise((resolve) => setTimeout(resolve, Math.random() * 20));
+        const after = (await auth())?.user?.id;
+        return data({ before, after });
+      },
+      { kind: "read" },
+    );
+    const answers = await Promise.all(
+      people.map((person) => callTool(person, who)),
+    );
+    expect(answers.map((a) => a.structuredContent)).toEqual(
+      people.map(({ id }) => ({ before: id, after: id })),
+    );
+  });
+});
+
+describe("what is asked before a tool runs", () => {
+  it("refuses a change on a connection that may only look", async () => {
+    const run = vi.fn(async () => done("Done."));
+    for (const kind of ["write", "destructive"] as const) {
+      const result = await callTool(
+        await aPerson(),
+        tool(run, { kind }),
+        {},
+        { write: false },
+      );
+      expect(wordsOf(result)).toBe(LOOK_ONLY);
+      expect(result.isError).toBe(true);
+    }
+    expect(
+      (
+        await callTool(
+          await aPerson(),
+          tool(run, { kind: "read" }),
+          {},
+          { write: false },
+        )
+      ).isError,
+    ).toBeUndefined();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a tool that is not this person's, called by name", async () => {
+    const run = vi.fn(async () => done("Done."));
+    expect(
+      (
+        await callTool(
+          await aPerson(),
+          tool(run, { available: async () => false }),
+        )
+      ).isError,
+    ).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("refuses everything but the open few to an account that isn't approved", async () => {
+    const waiting = await prisma.user.create({
+      data: { email: anEmail(), name: "Waiting" },
+    });
+    const run = vi.fn(async () => done("Done."));
+    const result = await callTool(waiting, tool(run, { kind: "read" }));
+    expect([result.isError, wordsOf(result)]).toEqual([true, NOT_APPROVED]);
+    expect(run).not.toHaveBeenCalled();
+    for (const name of OPEN_TO_PENDING)
+      await callTool(waiting, { ...tool(run, { kind: "read" }), name });
+    expect(run).toHaveBeenCalledTimes(OPEN_TO_PENDING.size);
+    // A company address needs no approval, there as on the website.
+    const colleague = await prisma.user.create({
+      data: { email: "test-person@freshman.academy" },
+    });
+    expect(
+      (await callTool(colleague, tool(run, { kind: "read" }))).isError,
+    ).toBeUndefined();
+  });
+
+  it("names the argument that is wrong, and refuses one it does not know", async () => {
+    const m = await aPerson();
+    const run = vi.fn(async () => done("Done."));
+    expect(
+      wordsOf(await callTool(m, tool(run), { note: "far too long" })),
+    ).toContain("note: ");
+    expect(
+      wordsOf(await callTool(m, tool(run), { user_id: "somebody-else" })),
+    ).toContain("user_id");
+    expect(
+      wordsOf(await callTool(m, tool(run), { allow_repeat: "yes" })),
+    ).toContain("allow_repeat");
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("a card number somebody typed into a note", () => {
+  it("is in no answer, whichever tool gave it, and is not kept", async () => {
+    const m = await aPerson();
+    const card = "8600 0000 0000 0000";
+    const note = `Sent back: “pay to ${card}”`;
+    const run = async () => data({ notices: [{ note }] });
+    for (const kind of ["read", "write"] as const) {
+      const result = await callTool(m, tool(run, { kind }));
+      expect(wordsOf(result)).toContain("pay to [number hidden]");
+      expect(JSON.stringify(result)).not.toContain(card);
+      expect(JSON.stringify(result.structuredContent)).toContain("hidden");
+    }
+    const [kept] = await prisma.mcpAnswer.findMany();
+    expect(kept.answer).toContain("[number hidden]");
+    expect(kept.answer).not.toContain(card);
+  });
+});
+
+describe("NUL characters, which text copied out of a PDF is full of", () => {
+  it("are taken out before the tool sees them, wherever they are", async () => {
+    const m = await aPerson();
+    const seen: unknown[] = [];
+    const keep = defineTool({
+      ...tool(async () => done("Done.")),
+      input: z
+        .object({
+          person_id: z.string().describe("A person."),
+          lines: z
+            .array(z.object({ words: z.string().describe("Words.") }))
+            .describe("Lines."),
+        })
+        .strict(),
+      run: async ({ user }, args) => {
+        seen.push(args);
+        await prisma.notification.create({
+          data: {
+            userId: user.id,
+            type: "OTHER",
+            message: args.lines[0].words,
+          },
+        });
+        return done("Done.");
+      },
+    });
+    const result = await callTool(m, keep, {
+      person_id: "a\u0000b",
+      lines: [{ words: "\u0000Salary\u0000 talk" }],
+    });
+    expect(wordsOf(result)).toBe("Done.");
+    expect(seen).toEqual([
+      { person_id: "ab", lines: [{ words: "Salary talk" }] },
+    ]);
+  });
+
+  it("leave a refusal that names the field when there was nothing else", async () => {
+    const m = await aPerson();
+    const ask = (name: string, args: unknown) => callTool(m, name, args);
+    const link = { purpose: "expense_receipt", label: "\u0000" };
+    expect(wordsOf(await ask("create_upload_link", link))).toContain("label: ");
+    expect(
+      wordsOf(await ask("get_upload_status", { upload_id: "a\u0000b" })),
+    ).toContain("no such upload");
+  });
+});
+
+describe("what escapes a tool", () => {
+  it("turns a redirect or a not-found into a refusal", async () => {
+    const m = await aPerson();
+    for (const leave of [() => redirect("/signin"), () => notFound()]) {
+      const result = await callTool(
+        m,
+        tool(async () => leave()),
+      );
+      expect(result.isError).toBe(true);
+      expect(wordsOf(result)).not.toContain("NEXT_");
+    }
+    expect((await calls()).map((c) => c.outcome)).toEqual([
+      "REFUSED",
+      "REFUSED",
+    ]);
+  });
+
+  it("says nothing of what crashed, and that a change may have happened", async () => {
+    const m = await aPerson();
+    const crash = async (): Promise<ToolResult> => {
+      throw new Error('SELECT secret FROM "User"');
+    };
+    expect(wordsOf(await callTool(m, tool(crash)))).toBe(WRITE_FAILED);
+    expect(wordsOf(await callTool(m, tool(crash, { kind: "read" })))).toBe(
+      READ_FAILED,
+    );
+    expect((await calls()).map((c) => c.outcome)).toEqual(["ERROR", "ERROR"]);
+  });
+});
+
+describe("the repeat guard", () => {
+  const counted = (idempotent?: boolean) => {
+    const run = vi.fn(async () =>
+      done(`Done, number ${run.mock.calls.length}.`),
+    );
+    return { run, it: tool(run, { idempotent }) };
+  };
+
+  it("answers the same call again with the first result, and says so", async () => {
+    const m = await aPerson();
+    const { run, it: once } = counted();
+    await callTool(m, once, { person_id: "s1", note: "a" });
+    // The order arguments come in is not a difference.
+    const again = await callTool(m, once, { note: "a", person_id: "s1" });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(again.isError).toBeUndefined();
+    expect(wordsOf(again)).toContain("not done twice");
+    expect(wordsOf(again)).toContain("Done, number 1.");
+    expect((await calls()).map((c) => c.outcome)).toEqual(["OK", "REPEATED"]);
+  });
+
+  it("holds while the first is still running", async () => {
+    const m = await aPerson();
+    const run = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return done("Done.");
+    });
+    await Promise.all([
+      callTool(m, tool(run)),
+      callTool(m, tool(run)),
+      callTool(m, tool(run)),
+    ]);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets through other arguments, other people, and somebody who means it", async () => {
+    const [m, other] = [await aPerson(), await aPerson()];
+    const { run, it: once } = counted();
+    await callTool(m, once, { person_id: "s1" });
+    await callTool(m, once, { person_id: "s2" });
+    await callTool(other, once, { person_id: "s1" });
+    await callTool(m, once, { person_id: "s1", allow_repeat: true });
+    expect(run).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not hold back a second try after a refusal or a crash", async () => {
+    const m = await aPerson();
+    const run = vi
+      .fn<() => Promise<ToolResult>>()
+      .mockResolvedValueOnce(refused("Not yet."))
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce(done("Done."));
+    await callTool(m, tool(run));
+    await callTool(m, tool(run));
+    expect(wordsOf(await callTool(m, tool(run)))).toBe("Done.");
+  });
+
+  it("still knows the first one after a forced second one failed", async () => {
+    const m = await aPerson();
+    for (const fails of [
+      async () => refused("The month is closed."),
+      async () => {
+        throw new Error("boom");
+      },
+    ]) {
+      await prisma.mcpAnswer.deleteMany();
+      const run = vi
+        .fn<() => Promise<ToolResult>>()
+        .mockResolvedValueOnce(done("Done, the first."))
+        .mockImplementationOnce(fails);
+      await callTool(m, tool(run));
+      expect(
+        (await callTool(m, tool(run), { allow_repeat: true })).isError,
+      ).toBe(true);
+      const again = wordsOf(await callTool(m, tool(run)));
+      expect(again).toContain("not done twice");
+      expect(again).toContain("Done, the first.");
+      expect(run).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it("goes back past every one that failed, and to none when the first did too", async () => {
+    const m = await aPerson();
+    const ask = (key: string, result: ToolResult, anyway = false) =>
+      once({ userId: m.id, key }, async () => result, { anyway });
+    await ask("k", done("First."));
+    for (const why of ["No.", "Still no."])
+      expect(wordsOf((await ask("k", refused(why), true)).result)).toBe(why);
+    const again = await ask("k", done("Again."));
+    expect([again.repeated, wordsOf(again.result)]).toEqual([true, "First."]);
+
+    await ask("j", refused("No."));
+    await ask("j", refused("No."), true);
+    expect((await ask("j", done("At last."))).repeated).toBe(false);
+  });
+
+  // An app that hears nothing sends the whole request again, and a model that
+  // was told to say allow_repeat has said it in both.
+  it("does one more once, however often that request is sent", async () => {
+    const m = await aPerson();
+    const run = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return done(`Done, number ${run.mock.calls.length}.`);
+    });
+    const ask = (args = {}) => callTool(m, tool(run), args);
+    await ask();
+    const forced = await Promise.all(
+      [1, 2, 3].map(() => ask({ allow_repeat: true })),
+    );
+    forced.push(await ask({ allow_repeat: true }));
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(
+      forced.filter((one) => wordsOf(one).includes("not done twice")),
+    ).toHaveLength(3);
+    for (const one of forced) expect(wordsOf(one)).toContain("Done, number 2.");
+    // Saying allow_repeat again would change nothing, so it is not suggested.
+    expect(wordsOf(forced[3])).toContain("wait a minute and a half");
+    expect(wordsOf(forced[3])).not.toContain("allow_repeat");
+    await ask();
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("does one more only once the first is over, for nobody can know before that whether it worked", async () => {
+    const m = await aPerson();
+    const run = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return done("Done.");
+    });
+    const first = callTool(m, tool(run));
+    await vi.waitUntil(() => run.mock.calls.length === 1, {
+      interval: 1,
+    });
+    const early = await callTool(m, tool(run), { allow_repeat: true });
+    await first;
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(wordsOf(early)).toContain("Send allow_repeat: true only if");
+    await callTool(m, tool(run), { allow_repeat: true });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("allows a third on purpose when the time is up", async () => {
+    const who = { userId: (await aPerson()).id, key: "k" };
+    let now = Date.now();
+    const work = vi.fn(async () => done("Done."));
+    const more = () => once(who, work, { anyway: true, clock: () => now });
+    expect([(await more()).repeated, (await more()).repeated]).toEqual([
+      false,
+      true,
+    ]);
+    now += REPEAT_WINDOW_MS + 1;
+    expect((await more()).repeated).toBe(false);
+  });
+
+  it("is not for reads or for a change that is the same done twice", async () => {
+    const m = await aPerson();
+    const { run, it: idempotent } = counted(true);
+    await callTool(m, idempotent);
+    await callTool(m, idempotent);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends 90 seconds after the first one worked, and leaves nothing behind", async () => {
+    const who = { userId: (await aPerson()).id, key: "k" };
+    let now = Date.now();
+    const clock = () => now;
+    const work = vi.fn(async () => done("Done."));
+    await once(who, work, { clock });
+    now += REPEAT_WINDOW_MS;
+    expect((await once(who, work, { clock })).repeated).toBe(true);
+    now += 1;
+    expect((await once(who, work, { clock })).repeated).toBe(false);
+    expect(work).toHaveBeenCalledTimes(2);
+    expect(await prisma.mcpAnswer.count()).toBe(1);
+  });
+
+  // The app may run as several instances. Loading the module again is the
+  // nearest thing to one here: it shares nothing but the database.
+  it("holds between two instances, which share only the database", async () => {
+    const who = { userId: (await aPerson()).id, key: "k" };
+    vi.resetModules();
+    const other = await import("@/lib/mcp/repeat");
+    expect(other.once).not.toBe(once);
+    const work = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return done("Done.", { id: "x" });
+    });
+    const answers = await Promise.all(
+      [once, other.once, once, other.once].map((ask) => ask(who, work)),
+    );
+    expect(work).toHaveBeenCalledTimes(1);
+    expect(answers.filter((a) => a.repeated)).toHaveLength(3);
+    for (const { result } of answers)
+      expect(result).toEqual(done("Done.", { id: "x" }));
+    expect((await other.once(who, work)).repeated).toBe(true);
+  });
+
+  it("gives the twin that waited the same refusal, and the same failure", async () => {
+    const who = { userId: (await aPerson()).id, key: "k" };
+    const slowly = (end: () => ToolResult) => async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return end();
+    };
+    const no = vi.fn(slowly(() => refused("Not yet.")));
+    const both = await Promise.all([once(who, no), once(who, no)]);
+    expect(both.map(({ result }) => wordsOf(result))).toEqual([
+      "Not yet.",
+      "Not yet.",
+    ]);
+    expect(no).toHaveBeenCalledTimes(1);
+
+    const crash = vi.fn(
+      slowly(() => {
+        throw new Error("boom");
+      }),
+    );
+    const failed = await Promise.allSettled([
+      once(who, crash),
+      once(who, crash),
+    ]);
+    expect(failed.map(({ status }) => status)).toEqual([
+      "rejected",
+      "rejected",
+    ]);
+    expect(crash).toHaveBeenCalledTimes(1);
+  });
+
+  // An instance that is stopped half way leaves its row unfinished.
+  it("tells the person to look when the first never finished, and forgets it in time", async () => {
+    const who = { userId: (await aPerson()).id, key: "k" };
+    const started = new Date();
+    await prisma.mcpAnswer.create({ data: { ...who, startedAt: started } });
+    const work = vi.fn(async () => done("Done."));
+    const waited = await once(who, work, {
+      patienceMs: 0,
+      clock: () => started.getTime() + 1,
+    });
+    expect(waited).toMatchObject({
+      repeated: true,
+      result: refused(NOT_FINISHED),
+    });
+    // It may still be running for all anybody knows, so asking for one more
+    // does not get past it either.
+    const at = (ms: number, anyway = false) =>
+      once(who, work, {
+        anyway,
+        patienceMs: 0,
+        clock: () => started.getTime() + ms,
+      });
+    const FIVE_MINUTES = 5 * 60 * 1000;
+    expect((await at(FIVE_MINUTES, true)).repeated).toBe(true);
+    expect(work).not.toHaveBeenCalled();
+    expect((await at(FIVE_MINUTES + 1)).repeated).toBe(false);
+  });
+
+  it("does not call a change failed because its answer could not be kept", async () => {
+    const m = await aPerson();
+    const result = await callTool(
+      m,
+      tool(async () => {
+        await prisma.user.delete({ where: { id: m.id } });
+        return done("Done.");
+      }),
+    );
+    expect(wordsOf(result)).toBe("Done.");
+  });
+
+  it("tells two dates apart, and will not guess about what it can't compare", () => {
+    const key = (args: unknown) => repeatKey("somebody", "try_it", args);
+    const on = (day: string) => key({ when: [{ day: new Date(day) }] });
+    expect(on("2026-01-01")).not.toBe(on("2026-02-02"));
+    expect(on("2026-01-01")).toBe(on("2026-01-01"));
+    for (const odd of [new Map(), new Set(), new File([], "x")])
+      expect(() => key({ odd })).toThrow("can't compare");
+    expect(key({ a: undefined, b: Object.create(null) })).toBe(key({ b: {} }));
+  });
+
+  it("keeps nothing of what was asked but a hash", async () => {
+    const key = repeatKey("somebody", "try_it", { note: "sad" });
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    await callTool(
+      await aPerson(),
+      tool(async () => done("Done.")),
+      { note: "sad" },
+    );
+    expect(JSON.stringify(await prisma.mcpAnswer.findMany())).not.toContain(
+      "sad",
+    );
+  });
+});
+
+describe("how often and how much", () => {
+  it("stops a person whose app is in a loop, and nobody else", async () => {
+    const [m, other] = [await aPerson(), await aPerson()];
+    const ctx = await contextOf(m);
+    const remove = tool(async () => done("Gone."), { kind: "destructive" });
+    for (let i = 0; i < CALLS_PER_MINUTE.destructive; i++)
+      await runTool(remove, ctx, { person_id: `s${i}` });
+    const result = await runTool(remove, ctx, { person_id: "one more" });
+    expect(result.isError).toBe(true);
+    expect(wordsOf(result)).toContain("Too many calls");
+    expect((await calls()).at(-1)?.outcome).toBe("LIMITED");
+    expect((await callTool(other, remove)).isError).toBeUndefined();
+    // Looking things up is counted apart from changing them.
+    expect(
+      (
+        await runTool(
+          tool(async () => data({}), { kind: "read" }),
+          ctx,
+          {},
+        )
+      ).isError,
+    ).toBeUndefined();
+  });
+
+  it("keeps one row of a loop, however long it goes on", async () => {
+    const m = await aPerson();
+    const ctx = await contextOf(m);
+    const remove = tool(async () => done("Gone."), { kind: "destructive" });
+    for (let i = 0; i < CALLS_PER_MINUTE.destructive + 25; i++)
+      await runTool(remove, ctx, { person_id: `s${i}` });
+    const outcomes = (await calls()).map((c) => c.outcome);
+    expect(outcomes.filter((o) => o === "LIMITED")).toHaveLength(1);
+    expect(outcomes).toHaveLength(CALLS_PER_MINUTE.destructive + 1);
+  });
+
+  it("counts an attempt at a tool the connection may not use", async () => {
+    const ctx = await contextOf(await aPerson(), { write: false });
+    const remove = tool(async () => done("Gone."), { kind: "destructive" });
+    for (let i = 0; i < CALLS_PER_MINUTE.destructive; i++)
+      expect(wordsOf(await runTool(remove, ctx, {}))).toBe(LOOK_ONLY);
+    expect(wordsOf(await runTool(remove, ctx, {}))).toContain("Too many calls");
+  });
+
+  it("ends the day's calls at some point", async () => {
+    const m = await aPerson();
+    for (let i = 0; i < CALLS_PER_DAY; i++) take("day", m.id);
+    const run = vi.fn(async () => data({}));
+    expect(wordsOf(await callTool(m, tool(run, { kind: "read" })))).toContain(
+      "5,000 calls in a day",
+    );
+    expect(run).not.toHaveBeenCalled();
+    expect(
+      (await callTool(await aPerson(), tool(run, { kind: "read" }))).isError,
+    ).toBeUndefined();
+  });
+
+  it("leaves out the structured copy when only the two together are too long", async () => {
+    const m = await aPerson();
+    const half = "x".repeat(MAX_ANSWER_CHARS / 2);
+    const both = await callTool(
+      m,
+      tool(async () => data({ rows: half }), { kind: "read" }),
+    );
+    expect(both.isError).toBeUndefined();
+    expect(both.structuredContent).toBeUndefined();
+    expect(JSON.parse(wordsOf(both))).toEqual({ rows: half });
+    const short = await callTool(
+      m,
+      tool(async () => data({ rows: "x" }), { kind: "read" }),
+    );
+    expect(short.structuredContent).toEqual({ rows: "x" });
+  });
+
+  it("sends a small picture and not a large one", async () => {
+    const m = await aPerson();
+    const picture = (bytes: number, kind: ToolKind) =>
+      callTool(
+        m,
+        tool(async () => image(new Uint8Array(bytes), "image/png"), { kind }),
+      );
+    expect(wordsOf(await picture(MAX_IMAGE_BYTES, "read"))).toBe("[image/png]");
+    const large = await picture(MAX_IMAGE_BYTES + 3, "read");
+    expect([large.isError, wordsOf(large)]).toEqual([
+      true,
+      expect.stringContaining("website"),
+    ]);
+    expect(wordsOf(await picture(MAX_IMAGE_BYTES + 3, "write"))).toMatch(
+      /^Done\./,
+    );
+  });
+
+  it("refuses an answer too long to read, but never says a change that happened did not", async () => {
+    const m = await aPerson();
+    const long = async () => data({ rows: "x".repeat(MAX_ANSWER_CHARS) });
+    const read = await callTool(m, tool(long, { kind: "read" }));
+    expect(read.isError).toBe(true);
+    expect(wordsOf(read)).toContain("smaller limit");
+    const write = await callTool(m, tool(long));
+    expect(write.isError).toBeUndefined();
+    expect(wordsOf(write)).toMatch(/^Done\./);
+  });
+});
+
+describe("the server's log", () => {
+  it("says where a tool broke and nothing of what it was given", async () => {
+    const m = await aPerson();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const secret = "a private note\n    at Aziz's own words";
+    // Prisma prints the whole call, note and all, when a field is wrong.
+    const invalid = tool(async () => {
+      await prisma.notification.create({
+        data: { message: secret, userId: 5 } as never,
+      });
+      return done("Done.");
+    });
+    const unreadable = tool(async () => done(JSON.parse(secret)));
+    const mistake = tool(async () =>
+      done((undefined as unknown as { name: string }).name),
+    );
+    for (const broken of [invalid, unreadable, mistake])
+      await callTool(m, broken, { note: "sad" });
+    const lines = log.mock.calls.map((line) => line.map(String).join(" "));
+    expect(lines).toHaveLength(3);
+    expect(lines.join("\n")).not.toMatch(/private|Aziz|sad/);
+    expect(lines[0]).toContain("PrismaClientValidationError");
+    expect(lines[1]).toContain("SyntaxError");
+    // A mistake of our own keeps its words, which are the program's.
+    expect(lines[2]).toContain("Cannot read properties of undefined");
+    for (const line of lines) expect(line).toMatch(/\n\s+at /);
+  });
+});
+
+describe("the record of it", () => {
+  it("keeps who, what, how it went and which ids, and none of the words", async () => {
+    const m = await aPerson();
+    const ctx = await contextOf(m);
+    await runTool(
+      tool(async () => done("Done.")),
+      ctx,
+      { person_id: A_CUID, note: "sad" },
+    );
+    // Refused before it ran, and recorded all the same.
+    await runTool(
+      tool(async () => done("Done.")),
+      ctx,
+      { person_id: "aziz@example.com", note: "a secret about Aziz" },
+    );
+    const rows = await calls();
+    expect(rows[0]).toMatchObject({
+      userId: m.id,
+      grantId: ctx.grantId,
+      clientHost: "claude.ai",
+      tool: "try_it",
+      kind: "write",
+      outcome: "OK",
+      ids: JSON.stringify({ person_id: A_CUID }),
+    });
+    expect(rows[1]).toMatchObject({ outcome: "REFUSED", ids: null });
+    expect(JSON.stringify(rows)).not.toMatch(/sad|secret|aziz/i);
+  });
+
+  it("keeps nothing of an argument the tool does not have, whatever it is called", async () => {
+    const m = await aPerson();
+    await callTool(
+      m,
+      tool(async () => done("Done.")),
+      { person_id: A_CUID, card_id: "8600123412341234" },
+    );
+    expect((await calls())[0]).toMatchObject({ outcome: "REFUSED", ids: null });
+  });
+
+  it("takes for an id only what this app gives out as one", () => {
+    const upload = "a-_4".repeat(10) + "xyz";
+    expect(
+      JSON.parse(
+        idsAmong({
+          person_id: A_CUID,
+          upload_id: upload,
+          session_ids: [A_CUID, "8600123412341234"],
+        })!,
+      ),
+    ).toEqual({
+      person_id: A_CUID,
+      upload_id: upload,
+      session_ids: [A_CUID],
+    });
+    for (const no of [
+      "8600123412341234",
+      "998901234567",
+      "AA1234567",
+      "1".repeat(43),
+      "aziz1",
+      `${A_CUID}x`,
+      5,
+      null,
+    ]) {
+      expect(idsAmong({ card_id: no }), String(no)).toBeNull();
+    }
+    expect(idsAmong({ note: A_CUID })).toBeNull();
+  });
+
+  it("goes in time: what was looked up first, what was changed later", async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const row = (kind: ToolKind, days: number) =>
+      prisma.mcpCall.create({
+        data: {
+          tool: `${kind} ${days}`,
+          kind,
+          clientHost: "claude.ai",
+          outcome: "OK",
+          durationMs: 1,
+          createdAt: new Date(now - days * day),
+        },
+      });
+    for (const kind of ["read", "write"] as const)
+      for (const days of [1, KEEP_DAYS.read + 1, KEEP_DAYS.change + 1])
+        await row(kind, days);
+    await sweepCalls(now);
+    expect((await calls()).map((c) => c.tool).sort()).toEqual([
+      "read 1",
+      "write 1",
+      `write ${KEEP_DAYS.read + 1}`,
+    ]);
+  });
+
+  it("outlives the person", async () => {
+    const m = await aPerson();
+    await callTool(
+      m,
+      tool(async () => done("Done.")),
+    );
+    await prisma.user.delete({ where: { id: m.id } });
+    expect((await calls())[0]).toMatchObject({
+      userId: null,
+      grantId: null,
+      tool: "try_it",
+    });
+  });
+});

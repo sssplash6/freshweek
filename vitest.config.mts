@@ -27,6 +27,9 @@ export default defineConfig({
     // One database for the whole run, wiped between tests.
     fileParallelism: false,
     testTimeout: 30_000,
+    // It imports "next/server" the way only a bundler can follow, so Vite has
+    // to read it. For the tests that use the real one: src/proxy.test.ts.
+    server: { deps: { inline: ["next-auth"] } },
   },
   resolve: {
     alias: {

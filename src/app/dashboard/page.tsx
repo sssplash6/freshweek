@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Dashboard" };
 import { auth } from "@/auth";
+import { mcpEnabled } from "@/lib/mcp/config";
 import { prisma } from "@/lib/prisma";
 import { isProfileComplete } from "@/lib/profile";
 import { assertApproved } from "@/lib/approval";
@@ -885,6 +886,7 @@ export default async function DashboardPage({
               isAdmin={isAdmin(session!.user.email)}
               isLead={viewerIsLead}
               isMarketing={viewerIsMarketing || viewerIsLead}
+              canConnect={mcpEnabled()}
             />
           </div>
         </div>

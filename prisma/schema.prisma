@@ -171,6 +171,12 @@ model User {
   meetingNotesAttended  MeetingNoteAttendee[]
   meetingTodosSuggested MeetingNoteTodo[] @relation("MeetingTodoSuggested")
 
+  mcpGrants    McpGrant[]
+  mcpAuthCodes McpAuthCode[]
+  mcpCalls     McpCall[]
+  mcpUploads   McpUpload[]
+  mcpAnswers   McpAnswer[]
+
   // The signup queue reads waiting accounts by the department they named.
   @@index([requestedDepartmentId])
 }
@@ -1399,4 +1405,143 @@ model MeetingNoteTodo {
   assignedTask  AssignedTask? @relation(fields: [assignedTaskId], references: [id], onDelete: SetNull)
 
   @@index([meetingNoteId, position])
+}
+
+// ----- Claude and ChatGPT (the MCP connector, src/lib/mcp) -----
+//
+// Someone connects their own AI app, and it works on FreshWeek as them. The
+// first five models have the same names and fields in Freshlog, which has the
+// same connector.
+
+// One AI app a person has connected, and what they let it do. Everything the
+// app holds hangs off this row, so ending it ends all of it
+// (src/lib/mcp/oauth/grants.ts).
+model McpGrant {
+  id         String    @id @default(cuid())
+  userId     String
+  // The app's `client_id`: a URL on its own host, or the one set up by hand.
+  clientId   String
+  // What the person was shown when they agreed: "claude.ai".
+  clientHost String
+  // What the app calls itself. Its own word, so never shown without the host.
+  clientName String?
+  // The one MCP address these tokens open.
+  resource   String
+  scope      String // "read" or "read write"
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime? // null until its first request
+  // Moves forward with each refresh, and is over with the last one.
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokens McpToken[]
+  codes  McpAuthCode[]
+  calls  McpCall[]
+
+  @@index([userId])
+}
+
+// A one-time code from the consent page, bound to the app, the address it goes
+// back to, the PKCE challenge and the MCP address. A used one is kept until it
+// is swept, because a second use ends the grant the first one made.
+model McpAuthCode {
+  codeHash    String    @id // SHA-256; the code itself is never stored
+  userId      String
+  clientId    String
+  clientHost  String
+  clientName  String?
+  redirectUri String
+  challenge   String
+  resource    String
+  scope       String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  usedAt      DateTime?
+  grantId     String?
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grant McpGrant? @relation(fields: [grantId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+// An access or a refresh token of one grant. Only its SHA-256 is stored.
+model McpToken {
+  id        String    @id @default(cuid())
+  grantId   String
+  kind      String // ACCESS | REFRESH
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  // Set on a refresh token that has been traded for the next one.
+  rotatedAt DateTime?
+
+  grant McpGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+}
+
+// One tool an AI app ran in a person's name. Ids only: never what was written,
+// an amount, or an answer (src/lib/mcp/audit.ts). Outlives the person and the
+// grant, so "what did it do" still has an answer after either has gone.
+model McpCall {
+  id         String   @id @default(cuid())
+  userId     String?
+  grantId    String?
+  clientHost String
+  tool       String
+  kind       String // read | write | destructive
+  outcome    String // OK | REFUSED | REPEATED | LIMITED | ERROR
+  durationMs Int
+  ids        String? // JSON: the ids among the arguments, by argument name
+  createdAt  DateTime @default(now())
+
+  user  User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  grant McpGrant? @relation(fields: [grantId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+// A file on its way to a tool. An AI app cannot send one itself, so the person
+// drops it at /connect/upload/<id>, signed in, and the tool takes it from here
+// once (src/lib/mcp/uploads.ts).
+model McpUpload {
+  id         String    @id // 256 random bits, since it is an address
+  userId     String
+  purpose    String
+  label      String // what the file is, in the words the page shows
+  bytes      Bytes?
+  mimeType   String? // read off the bytes, never off the upload
+  size       Int?
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  uploadedAt DateTime?
+  usedAt     DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// A change an AI app asked for in the last moments, so the same request sent
+// twice is done once, whichever instance hears it (src/lib/mcp/repeat.ts).
+// FreshWeek's alone: Freshlog runs as one instance and remembers these in
+// memory. Swept 90 seconds after the change was made.
+model McpAnswer {
+  id        Int       @id @default(autoincrement())
+  // SHA-256 of who asked, which tool, and what with.
+  key       String
+  userId    String
+  startedAt DateTime
+  doneAt    DateTime? // null while it is still being done
+  worked    Boolean? // false once it was refused or crashed
+  // Asked for as one more, on purpose. Only its own copies are held back by it.
+  forced    Boolean   @default(false)
+  answer    String? // the tool's answer as JSON; none if it crashed
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([key])
 }

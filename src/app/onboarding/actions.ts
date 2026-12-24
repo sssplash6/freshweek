@@ -10,6 +10,7 @@ import { AVATAR_EMOJIS } from "@/lib/avatar";
 import { parseYmd } from "@/lib/dates";
 import { claimVacantMiniLeads, miniLeadNotice } from "@/lib/miniDepartments";
 import { notify } from "@/lib/notifications";
+import { nextOrHome } from "@/lib/safe-next";
 
 export type OnboardingState = { error: string | null };
 
@@ -21,6 +22,9 @@ export type OnboardingState = { error: string | null };
  * picked department — an admin promotes department leads on /departments — the
  * one exception being a mini department with no head yet, which its first
  * joiner leads (see lib/miniDepartments.ts).
+ *
+ * `next` is where they were going when they were sent here, if anywhere: a
+ * field anybody can write, so it is read by lib/safe-next.ts.
  */
 export async function completeProfile(
   _prev: OnboardingState,
@@ -123,5 +127,5 @@ export async function completeProfile(
   }
 
   revalidatePath("/dashboard");
-  redirect("/dashboard");
+  redirect(nextOrHome(formData.get("next")));
 }

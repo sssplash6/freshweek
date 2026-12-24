@@ -3,17 +3,25 @@ import { redirect } from "next/navigation";
 
 export const metadata: Metadata = { title: "Finish your profile" };
 import { auth } from "@/auth";
-import { assertApproved } from "@/lib/approval";
+import { isApprovedUser } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
 import { isProfileComplete } from "@/lib/profile";
 import { AVATAR_EMOJIS, hashSeed } from "@/lib/avatar";
 import { toYmd } from "@/lib/dates";
+import { gateTo, nextOrHome, safeNext } from "@/lib/safe-next";
 import { OnboardingForm } from "./OnboardingForm";
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  // The page they were on their way to, if one sent them here first.
+  const next = safeNext((await searchParams).next);
   const session = await auth();
-  if (!session?.user?.id) redirect("/signin");
-  await assertApproved(session.user);
+  if (!session?.user?.id) redirect(gateTo("/signin", next));
+  // assertApproved, with the way back kept.
+  if (!(await isApprovedUser(session.user))) redirect(gateTo("/pending", next));
 
   const [user, departments, avatarOwners] = await Promise.all([
     prisma.user.findUnique({
@@ -46,7 +54,7 @@ export default async function OnboardingPage() {
   ]);
 
   // Already onboarded — no reason to be here.
-  if (user && isProfileComplete(user)) redirect("/dashboard");
+  if (user && isProfileComplete(user)) redirect(nextOrHome(next));
 
   // Suggest a free animal so the field arrives filled in: their own if they
   // somehow have one already, else a seed-derived pick from what's left (the
@@ -80,6 +88,7 @@ export default async function OnboardingPage() {
         <OnboardingForm
           departments={departments}
           takenByOthers={takenByOthers}
+          next={next}
           defaults={{
             name: user?.name ?? session.user.name ?? "",
             workPhone: user?.workPhone ?? "",
