@@ -9,6 +9,7 @@ import { resolveAvatar } from "@/lib/avatar";
 import { formatDateTimeTz } from "@/lib/dates";
 import { BackLink } from "@/app/_components/BackLink";
 import { ReportList, type ReportView } from "../_components/ReportList";
+import { colleagueReports } from "../colleagueReports";
 import type { ColleagueReportStatus } from "@/generated/prisma/enums";
 
 export const metadata: Metadata = { title: "Colleague reports" };
@@ -45,36 +46,10 @@ export default async function ColleagueReportsPage({
       FILTERS.find((f) => f.key === (typeof sp.status === "string" ? sp.status : ""))) ||
     FILTERS[0];
 
-  const reports = await prisma.colleagueReport.findMany({
-    where: {
-      ...(viewerIsAdmin
-        ? active.status
-          ? { status: active.status }
-          : {}
-        : { reporterId: session.user.id }),
-    },
-    // Oldest-open-first would bury today's report under a backlog; newest first
-    // matches every other feed in the app.
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    select: {
-      id: true,
-      reason: true,
-      createdAt: true,
-      status: true,
-      closedAt: true,
-      resolution: true,
-      legacyReporter: true,
-      legacySubjects: true,
-      reporter: { select: { id: true, name: true, email: true, avatar: true } },
-      closedBy: { select: { name: true, email: true } },
-      subjects: {
-        select: {
-          user: { select: { id: true, name: true, email: true, avatar: true } },
-        },
-      },
-    },
-  });
+  const reports = await colleagueReports(
+    { id: session.user.id, isAdmin: viewerIsAdmin },
+    viewerIsAdmin ? active.status : null,
+  );
 
   const openCount = viewerIsAdmin
     ? await prisma.colleagueReport.count({ where: { status: "OPEN" } })
