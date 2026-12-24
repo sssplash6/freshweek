@@ -17,6 +17,8 @@ type Props = {
   isLead?: boolean;
   /** In the Marketing department (or an admin) — unlocks the content plan. */
   isMarketing?: boolean;
+  /** The Claude and ChatGPT connector is switched on (lib/mcp/config.ts). */
+  canConnect?: boolean;
 };
 
 // Changing your animal lives on /profile (see ProfileAnimal) — the roster is
@@ -28,6 +30,7 @@ export function ProfileMenu({
   isAdmin,
   isLead,
   isMarketing,
+  canConnect,
 }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -120,6 +123,15 @@ export function ProfileMenu({
           >
             Meetings
           </Link>
+          {canConnect && (
+            <Link
+              href="/connect"
+              onClick={() => setOpen(false)}
+              className="block rounded-lg px-3 py-2 text-left text-sm font-medium text-ink transition hover:bg-canvas"
+            >
+              Claude and ChatGPT
+            </Link>
+          )}
 
           <div className="my-1 border-t border-line" />
 

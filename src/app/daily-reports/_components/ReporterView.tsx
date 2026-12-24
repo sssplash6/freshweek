@@ -1,21 +1,15 @@
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
-import { fromYmd, toYmd } from "@/lib/dates";
+import { fromYmd } from "@/lib/dates";
+import { reporterDays, wasUpdated } from "@/lib/dailyReportViews";
 import {
   DAILY_REPORT_STATUS,
-  dayDeadline,
   dayLabel,
   formatTimeTz,
-  reportStatus,
-  tashkentTodayYmd,
   isRequiredDay,
 } from "@/lib/dailyReportTypes";
 import { BackLink } from "@/app/_components/BackLink";
 import { ReportEditor } from "./ReportEditor";
 import { ReporterHistory, type HistoryRow } from "./ReporterHistory";
-
-const DAY_MS = 86_400_000;
-const HISTORY_DAYS = 14;
 
 /**
  * The reporter's side of daily reports: today's composer front and center,
@@ -31,75 +25,31 @@ export async function ReporterView({
   // lose to the composer-first routing.
   showReviewLink?: boolean;
 }) {
-  const now = new Date();
-  const todayYmd = tashkentTodayYmd(now);
-  const today = fromYmd(todayYmd);
-
-  const reports = await prisma.dailyReport.findMany({
-    where: {
-      userId,
-      day: { gte: new Date(today.getTime() - HISTORY_DAYS * DAY_MS) },
-    },
-    select: { day: true, content: true, submittedAt: true, lastSentAt: true },
-  });
-  const byYmd = new Map(reports.map((r) => [toYmd(r.day), r]));
+  const days = await reporterDays(userId, new Date());
+  const { yesterdayYmd, yesterdayOpen } = days;
 
   // Today's composer state.
-  const todays = byYmd.get(todayYmd) ?? null;
-  const todayStatus = reportStatus(today, todays?.submittedAt ?? null, now);
-  const updated =
-    todays != null &&
-    todays.lastSentAt.getTime() - todays.submittedAt.getTime() > 60_000;
-
-  // The 5 AM grace window: between midnight and 5 AM Tashkent, yesterday's
-  // report is still unsent-but-on-time — and it's the one the late-night
-  // writer actually came to send, so it gets its own composer up top rather
-  // than hiding until it turns "missed" at 5 AM.
-  const yesterdayYmd = toYmd(new Date(today.getTime() - DAY_MS));
-  const yesterday = fromYmd(yesterdayYmd);
-  const yesterdayOpen =
-    !byYmd.has(yesterdayYmd) &&
-    isRequiredDay(yesterday) &&
-    now.getTime() < dayDeadline(yesterday).getTime();
+  const { ymd: todayYmd, status: todayStatus, report: todays } = days.today;
+  const today = fromYmd(todayYmd);
+  const updated = todays != null && wasUpdated(todays);
 
   // This week, Monday first, as compact status dots.
-  const monday = new Date(
-    today.getTime() - (((today.getUTCDay() + 6) % 7) * DAY_MS),
-  );
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const day = new Date(monday.getTime() + i * DAY_MS);
-    const ymd = toYmd(day);
-    const status = reportStatus(day, byYmd.get(ymd)?.submittedAt ?? null, now);
-    return {
-      ymd,
-      letter: "MTWTFSS"[i],
-      isToday: ymd === todayYmd,
-      dot: DAILY_REPORT_STATUS[status].dot,
-    };
-  });
+  const week = days.week.map(({ ymd, status }, i) => ({
+    ymd,
+    letter: "MTWTFSS"[i],
+    isToday: ymd === todayYmd,
+    dot: DAILY_REPORT_STATUS[status].dot,
+  }));
 
-  // The recent record: every sent day, plus the holes that count (missed
-  // weekdays) and any still-open day (an unsent weekend yesterday before its
-  // 5 AM cutoff — a required yesterday gets the composer card instead).
-  // Quiet weekends stay out of the list.
-  const history: HistoryRow[] = [];
-  for (let i = 1; i <= HISTORY_DAYS; i++) {
-    const day = new Date(today.getTime() - i * DAY_MS);
-    const ymd = toYmd(day);
-    if (ymd === yesterdayYmd && yesterdayOpen) continue;
-    const report = byYmd.get(ymd) ?? null;
-    const status = reportStatus(day, report?.submittedAt ?? null, now);
-    if (!report && status !== "missed" && status !== "pending") continue;
-    history.push({
-      ymd,
-      label: dayLabel(ymd),
-      dotClass: DAILY_REPORT_STATUS[status].dot,
-      statusLabel: DAILY_REPORT_STATUS[status].label,
-      missed: status === "missed",
-      timeLabel: report ? formatTimeTz(report.submittedAt) : null,
-      content: report?.content ?? "",
-    });
-  }
+  const history: HistoryRow[] = days.history.map(({ ymd, status, report }) => ({
+    ymd,
+    label: dayLabel(ymd),
+    dotClass: DAILY_REPORT_STATUS[status].dot,
+    statusLabel: DAILY_REPORT_STATUS[status].label,
+    missed: status === "missed",
+    timeLabel: report ? formatTimeTz(report.submittedAt) : null,
+    content: report?.content ?? "",
+  }));
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">

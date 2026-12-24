@@ -6,6 +6,7 @@ import { auth, signOut } from "@/auth";
 import { isApprovedUser } from "@/lib/approval";
 import { COMPANY_EMAIL_DOMAIN } from "@/lib/company";
 import { prisma } from "@/lib/prisma";
+import { gateTo, nextOrHome, safeNext } from "@/lib/safe-next";
 import { DepartmentRequest } from "./DepartmentRequest";
 
 /**
@@ -16,11 +17,19 @@ import { DepartmentRequest } from "./DepartmentRequest";
  * nobody knows whose joiner this is, so the only honest alert went to every
  * lead in the company about a stranger. Answering here tells that department's
  * lead and tech@, and arrives at onboarding prefilled once they're approved.
+ *
+ * `next` is the page they were on their way to, kept so that reloading this one
+ * once they are approved takes them there (lib/safe-next.ts).
  */
-export default async function PendingPage() {
+export default async function PendingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const next = safeNext((await searchParams).next);
   const session = await auth();
-  if (!session?.user?.id) redirect("/signin");
-  if (await isApprovedUser(session.user)) redirect("/dashboard");
+  if (!session?.user?.id) redirect(gateTo("/signin", next));
+  if (await isApprovedUser(session.user)) redirect(nextOrHome(next));
 
   const [me, departments] = await Promise.all([
     prisma.user.findUnique({
@@ -58,7 +67,7 @@ export default async function PendingPage() {
         <form
           action={async () => {
             "use server";
-            await signOut({ redirectTo: "/signin" });
+            await signOut({ redirectTo: gateTo("/signin", next) });
           }}
           className="mt-6"
         >

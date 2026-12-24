@@ -14,6 +14,7 @@
 - Department and team views, colleague reports and feedback, and a planner for marketing content.
 - Monthly payroll: each person submits, the lead confirms, and accounting gets a sheet view and PDFs.
 - Mentors paid by the hour don't type a salary: it is their sessions logged in [Freshlog](https://github.com/sssplash6/freshlog), billed once each, with corrections carried to the next request and changes approved by their lead (`src/lib/hoursPay.ts`, `src/lib/hoursBilling.ts`). Only mentors with a Freshlog rate: department leads, finance, tech and everyone else file a typed salary as before. Off unless `FRESHLOG_URL` and `FRESHLOG_API_SECRET` are set.
+- Everyone can use FreshWeek from their own Claude, ChatGPT or other AI app, as themselves and with their own permissions (`src/lib/mcp`, set up at `/connect`). Card and bank details never go through it. Off unless `MCP_ENABLED` is `1`.
 
 **Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Prisma 7 + PostgreSQL, Auth.js v5 (Google), Resend for email. Deployed on Render (`render.yaml`).
 
@@ -30,3 +31,25 @@ npm run dev             # http://localhost:3000
 Tests run against a throwaway Postgres: see [`src/test/README.md`](src/test/README.md), then `npm test`.
 
 The Google OAuth client needs the redirect URI `http://localhost:3000/api/auth/callback/google`. Product and design rules: [`PRODUCT.md`](PRODUCT.md).
+
+The Claude and ChatGPT connector reads four variables, all blank by default:
+
+| Variable | What it does |
+| --- | --- |
+| `MCP_ENABLED` | `1` turns the connector on. With anything else `/mcp`, `/oauth`, `/connect` and its `/.well-known` documents are 404s. `AUTH_URL` must then be the address people really use, because it is the connector's address too. |
+| `MCP_CLIENT_HOSTS` | More hosts whose AI apps may ask to connect, comma separated, besides those of the apps in `src/lib/mcp/oauth/apps.ts`. |
+| `MCP_STATIC_CLIENT_ID` | One client id set up by hand, for an app that has no client document of its own and cannot register itself. It may still only send people back to one of the apps in that list or their own computer. |
+| `MCP_TELEGRAM_BOT` | Username of the staff's Telegram bot, without the @. Lets it connect, and turns on `/connect/telegram`, the page that passes people back to it. Blank also stops the connections it has, until it is set again. |
+
+### AI apps that may connect
+
+[`src/lib/mcp/oauth/apps.ts`](src/lib/mcp/oauth/apps.ts) lists them, and everything else reads that list. An app gets in by one of these:
+
+- **A client document.** Its `client_id` is the address of a file that describes it, and the entry names that address.
+- **Registration** (RFC 7591, `/oauth/register`), when the entry names no document. Nothing is stored: the `client_id` we hand out is a signed record that asks for new connections for 90 days. Connections already made are not touched when it runs out. A new `AUTH_SECRET` ends all registrations at once, and every instance must have the same one.
+  The app does not limit how often anybody registers. If it ever needs a limit, set it in the proxy in front, which knows the caller's real address.
+- **On the person's own computer**, any program may register without being on the list. The consent page says that is where the person goes back to, and shows the name as the program's own claim.
+
+To add one, find its exact redirect address and, if it has one, its document, **in what its maker publishes** and not in somebody's blog. An address on the web that passes the person on to a program on their computer is written `{ via: … }`, so that the consent page warns as it does for a program. Add an entry, with `address: "compact"` if it takes fewer tools than we have, and a line in `apps.test.ts`. Then connect with it once and compare with the `[mcp] connected:` line in the log.
+
+Leave an app out when its address is different for each connection on a host it shares with others (the Gemini app and Copilot Studio, as of December 2026): allowing the host would let anybody with an account there receive the codes. `/connect` names the apps from the same list.

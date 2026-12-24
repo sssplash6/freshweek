@@ -65,6 +65,16 @@ services:
         sync: false
       - key: FRESHLOG_API_SECRET
         sync: false
+      # The Claude and ChatGPT connector (src/lib/mcp). Off until this is "1":
+      # /mcp, /oauth and /connect are 404s and nothing in the app mentions them.
+      # README.md has the optional variables beside it.
+      - key: MCP_ENABLED
+        sync: false
+      # The staff's Telegram bot, by its username without the @. Unset, the bot
+      # is a stranger to the connector, with the connections it has, and
+      # /connect/telegram is a 404.
+      - key: MCP_TELEGRAM_BOT
+        sync: false
       # Optional: ADD extra payroll reviewers (comma-separated emails) on top
       # of the built-in valera@ (see lib/payroll.ts). Payroll has one reviewer
       # stage, so this is the only list that adds one — PAYROLL_ADMIN_EMAILS

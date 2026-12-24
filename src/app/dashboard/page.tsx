@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Dashboard" };
 import { auth } from "@/auth";
+import { mcpEnabled } from "@/lib/mcp/config";
 import { prisma } from "@/lib/prisma";
 import { isProfileComplete } from "@/lib/profile";
 import { assertApproved } from "@/lib/approval";
@@ -14,11 +15,9 @@ import { manageableUserIds } from "@/lib/manage";
 import { ensureAvatar } from "@/lib/assignAvatar";
 import {
   getArchivedWeeks,
+  getEditableArchivedWeek,
   getOrCreateCurrentWeek,
   getWeekBounds,
-  movesToNextWeek,
-  nextWeekBounds,
-  weekInclude,
 } from "@/lib/weeks";
 import {
   getArchivedMonths,
@@ -26,48 +25,31 @@ import {
   monthLabel,
   nextMonthBounds,
 } from "@/lib/months";
+import { weekPercent } from "@/lib/progress";
 import {
-  goalPercent,
-  isGoalComplete,
-  needsCompletionReason,
-  weekPercent,
-} from "@/lib/progress";
+  archivedPeriodView,
+  displayName,
+  filedAssignedTasks,
+  goalSections,
+  toGoalView,
+} from "@/lib/goalViews";
+import { closingOf } from "@/lib/closePeriod";
 import {
-  formatDateTimeTz,
-  formatYmd,
-  fromYmd,
-  toStamp,
-  toYmd,
-} from "@/lib/dates";
-import { weekOpensAt } from "@/lib/lateness";
-import { submissionOffsetHours } from "@/lib/submissionClock";
+  birthdaysOn,
+  dailyReportPromptFor,
+  marketingPromptFor,
+  reconcileOnDashboard,
+  signupsAtDoor,
+  todaysReports,
+} from "@/lib/dashboardData";
+import { formatDateTimeTz, formatYmd, toStamp, toYmd } from "@/lib/dates";
 import { submitsAtBottom } from "@/lib/submitPlacement";
-import { reconcileSubmissionFines } from "@/lib/submissionFines";
-import {
-  reconcileDailyReportFines,
-  reconcileDailyReportReminders,
-} from "@/lib/dailyReportFines";
-import {
-  reconcilePayrollReminders,
-  submissionNeedingPaymentDetails,
-} from "@/lib/payroll";
+import { submissionNeedingPaymentDetails } from "@/lib/payroll";
 import { PaymentDetailsPrompt } from "@/app/payroll/_components/PaymentDetailsPrompt";
-import {
-  dailyReporterEmails,
-  dailyReporterFirstName,
-  isDailyReporter,
-  isDailyReportRecipient,
-} from "@/lib/dailyReports";
-import {
-  dayDeadline,
-  formatTimeTz,
-  isRequiredDay,
-  tashkentTodayYmd,
-} from "@/lib/dailyReportTypes";
+import { isDailyReporter, isDailyReportRecipient } from "@/lib/dailyReports";
+import { tashkentTodayYmd } from "@/lib/dailyReportTypes";
 import { resolveAvatar } from "@/lib/avatar";
 import { MARKETING_DEPARTMENT } from "@/lib/marketing";
-import { reconcileShootReminders } from "@/lib/shootReminders";
-import { celebratesOn } from "@/lib/birthdays";
 import { GoalCard } from "./_components/GoalCard";
 import { AddGoalCard } from "./_components/AddGoalCard";
 import { ProfileMenu } from "./_components/ProfileMenu";
@@ -75,10 +57,7 @@ import { WeekProgress } from "./_components/WeekProgress";
 import { StartNewWeekButton } from "./_components/StartNewWeekButton";
 import { StartNewMonthButton } from "./_components/StartNewMonthButton";
 import { FeedbackButton } from "./_components/FeedbackButton";
-import {
-  WeekArchive,
-  type ArchivedAssignedTask,
-} from "./_components/WeekArchive";
+import { WeekArchive } from "./_components/WeekArchive";
 import { WeekSubmit } from "./_components/WeekSubmit";
 import { PenaltyNotice } from "./_components/PenaltyNotice";
 import { NotificationsBell } from "./_components/NotificationsBell";
@@ -91,10 +70,7 @@ import { DailyReportPrompt } from "./_components/DailyReportPrompt";
 import { MarketingPrompt } from "./_components/MarketingPrompt";
 import { BirthdayPrompt } from "./_components/BirthdayPrompt";
 import { BirthdayBoard } from "./_components/BirthdayBoard";
-import {
-  TodaysReports,
-  type TodaysReportRow,
-} from "./_components/TodaysReports";
+import { TodaysReports } from "./_components/TodaysReports";
 import { AssignedByMe } from "./_components/AssignedByMe";
 import { Notepad } from "./_components/Notepad";
 import { hasNotepad } from "@/lib/notepad";
@@ -102,16 +78,13 @@ import { PeriodToggle } from "./_components/PeriodToggle";
 import { HoursWidgetSlot } from "./_components/HoursWidgetSlot";
 import { HOURS_CARD_COOKIE } from "@/lib/hoursLive";
 import { freshlogConfigured } from "@/lib/freshlog/client";
-import { PENALTY_LABEL } from "@/lib/penalties";
+import { finesView, ownBonuses, ownPenalties } from "@/lib/ownMoney";
+import { tasksAssignedBy, tasksAssignedTo } from "@/lib/assignedTasks";
 
 // Render by the UTC calendar date the bounds were stored at, so the week label
 // doesn't drift by the viewer's timezone.
 function formatRange(start: Date, end: Date): string {
   return `${formatYmd(toYmd(start))} – ${formatYmd(toYmd(end))}`;
-}
-
-function displayName(u: { name: string | null; email: string | null }): string {
-  return u.name ?? u.email ?? "Someone";
 }
 
 /** A Date → "YYYY-MM-DD" using its local calendar day (matches week bounds). */
@@ -162,108 +135,22 @@ export default async function DashboardPage({
   // Leads at least one department — the only people the weekly deadline nags.
   const viewerIsLead = profile.memberships.some((m) => m.role === "LEAD");
 
-  /**
-   * Who is waiting at this viewer's door, for the header button.
-   *
-   * A lead sees sign-ups who named one of the departments they lead — their
-   * own doorstep, and the same scope their alert used. An admin sees the whole
-   * queue, unnamed requests included: tech@ is on every sign-up alert exactly
-   * so the unowned ones have an owner. Everyone else queries nothing and
-   * renders nothing.
-   */
   const viewerIsAdmin = isAdmin(session!.user.email);
   const myDoorIds = profile.memberships
     .filter((m) => m.role === "LEAD" && !m.department.mini)
     .map((m) => m.departmentId);
-  const atMyDoor =
-    viewerIsAdmin || myDoorIds.length > 0
-      ? await prisma.user.findMany({
-          where: {
-            approvedAt: null,
-            ...(viewerIsAdmin
-              ? {}
-              : { requestedDepartmentId: { in: myDoorIds } }),
-          },
-          orderBy: { createdAt: "asc" },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            requestedDepartment: { select: { name: true } },
-          },
-        })
-      : [];
-  // Named, because a button that says "1" tells you nothing about whether to
-  // stop what you're doing.
-  const doorSummary =
-    atMyDoor.length === 1
-      ? `${atMyDoor[0].name ?? atMyDoor[0].email ?? "Someone"} is waiting to join ${
-          atMyDoor[0].requestedDepartment?.name ?? "the team"
-        }`
-      : `${atMyDoor.length} people are waiting to join${
-          viewerIsAdmin ? "" : " your departments"
-        }`;
+  const atMyDoor = await signupsAtDoor(viewerIsAdmin, myDoorIds);
 
-  // Enforce the weekly submission deadline for this person: if they've missed
-  // Sunday 12:00 (or the Monday meeting escalation) without submitting, this
-  // issues/updates their fine so it shows on this very load. Idempotent and
-  // best-effort — never block the dashboard on it.
-  await reconcileSubmissionFines({ userId }).catch(() => {});
-
-  // Fire the monthly payroll filing reminder when its 09:00 slot has passed —
-  // the same lazy no-cron pattern; claims once per period, so this is a cheap
-  // read on every load after that. Best-effort like the sweep above.
-  await reconcilePayrollReminders().catch(() => {});
-
-  // Same treatment for daily reports: fine this person's missed 5 AM
-  // deadlines, and fire the 21:00 "not sent yet" nudge for the whole roster
-  // once its slot has passed (claimed once per day).
-  await reconcileDailyReportFines({ userId }).catch(() => {});
-  await reconcileDailyReportReminders().catch(() => {});
-
-  // Same lazy no-cron treatment for the marketing content plan: for a
-  // department member (or an admin), fire the coming-up nudge for every
-  // assigned shoot that entered its 24h window — claimed per shoot, so this
-  // is a cheap read on every load after that.
+  // A Marketing member (or an admin) also has the content plan's nudges fired.
   const viewerInMarketing = profile.memberships.some(
     (m) => m.department.name.toLowerCase() === MARKETING_DEPARTMENT.toLowerCase(),
   );
   const viewerIsMarketing = viewerIsAdmin || viewerInMarketing;
-  if (viewerIsMarketing) {
-    await reconcileShootReminders().catch(() => {});
-  }
+  await reconcileOnDashboard(userId, { isMarketing: viewerIsMarketing });
   // The content-plan row: what on /marketing is waiting on this member.
   // Department members only — an admin outside it gets the profile-menu link.
   const marketingPrompt = viewerInMarketing
-    ? await (async () => {
-        const at = new Date();
-        const todayUtc = fromYmd(tashkentTodayYmd(at));
-        const [awaitingReports, openTasks, overdueTasks, nextShoot] =
-          await Promise.all([
-            prisma.contentShoot.count({
-              where: { assigneeId: userId, reportedAt: null, shootAt: { lte: at } },
-            }),
-            prisma.marketingTask.count({
-              where: { assigneeId: userId, completedAt: null },
-            }),
-            prisma.marketingTask.count({
-              where: { assigneeId: userId, completedAt: null, dueOn: { lt: todayUtc } },
-            }),
-            prisma.contentShoot.findFirst({
-              where: { assigneeId: userId, reportedAt: null, shootAt: { gt: at } },
-              orderBy: { shootAt: "asc" },
-              select: { title: true, shootAt: true },
-            }),
-          ]);
-        return {
-          awaitingReports,
-          openTasks,
-          overdueTasks,
-          nextShootLabel: nextShoot
-            ? `“${nextShoot.title}” — ${formatDateTimeTz(nextShoot.shootAt)}`
-            : null,
-        };
-      })().catch(() => null)
+    ? await marketingPromptFor(userId).catch(() => null)
     : null;
 
   // Backfill a unique avatar for users created before avatars existed.
@@ -279,63 +166,13 @@ export default async function DashboardPage({
   // the period toggle — the dashboard hides the site nav), admins get today's
   // reports at a glance in the sidebar.
   const reportDayYmd = tashkentTodayYmd(now);
-  const reportDay = fromYmd(reportDayYmd);
   const dailyReporter = isDailyReporter(session!.user.email);
-  const ownTodayReport = dailyReporter
-    ? await prisma.dailyReport.findUnique({
-        where: { userId_day: { userId, day: reportDay } },
-        select: { submittedAt: true },
-      })
-    : null;
-  // Between midnight and 5 AM Tashkent, yesterday's report is still open —
-  // the prompt nags about that day, not today's barely-started one.
-  const reportYesterday = new Date(reportDay.getTime() - 86_400_000);
-  const yesterdayReportOpen =
-    dailyReporter &&
-    isRequiredDay(reportYesterday) &&
-    now.getTime() < dayDeadline(reportYesterday).getTime() &&
-    !(await prisma.dailyReport.findUnique({
-      where: { userId_day: { userId, day: reportYesterday } },
-      select: { id: true },
-    }));
+  const dailyReportPrompt = await dailyReportPromptFor(
+    { id: userId, email: session!.user.email },
+    now,
+  );
   const reportRecipient = isDailyReportRecipient(session!.user.email);
-  let todaysReportRows: TodaysReportRow[] = [];
-  if (reportRecipient) {
-    const reporterOrder = dailyReporterEmails();
-    const reporters = await prisma.user.findMany({
-      where: { email: { in: reporterOrder, mode: "insensitive" } },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        avatar: true,
-        dailyReports: {
-          where: { day: reportDay },
-          select: { content: true, submittedAt: true },
-        },
-      },
-    });
-    const rank = (e: string | null) =>
-      reporterOrder.indexOf((e ?? "").toLowerCase());
-    todaysReportRows = [...reporters]
-      .sort((a, b) => rank(a.email) - rank(b.email))
-      .map((r) => {
-        const report = r.dailyReports[0] ?? null;
-        const av = resolveAvatar(r.avatar, r.email ?? r.name);
-        return {
-          id: r.id,
-          name: dailyReporterFirstName(r.email, r.name),
-          emoji: av.emoji,
-          bg: av.bg,
-          timeLabel: report ? formatTimeTz(report.submittedAt) : null,
-          late:
-            report != null &&
-            report.submittedAt.getTime() > dayDeadline(reportDay).getTime(),
-          optionalDay: !isRequiredDay(reportDay),
-          content: report?.content ?? null,
-        };
-      });
-  }
+  const todaysReportRows = reportRecipient ? await todaysReports(now) : [];
 
   const [
     period,
@@ -361,58 +198,12 @@ export default async function DashboardPage({
       isMonth ? getArchivedMonths(userId) : getArchivedWeeks(userId),
       // The most recent archived week, loaded with full goal/subtask/share
       // detail — it's the one past week the archive lets the user edit.
-      isMonth
-        ? Promise.resolve(null)
-        : prisma.week.findFirst({
-            where: { userId, isCurrent: false },
-            orderBy: { startDate: "desc" },
-            include: weekInclude,
-          }),
-      prisma.penalty.findMany({
-        where: { userId },
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          type: true,
-          amount: true,
-          paidAmount: true,
-          note: true,
-          createdAt: true,
-          paidAt: true,
-          meeting: { select: { scheduledAt: true } },
-        },
-      }),
-      prisma.bonus.findMany({
-        where: { userId },
-        orderBy: { createdAt: "desc" },
-        select: { id: true, amount: true, note: true, createdAt: true },
-      }),
-      prisma.assignedTask.findMany({
-        where: { userId },
-        orderBy: [{ completedAt: "asc" }, { createdAt: "desc" }],
-        select: {
-          id: true,
-          title: true,
-          note: true,
-          scope: true,
-          deadline: true,
-          completedAt: true,
-        },
-      }),
+      isMonth ? Promise.resolve(null) : getEditableArchivedWeek(userId),
+      ownPenalties(userId),
+      ownBonuses(userId),
+      tasksAssignedTo(userId),
       // Goals this user has assigned to others — shown beneath their fines.
-      prisma.assignedTask.findMany({
-        where: { assignedById: userId },
-        orderBy: [{ completedAt: "asc" }, { createdAt: "desc" }],
-        select: {
-          id: true,
-          title: true,
-          note: true,
-          scope: true,
-          deadline: true,
-          completedAt: true,
-          user: { select: { name: true, email: true, avatar: true } },
-        },
-      }),
+      tasksAssignedBy(userId),
       prisma.notification.findMany({
         where: { userId, createdAt: { gte: updatesSince } },
         orderBy: { createdAt: "desc" },
@@ -444,52 +235,20 @@ export default async function DashboardPage({
       prisma.notification.count({ where: { userId, readAt: null } }),
     ]);
 
-  // The user's own fines. Only what's *still owed* drives the money block —
-  // a fine drops out once it's fully settled (cut from salary), and one that's
-  // been part-paid counts for the remainder only, so the figure is always what
-  // they'd actually pay today. Everything settled to date, whole fines and part
-  // payments alike, is summed separately as a quiet "paid" note. This week's
-  // outstanding fines are broken out front-and-centre, on both views.
-  // A fine's "date" is the meeting it relates to (for skips) or when it was
-  // recorded (late submissions / manual fines).
-  const activePenalties = penalties.filter((p) => p.paidAt == null);
-  const outstandingTotal = activePenalties.reduce(
-    (s, p) => s + (p.amount - p.paidAmount),
-    0,
-  );
-  const paidTotal = penalties.reduce((s, p) => s + p.paidAmount, 0);
   // "This week" for the fines breakdown: the viewed period's own bounds on the
   // week view; the current calendar week on the month view (fines aren't
   // month-scoped, so the week split must stay literal there).
   const weekWindow = isMonth
     ? getWeekBounds(now)
     : { start: period.startDate, end: period.endDate };
-  const weekStartMs = weekWindow.start.getTime();
-  const weekEndMs = weekWindow.end.getTime();
-  const penaltyDate = (p: (typeof penalties)[number]) =>
-    p.meeting?.scheduledAt ?? p.createdAt;
-  const toRow = (p: (typeof penalties)[number]) => ({
-    id: p.id,
-    label: PENALTY_LABEL[p.type],
-    // What's left on it, with the original amount alongside so a part payment
-    // is visible rather than looking like the fine was quietly reduced.
-    amount: p.amount - p.paidAmount,
-    fullAmount: p.amount,
-    paidAmount: p.paidAmount,
-    note: p.note,
-    dateLabel: formatDateTimeTz(penaltyDate(p)),
-  });
-  const inThisWeek = (p: (typeof penalties)[number]) => {
-    const d = penaltyDate(p).getTime();
-    return d >= weekStartMs && d <= weekEndMs;
-  };
-  const weekPenalties = activePenalties.filter(inThisWeek).map(toRow);
-  // Earlier outstanding fines are itemised too (not just summed) so the reason
-  // for every unpaid fine stays visible, not only this week's.
-  const earlierPenalties = activePenalties
-    .filter((p) => !inThisWeek(p))
-    .map(toRow);
-  const weekPenaltyTotal = weekPenalties.reduce((s, p) => s + p.amount, 0);
+  // The user's own fines: what they still owe, and what they've paid to date.
+  const {
+    outstandingTotal,
+    paidTotal,
+    weekPenalties,
+    earlierPenalties,
+    weekPenaltyTotal,
+  } = finesView(penalties, weekWindow);
 
   // The user's own bonuses — tracked separately from fines (no netting), shown
   // alongside them so the person sees both. Not period-scoped.
@@ -525,33 +284,11 @@ export default async function DashboardPage({
     (t) => (t.scope === "MONTHLY") === isMonth,
   );
 
-  // A finished assigned task belongs to the period its deadline falls in (or,
-  // with no deadline, the period it was ticked off in). Once that period is
-  // archived the task is filed there instead of sitting in the Inbox for ever.
-  // Compared as calendar days, so a UTC-midnight deadline can't fall outside a
-  // period whose bounds were stored in a different timezone. Unfinished tasks are
-  // never filed, however old — outstanding work has to stay in front of people.
-  const assignedArchive = new Map<string, ArchivedAssignedTask[]>();
-  const filedAssignedIds = new Set<string>();
-  for (const p of archivedPeriods) {
-    const from = toYmd(p.startDate);
-    const to = toYmd(p.endDate);
-    const filed = scopedAssigned.filter((t) => {
-      if (t.completedAt == null) return false;
-      const day = toYmd(t.deadline ?? t.completedAt);
-      return day >= from && day <= to;
-    });
-    if (filed.length === 0) continue;
-    for (const t of filed) filedAssignedIds.add(t.id);
-    assignedArchive.set(
-      p.id,
-      filed.map((t) => ({
-        id: t.id,
-        title: t.title,
-        deadlineLabel: t.deadline ? formatYmd(toYmd(t.deadline)) : null,
-      })),
-    );
-  }
+  // Ones finished in a period that is archived now are filed there.
+  const filedAssigned = filedAssignedTasks(scopedAssigned, archivedPeriods);
+  const filedAssignedIds = new Set(
+    [...filedAssigned.values()].flat().map((t) => t.id),
+  );
 
   const assignedTaskViews = scopedAssigned
     .filter((t) => !filedAssignedIds.has(t.id))
@@ -586,32 +323,12 @@ export default async function DashboardPage({
     ? formatDateTimeTz(period.submittedAt)
     : null;
 
-  // When the next week opens: Friday noon of the week before it, on the
-  // viewer's own clock. Gates the close button below, and decides which late
-  // delegations ride along into the new week (movesToNextWeek, the same rule
-  // startNewWeek applies), so the close dialog neither asks a reason for them
-  // nor offers to copy them.
-  const nextWeek = nextWeekBounds(period.endDate);
-  const nextWeekOpens = weekOpensAt(
-    nextWeek.start,
-    submissionOffsetHours(session!.user.email),
-  );
-  const closingGoals = isMonth
-    ? period.goals
-    : period.goals.filter((g) => !movesToNextWeek(g, nextWeekOpens));
-
-  // Every goal below 100% at close needs a reflection reason — including ones
-  // marked complete at a partial rate, not just unfinished ones.
-  const incompleteGoals = closingGoals
-    .filter((g) => needsCompletionReason(g))
-    .map((g) => ({ id: g.id, title: g.title, percent: goalPercent(g) }));
-
-  // Candidates to carry into the new week — every current goal, with unfinished
-  // ones pre-checked in the Start-new-week dialog.
-  const carryGoals = closingGoals.map((g) => {
-    const percent = goalPercent(g);
-    return { id: g.id, title: g.title, percent, done: percent === 100 };
-  });
+  const {
+    nextWeek,
+    canStartNextWeek,
+    incompleteGoals,
+    carryGoals,
+  } = closingOf(period, { isMonth, email: session!.user.email }, now);
 
   // The private notepad in the right column, for the accounts in
   // lib/notepad.ts only.
@@ -638,39 +355,10 @@ export default async function DashboardPage({
   // everyone lands, so the ask happens here as well as on /payroll.
   const needsPayoutDetails = await submissionNeedingPaymentDetails(userId);
 
-  // Whose birthday falls on the company's calendar day. The whole team is a
-  // dozen-odd rows and Prisma has no date-part filter (month/day matching
-  // would mean raw SQL), so the day is matched here — see lib/birthdays.ts for
-  // the rule, leap day included. Same population as /team: approved, named.
-  const birthdayRows = await prisma.user.findMany({
-    where: {
-      name: { not: null },
-      approvedAt: { not: null },
-      birthday: { not: null },
-    },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      avatar: true,
-      telegramUsername: true,
-      birthday: true,
-    },
-    orderBy: [{ name: "asc" }, { email: "asc" }],
-  });
-  const birthdaysToday = birthdayRows
-    .filter((u) => u.birthday && celebratesOn(toYmd(u.birthday), reportDayYmd))
-    .map((u) => {
-      const av = resolveAvatar(u.avatar, u.email ?? u.name);
-      return {
-        id: u.id,
-        name: u.name ?? u.email ?? "A teammate",
-        emoji: av.emoji,
-        bg: av.bg,
-        telegram: u.telegramUsername,
-        isYou: u.id === userId,
-      };
-    });
+  const birthdaysToday = (await birthdaysOn(reportDayYmd)).map((p) => ({
+    ...p,
+    isYou: p.id === userId,
+  }));
 
   const todayYmd = toYmd(now);
   const nowStamp = toStamp(now);
@@ -681,36 +369,11 @@ export default async function DashboardPage({
   const defaultWeekEnd = toLocalYmd(nextWeek.end);
   const nextMonthName = monthLabel(nextMonthBounds(period.endDate).start);
 
-  // The next week can't be opened before Friday noon of the week before it, so
-  // the close button waits until then instead of letting someone close mid-week
-  // and spend the rest of the cycle a week ahead of the team (see weekOpensAt;
-  // the same rule is enforced in startNewWeek). Anyone catching up on an
-  // overdue week is already past their Friday, so this never blocks them.
-  const canStartNextWeek = now.getTime() >= nextWeekOpens.getTime();
   // The Friday the window opens: three days before the new week's Monday.
   const opensOnLabel = formatYmd(
     toLocalYmd(new Date(nextWeek.start.getTime() - 3 * 86_400_000)),
   );
 
-  // Flatten to a serializable shape for the client components. Shared by the
-  // current period and the editable archived week (same include payload).
-  const toGoalView = (goal: (typeof period.goals)[number]) => ({
-    id: goal.id,
-    title: goal.title,
-    completed: isGoalComplete(goal),
-    deadline: goal.deadline ? toStamp(goal.deadline) : null,
-    priority: goal.priority ?? null,
-    manualPercent: goal.manualPercent,
-    sharedTo: goal.sharesOut.map((sh) => displayName(sh.toUser)),
-    receivedFrom: goal.shareIn ? displayName(goal.shareIn.fromUser) : null,
-    subtasks: goal.subtasks.map((s) => ({
-      id: s.id,
-      title: s.title,
-      isDone: s.isDone,
-      sharedTo: s.sharesOut.map((sh) => displayName(sh.toUser)),
-      receivedFrom: s.shareIn ? displayName(s.shareIn.fromUser) : null,
-    })),
-  });
   const goals = period.goals.map(toGoalView);
 
   // The editable archived week's goals, in position order (no completed-first
@@ -718,27 +381,7 @@ export default async function DashboardPage({
   const editableArchiveGoals =
     editableArchivedWeek?.goals.map(toGoalView) ?? null;
 
-  // Completed goals sink to the bottom automatically. Array.sort is stable, so
-  // position order is preserved within the open and completed groups. This is
-  // display-only — the stored `position` is untouched, so reopening a goal
-  // returns it to its original spot.
-  goals.sort((a, b) => Number(a.completed) - Number(b.completed));
-
-  // Goals delegated to this user by a teammate move into the Inbox section
-  // instead of the main list — but they're still real goals in the period, so
-  // they keep counting toward the week/month percent.
-  const inboxGoals = goals.filter((g) => g.receivedFrom);
-  const ownGoals = goals.filter((g) => !g.receivedFrom);
-
-  // Sharing a single subtask auto-creates (or reuses) a same-titled goal on
-  // the recipient's list (see shareSubtask), which otherwise blends in with
-  // goals they wrote themselves. Anything carrying a teammate's subtask gets
-  // its own "Shared goals" section below the main list; goals that are wholly
-  // the user's stay up top.
-  const hasSharedIn = (g: (typeof goals)[number]) =>
-    g.subtasks.some((s) => s.receivedFrom);
-  const sharedGoals = ownGoals.filter(hasSharedIn);
-  const myGoals = ownGoals.filter((g) => !hasSharedIn(g));
+  const { inboxGoals, sharedGoals, myGoals } = goalSections(goals);
 
   const team = members.map((m) => ({ id: m.id, name: displayName(m) }));
 
@@ -752,23 +395,14 @@ export default async function DashboardPage({
     manageScope === "all" ? team : team.filter((m) => manageScope.has(m.id));
 
   const archive = archivedPeriods.map((p) => ({
-    id: p.id,
+    ...archivedPeriodView(p),
     label: isMonth ? monthLabel(p.startDate) : formatRange(p.startDate, p.endDate),
-    percent: weekPercent(p.goals),
-    goals: p.goals.map((g) => ({
-      id: g.id,
-      title: g.title,
-      percent: goalPercent(g),
-      completed: isGoalComplete(g),
-      incompleteReason: g.incompleteReason,
-      subtasks: g.subtasks.map((s) => ({
-        id: s.id,
-        title: s.title,
-        isDone: s.isDone,
-      })),
-    })),
     // Assigned tasks finished in this period, filed here rather than the Inbox.
-    assignedTasks: assignedArchive.get(p.id) ?? [],
+    assignedTasks: (filedAssigned.get(p.id) ?? []).map((t) => ({
+      id: t.id,
+      title: t.title,
+      deadlineLabel: t.deadline ? formatYmd(toYmd(t.deadline)) : null,
+    })),
   }));
 
   // The user's own money block — fines and bonuses, shown on both views (a
@@ -869,8 +503,8 @@ export default async function DashboardPage({
           <WeekProgress percent={overall} label={isMonth ? "Month" : "Week"} />
           <div className="flex items-center gap-2">
             <SignupRequestsButton
-              count={atMyDoor.length}
-              summary={doorSummary}
+              count={atMyDoor.count}
+              summary={atMyDoor.summary}
               href={viewerIsAdmin ? "/admin" : "/department"}
             />
             <NotificationsBell
@@ -885,6 +519,7 @@ export default async function DashboardPage({
               isAdmin={isAdmin(session!.user.email)}
               isLead={viewerIsLead}
               isMarketing={viewerIsMarketing || viewerIsLead}
+              canConnect={mcpEnabled()}
             />
           </div>
         </div>
@@ -909,15 +544,9 @@ export default async function DashboardPage({
 
       <PeriodToggle view={view} showDaily={dailyReporter || reportRecipient} />
 
-      {dailyReporter && (
+      {dailyReportPrompt && (
         <div className="mb-5">
-          <DailyReportPrompt
-            sentTimeLabel={
-              ownTodayReport ? formatTimeTz(ownTodayReport.submittedAt) : null
-            }
-            optionalDay={!isRequiredDay(reportDay)}
-            yesterdayOpen={yesterdayReportOpen}
-          />
+          <DailyReportPrompt {...dailyReportPrompt} />
         </div>
       )}
 

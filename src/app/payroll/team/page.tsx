@@ -8,19 +8,16 @@ import { departmentLine } from "@/lib/team";
 import { formatDateTimeTz } from "@/lib/dates";
 import { formatMoney } from "@/lib/penalties";
 import { BackLink } from "@/app/_components/BackLink";
-import {
-  ensureCurrentPeriod,
-  expireLapsedSubmissions,
-  formatTashkent,
-} from "@/lib/payroll";
+import { formatTashkent } from "@/lib/payroll";
 import { approvalScopeFor } from "@/lib/payrollApproval";
+import { splitLine } from "@/lib/payrollParts";
 import {
-  approvableDepartments,
-  ledDepartmentIds,
-  partAmount,
-  payableDepartments,
-  splitLine,
-} from "@/lib/payrollParts";
+  approvable,
+  loadTeamMonth,
+  settleable,
+  settleNet,
+  undoable,
+} from "@/lib/payrollTeam";
 import {
   formatCents,
   parsePaymentDetails,
@@ -31,7 +28,6 @@ import {
   PAYROLL_METHOD_LABEL,
   PAYROLL_STATUS_BADGE,
   PAYROLL_STATUS_LABEL,
-  type PayrollStatus,
 } from "@/lib/payrollTypes";
 import { PayrollComingSoon } from "../_components/PayrollComingSoon";
 import {
@@ -49,23 +45,10 @@ import {
 } from "../_components/PaySelection";
 import { SubmissionDetail } from "../_components/SubmissionDetail";
 import { DecideHoursChange } from "../_components/HoursChangeForms";
-import { HOURS_VIEW_SELECT, hoursViewOf } from "@/lib/hoursViews";
-import { adjustmentDeciders } from "@/lib/hoursAdjust";
-import { PART_VIEW_SELECT, partViews } from "../_components/partViews";
+import { hoursViewOf } from "@/lib/hoursViews";
+import { partViews } from "../_components/partViews";
 import { LeadRow } from "./LeadRow";
 import { PaidRow, SettleRow } from "./SettleRow";
-
-/**
- * What this desk may PAY — the panel's AWAITING and finance's PAYABLE, one
- * list per surface because each is a copy for deciding what to draw and never
- * the guard (../finance/actions.ts re-reads the status and the filer).
- *
- * WITH_LEAD is absent here as it is there: a request nobody has approved is
- * not payable by anyone, the lead included. They approve it first — which is
- * what puts their name in the audit trail as the person who vouched for it —
- * and settle it on the next pass.
- */
-const PAYABLE: PayrollStatus[] = ["SUBMITTED", "APPROVED_BY_ADMIN"];
 
 export const metadata: Metadata = { title: "Your team's pay requests" };
 
@@ -111,193 +94,21 @@ export default async function TeamPayrollPage({
   if (scope.size === 0) redirect("/dashboard");
 
   const now = new Date();
-  // Same lazy sweeps every payroll surface runs before it reads, so nobody
-  // sees or acts on a window that is really over.
-  await expireLapsedSubmissions(now);
-  const current = await ensureCurrentPeriod(prisma, now);
-
-  const periods = await prisma.payrollPeriod.findMany({
-    orderBy: [{ year: "desc" }, { month: "desc" }],
-    select: { id: true, year: true, month: true },
-  });
   const { p } = await searchParams;
   const wanted = Array.isArray(p) ? p[0] : p;
-  const selected =
-    periods.find((row) => row.id === wanted) ??
-    periods.find((row) => row.id === current.id) ??
-    periods[0];
+  const team = await loadTeamMonth({ viewerId, scope, wanted, now });
+  const { periods, selected, submissions, rows, counted, unfiled } = team;
+  const { requestedTotal, expensesTotalCents, compensationsTotal } = team;
+  const { waiting, toSettle, settleTotal, decidableAdjustment } = team;
   const label = payrollPeriodLabel(selected.year, selected.month);
 
-  const scopeIds = [...scope];
-  const submissions = await prisma.payrollSubmission.findMany({
-    where: {
-      periodId: selected.id,
-      userId: { in: scopeIds },
-      // DRAFT only exists inside the filing transaction, so there is never
-      // such a row to show (the panel drops it for the same reason).
-      status: { not: "DRAFT" },
-    },
-    orderBy: [{ submittedAt: "asc" }, { id: "asc" }],
-    select: {
-      id: true,
-      status: true,
-      baseSalary: true,
-      bonusesTotal: true,
-      finesTotal: true,
-      expensesTotalCents: true,
-      netTotal: true,
-      paymentMethod: true,
-      paymentDetails: true,
-      lastSubmittedAt: true,
-      resubmitDeadline: true,
-      graceDayUsed: true,
-      processedAt: true,
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          avatar: true,
-          memberships: {
-            select: {
-              role: true,
-              departmentId: true,
-              department: { select: { name: true } },
-            },
-          },
-        },
-      },
-      bonusLines: {
-        orderBy: { awardedAt: "asc" },
-        select: { id: true, amount: true, note: true, awardedAt: true },
-      },
-      fineLines: {
-        orderBy: { issuedAt: "asc" },
-        select: { id: true, amount: true, type: true, note: true, issuedAt: true },
-      },
-      expenses: {
-        orderBy: { position: "asc" },
-        select: {
-          id: true,
-          label: true,
-          amountCents: true,
-          receipt: { select: { id: true, filename: true } },
-        },
-      },
-      events: {
-        orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          fromStatus: true,
-          toStatus: true,
-          partAction: true,
-          note: true,
-          createdAt: true,
-          actor: { select: { name: true, email: true } },
-        },
-      },
-      parts: PART_VIEW_SELECT,
-      ...HOURS_VIEW_SELECT,
-    },
-  });
-
-  // A request split by department (PayrollPart) is this lead's only in part:
-  // the parts of the departments they lead. Everything below that counts,
-  // approves or pays works from `mine`, and an unsplit request is the whole
-  // of itself, as it always was.
-  const led = await ledDepartmentIds(prisma, viewerId);
-  const rows = submissions.map((s) => {
-    const seats = s.user.memberships.map((m) => ({
-      role: m.role,
-      departmentId: m.departmentId,
-    }));
-    const approveScope = approvableDepartments(viewerId, led, s.user.id, seats);
-    const payScope = payableDepartments(viewerId, led, s.user.id, seats);
-    const split = s.parts.length > 0;
-    const priced = s.parts.map((p) => ({
-      ...p,
-      amount: partAmount(p, s.parts, s.netTotal),
-    }));
-    const inScope = (scope: ReadonlySet<string>) =>
-      priced.filter((p) => p.departmentId !== null && scope.has(p.departmentId));
-    const mine = inScope(approveScope);
-    const myPayable = inScope(payScope);
-    return {
-      s,
-      split,
-      priced,
-      approveScope,
-      mine,
-      myUnapproved: mine.filter((p) => p.approvedAt === null),
-      myUnpaid: myPayable.filter((p) => p.paidAt === null),
-      myPaid: myPayable.filter((p) => p.paidAt !== null),
-      /** What this lead's departments are asked for. */
-      share: split ? mine.reduce((sum, p) => sum + p.amount, 0) : s.netTotal,
-      /** Whether the bonuses and expenses are on this lead's part. */
-      carriesMine: !split || mine.some((p) => p.carriesLedger),
-    };
-  });
-  type Row = (typeof rows)[number];
   const line = (parts: { departmentName: string; amount: number }[]) =>
     splitLine(parts, parts.map((p) => p.amount), formatMoney);
-  const settleable = (r: Row) =>
-    PAYABLE.includes(r.s.status) &&
-    r.s.user.id !== viewerId && // nobody pays their own
-    (!r.split || r.myUnpaid.length > 0);
-
-  // What the team asked for. EXPIRED filings are left out of the money: they
-  // are never paid (they roll into the next cycle), so counting them would
-  // overstate the month — the same rule the panel's totals use, which is what
-  // keeps the two pages agreeing about a month.
-  //
-  // A split request counts only its parts in this lead's departments, and its
-  // bonuses and expenses only when they ride on one of those parts.
-  const counted = rows.filter((r) => r.s.status !== "EXPIRED");
-  const requestedTotal = counted.reduce((sum, r) => sum + r.share, 0);
-  const expensesTotalCents = counted.reduce(
-    (sum, r) => sum + (r.carriesMine ? r.s.expensesTotalCents : 0),
-    0,
-  );
-  const compensationsTotal = counted.reduce(
-    (sum, r) => sum + (r.carriesMine ? r.s.bonusesTotal : 0),
-    0,
-  );
-  const waiting = rows.filter(
-    (r) => r.s.status === "WITH_LEAD" && (!r.split || r.myUnapproved.length > 0),
-  );
-  // Approved and unpaid: what this lead can settle now, and what the tick
-  // column and the batch bar are handed. Same order as the list.
-  const toSettle = rows.filter(settleable);
-  /** What paying this row now would send: this lead's unpaid parts, or all of it. */
-  const settleNet = (r: Row) =>
-    r.split ? r.myUnpaid.reduce((sum, p) => sum + p.amount, 0) : r.s.netTotal;
-  const settleTotal = toSettle.reduce((sum, r) => sum + settleNet(r), 0);
   const selectable: PayableRow[] = toSettle.map((r) => ({
     id: r.s.id,
     name: r.s.user.name ?? r.s.user.email ?? "—",
     net: settleNet(r),
   }));
-
-  // Who on the team hasn't filed for this period at all — a lead chasing an
-  // approval usually wants the other half of that list too.
-  const filed = new Set(submissions.map((s) => s.user.id));
-  // A change to an hours salary waiting on someone: the form to decide it is
-  // shown only to who lib/hoursAdjust.ts names (never the filer themselves).
-  const decidableAdjustment = new Map<string, { id: string; note: string; expectedSalary: number | null }>();
-  for (const s of submissions) {
-    const pending = s.hoursAdjustments.find((a) => a.status === "PENDING");
-    if (!pending || s.status !== "WITH_LEAD") continue;
-    const deciders = await adjustmentDeciders(prisma, { userId: s.user.id, parts: s.parts });
-    if (deciders.ids.includes(viewerId) && s.user.id !== viewerId) {
-      decidableAdjustment.set(s.id, pending);
-    }
-  }
-
-  const unfiled = await prisma.user.findMany({
-    where: { id: { in: scopeIds.filter((id) => !filed.has(id)) } },
-    orderBy: [{ name: "asc" }, { email: "asc" }],
-    select: { id: true, name: true, email: true },
-  });
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
@@ -394,7 +205,7 @@ export default async function TeamPayrollPage({
           <ul className="flex flex-col gap-2">
             {rows.map((r) => {
               const { s } = r;
-              const canSettle = settleable(r);
+              const canSettle = settleable(r, viewerId);
               const av = resolveAvatar(s.user.avatar, s.user.email ?? s.user.id);
               const paidParts = r.priced.filter((p) => p.paidAt !== null);
               const partlyPaid =
@@ -495,7 +306,7 @@ export default async function TeamPayrollPage({
               // than wrapped in one.
               // A split request is approved and paid a department at a time,
               // so the buttons name this lead's part and act on it alone.
-              if (s.status === "WITH_LEAD" && (!r.split || r.myUnapproved.length > 0)) {
+              if (approvable(r)) {
                 return (
                   <LeadRow
                     key={s.id}
@@ -521,10 +332,7 @@ export default async function TeamPayrollPage({
                   </SettleRow>
                 );
               }
-              if (
-                s.user.id !== viewerId &&
-                (r.split ? r.myPaid.length > 0 : s.status === "PROCESSED")
-              ) {
+              if (undoable(r, viewerId)) {
                 return (
                   <PaidRow
                     key={s.id}

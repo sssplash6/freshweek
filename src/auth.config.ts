@@ -1,5 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
+import { mustSignInAgain, nextOrHome } from "@/lib/safe-next";
 
 // Show Google sign-in only when its credentials are configured, so a demo that
 // relies on dev login doesn't surface a broken button.
@@ -52,8 +53,10 @@ export const authConfig = {
       if (isOnDashboard || isOnOnboarding || isOnAdmin || isOnGuidelines) {
         return isLoggedIn; // redirected to signIn page when false
       }
-      if (isOnSignin && isLoggedIn) {
-        return Response.redirect(new URL("/dashboard", nextUrl));
+      if (isOnSignin && isLoggedIn && !mustSignInAgain(nextUrl.searchParams)) {
+        // Already in, so on to wherever they were going (lib/safe-next.ts).
+        const next = nextOrHome(nextUrl.searchParams.get("next"));
+        return Response.redirect(new URL(next, nextUrl));
       }
       return true;
     },
