@@ -6,7 +6,7 @@ import { auth } from "@/auth";
 import { isApprovedUser } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
 import { isProfileComplete } from "@/lib/profile";
-import { AVATAR_EMOJIS, hashSeed } from "@/lib/avatar";
+import { suggestedAnimal } from "@/lib/avatar";
 import { toYmd } from "@/lib/dates";
 import { gateTo, nextOrHome, safeNext } from "@/lib/safe-next";
 import { OnboardingForm } from "./OnboardingForm";
@@ -56,21 +56,17 @@ export default async function OnboardingPage({
   // Already onboarded — no reason to be here.
   if (user && isProfileComplete(user)) redirect(nextOrHome(next));
 
-  // Suggest a free animal so the field arrives filled in: their own if they
-  // somehow have one already, else a seed-derived pick from what's left (the
-  // same offset trick lib/assignAvatar.ts uses, so people don't all land on
-  // the first animal in the list).
-  // Their own animal (if a dashboard touch already auto-assigned one) is never
-  // a blocker for them — only teammates' picks are off-limits.
+  // Suggest a free animal so the field arrives filled in. Their own animal (if
+  // a dashboard touch already auto-assigned one) is never a blocker for them —
+  // only teammates' picks are off-limits.
   const takenByOthers = avatarOwners
     .map((u) => u.avatar as string)
     .filter((e) => e !== user?.avatar);
-  const free = AVATAR_EMOJIS.filter((e) => !takenByOthers.includes(e));
-  const suggested =
-    user?.avatar ??
-    (free.length > 0
-      ? free[hashSeed(session.user.email ?? session.user.id) % free.length]
-      : null);
+  const suggested = suggestedAnimal(
+    user?.avatar,
+    takenByOthers,
+    session.user.email ?? session.user.id,
+  );
 
   return (
     <main className="flex flex-1 items-center justify-center bg-canvas px-6 py-10">
