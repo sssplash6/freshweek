@@ -320,7 +320,7 @@ export function ShootItem({
             {shoot.assignee ? (
               <MemberChip m={shoot.assignee} />
             ) : (
-              <span className="font-medium text-chart-warn">Nobody filming yet</span>
+              <span className="font-medium text-amber-700">Nobody filming yet</span>
             )}
             {shoot.postCount > 0 && (
               <span>

@@ -17,10 +17,7 @@ export type AssignedTaskView = {
  * their own weekly goals and NOT counted in their week percent. Golden-bordered
  * to set it apart. Each task can be checked off by the assignee.
  *
- * Deliberately a light "sticky note" in both themes (like SubmitReminder), so
- * the tint is opaque rather than alpha-blended — over the dark canvas a
- * translucent cream turns muddy khaki. Text inside therefore uses fixed dark
- * tones, not `text-ink`, which flips to near-white in the dark theme.
+ * Amber marks it as somebody else's ask; globals.css re-steps the ambers for dark.
  */
 export function AssignedTasks({ tasks }: { tasks: AssignedTaskView[] }) {
   if (tasks.length === 0) return null;
@@ -81,7 +78,7 @@ function AssignedRow({ task }: { task: AssignedTaskView }) {
           </span>
         )}
         {task.note && (
-          <span className="mt-0.5 block break-words text-xs text-amber-700/70">
+          <span className="mt-0.5 block break-words text-xs text-amber-700">
             {task.note}
           </span>
         )}

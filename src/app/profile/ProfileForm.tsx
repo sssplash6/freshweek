@@ -88,7 +88,7 @@ export function ProfileForm({ defaults }: { defaults: Defaults }) {
           screen reader user to go looking. */}
       <div role="status" aria-live="polite">
         {state.error && (
-          <p className="rise-in rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">
+          <p className="rise-in rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
             {state.error}
           </p>
         )}

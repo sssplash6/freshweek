@@ -46,7 +46,7 @@ export function DayReportRow({
             <span
               className={
                 row.status === "late"
-                  ? "font-medium text-chart-warn"
+                  ? "font-medium text-amber-700"
                   : "text-muted-fg"
               }
             >

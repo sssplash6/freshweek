@@ -242,7 +242,7 @@ function ScoreChip({ score }: { score: number | null }) {
   const tone = scoreBand(score).tone;
   const cls = {
     good: "bg-chart-good/12 text-chart-good",
-    warn: "bg-chart-warn/12 text-chart-warn",
+    warn: "bg-chart-warn/12 text-amber-700",
     bad: "bg-chart-bad/12 text-chart-bad",
   }[tone];
   return (

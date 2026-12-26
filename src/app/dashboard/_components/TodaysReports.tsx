@@ -62,7 +62,7 @@ export function TodaysReports({ rows }: { rows: TodaysReportRow[] }) {
                   <span
                     className={
                       r.late
-                        ? "font-medium text-chart-warn"
+                        ? "font-medium text-amber-700"
                         : "font-medium text-chart-good"
                     }
                   >

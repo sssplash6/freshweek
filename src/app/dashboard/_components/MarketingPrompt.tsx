@@ -44,7 +44,7 @@ export function MarketingPrompt({
         <span className="block text-sm font-semibold text-ink">Content plan</span>
         <span className="block truncate text-xs">
           {urgent.length > 0 ? (
-            <span className="font-medium text-chart-warn">{urgent.join(" · ")}</span>
+            <span className="font-medium text-amber-700">{urgent.join(" · ")}</span>
           ) : calm.length > 0 ? (
             <span className="text-muted-fg">{calm.join(" · ")}</span>
           ) : (

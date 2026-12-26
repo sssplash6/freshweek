@@ -223,7 +223,7 @@ export function GroupLabel({
   tone?: "muted" | "warn" | "bad";
 }) {
   const color =
-    tone === "warn" ? "text-chart-warn" : tone === "bad" ? "text-chart-bad" : "text-muted-fg";
+    tone === "warn" ? "text-amber-700" : tone === "bad" ? "text-chart-bad" : "text-muted-fg";
   return (
     <h3 className={`mb-1.5 mt-4 text-xs font-semibold first:mt-0 ${color}`}>
       {children}

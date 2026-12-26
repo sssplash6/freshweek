@@ -103,7 +103,7 @@ export async function ReporterView({
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="mb-6 flex items-start max-sm:flex-col justify-between gap-4">
         <div>
           <h1 className="page-title">Daily reports</h1>
           <p className="mt-1 text-sm text-muted-fg">
@@ -128,7 +128,7 @@ export async function ReporterView({
       {yesterdayOpen && (
         <section className="mb-4 rounded-xl border border-chart-warn/50 bg-surface p-4 sm:p-5">
           <div className="mb-4 min-w-0">
-            <p className="text-xs font-semibold text-chart-warn">
+            <p className="text-xs font-semibold text-amber-700">
               Yesterday — still open
             </p>
             <h2 className="mt-1 sec-title">
@@ -163,7 +163,7 @@ export async function ReporterView({
                     {`Sent ${formatTimeTz(todays.submittedAt)}`}
                   </span>
                   {todayStatus === "late" && (
-                    <span className="text-chart-warn"> · after 5 AM</span>
+                    <span className="text-amber-700"> · after 5 AM</span>
                   )}
                   {updated && (
                     <span className="text-muted-fg">

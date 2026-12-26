@@ -108,19 +108,19 @@ function chipCls(item: CalItem): string {
   switch (item.kind) {
     case "shoot":
       if (item.row.state === "awaiting-report")
-        return "bg-chart-warn/15 text-chart-warn";
+        return "bg-chart-warn/15 text-amber-800";
       return item.row.state === "reported"
         ? "bg-canvas text-muted-fg"
         : "bg-guide-indigo-soft text-guide-indigo-ink";
     case "post":
-      if (item.row.state === "overdue") return "bg-chart-bad/10 text-chart-bad";
+      if (item.row.state === "overdue") return "bg-chart-bad/10 text-red-700";
       return item.row.state === "out"
         ? "bg-canvas text-muted-fg"
         : "bg-guide-plum-soft text-guide-plum-ink";
     case "task":
       if (item.row.done) return "bg-canvas text-muted-fg";
       return item.row.due === "overdue"
-        ? "bg-chart-bad/10 text-chart-bad"
+        ? "bg-chart-bad/10 text-red-700"
         : "bg-guide-olive-soft text-guide-olive-ink";
   }
 }

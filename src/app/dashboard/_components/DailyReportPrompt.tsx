@@ -34,7 +34,7 @@ export function DailyReportPrompt({
         </span>
         <span className="block text-xs">
           {yesterdayOpen ? (
-            <span className="font-medium text-chart-warn">
+            <span className="font-medium text-amber-700">
               Yesterday not sent — due by 5 AM
             </span>
           ) : sentTimeLabel ? (

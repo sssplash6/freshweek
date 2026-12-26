@@ -276,7 +276,7 @@ export default async function MarketingPage() {
             : "Nothing overdue",
     },
   ];
-  const toneText = { plain: "text-ink", warn: "text-chart-warn", bad: "text-chart-bad" };
+  const toneText = { plain: "text-ink", warn: "text-amber-700", bad: "text-chart-bad" };
 
   return (
     <div

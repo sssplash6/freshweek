@@ -239,7 +239,7 @@ function ProgressBar({ percent }: { percent: number }) {
 
 const DUE_TEXT: Record<TaskDue, string> = {
   overdue: "font-semibold text-chart-bad",
-  today: "font-semibold text-chart-warn",
+  today: "font-semibold text-amber-700",
   later: "text-muted-fg",
   none: "text-muted-fg",
 };

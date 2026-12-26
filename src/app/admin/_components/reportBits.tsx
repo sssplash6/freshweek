@@ -8,13 +8,13 @@ export type BandTone = "good" | "warn" | "bad";
 
 export const TONE_TEXT: Record<BandTone, string> = {
   good: "text-chart-good",
-  warn: "text-chart-warn",
+  warn: "text-amber-700",
   bad: "text-chart-bad",
 };
 
 const TONE_CHIP: Record<BandTone, string> = {
   good: "text-chart-good",
-  warn: "text-chart-warn",
+  warn: "text-amber-700",
   bad: "text-chart-bad",
 };
 

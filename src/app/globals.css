@@ -217,6 +217,9 @@ body:has([data-sitenav]) {
   --color-orange-50: #44321f;
   --color-orange-200: #6e4f2c;
   --color-orange-700: #ff9f33;
+  --color-orange-800: #ffb866;
+  --color-emerald-50: #1f3a2b;
+  --color-emerald-700: #4fd28a;
   --color-violet-50: #352b50;
   --color-violet-700: #b796ff;
 
