@@ -149,7 +149,7 @@ export default async function ColleagueReportsPage({
                 {f.label}
                 {f.status === "OPEN" && openCount > 0 && (
                   <span
-                    className={`ml-1.5 tabular-nums ${on ? "text-white/80" : "text-muted-fg"}`}
+                    className={`ml-1.5 tabular-nums ${on ? "text-white" : "text-muted-fg"}`}
                   >
                     {openCount}
                   </span>

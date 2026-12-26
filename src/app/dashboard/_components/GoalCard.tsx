@@ -342,7 +342,7 @@ export function GoalCard({
                 <span
                   className={`${CONTROL_PILL} tabular-nums ${
                     overdue
-                      ? "bg-red-50 text-red-600"
+                      ? "bg-red-50 text-red-700"
                       : "bg-brand-soft text-brand"
                   }`}
                   title="Deadline"
@@ -773,7 +773,7 @@ function DeleteSubtaskButton({ onDelete }: { onDelete: () => void }) {
     <button
       type="button"
       onClick={() => setConfirming(true)}
-      className="mt-0.5 text-red-500 transition hover:text-red-600"
+      className="mt-0.5 text-red-600 transition hover:text-red-600"
       aria-label="Delete subtask"
     >
       <TrashIcon className="h-4 w-4" />
@@ -1035,7 +1035,7 @@ function DeleteGoalButton({
     <button
       type="button"
       onClick={() => setConfirming(true)}
-      className={`${CONTROL_PILL} text-red-500 hover:bg-red-50 hover:text-red-600`}
+      className={`${CONTROL_PILL} text-red-600 hover:bg-red-50 hover:text-red-600`}
       aria-label="Delete goal"
     >
       <TrashIcon className="h-3.5 w-3.5" />

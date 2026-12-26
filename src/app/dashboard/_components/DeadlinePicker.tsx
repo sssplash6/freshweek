@@ -79,7 +79,7 @@ export function DeadlinePicker({
         className={`${CONTROL_PILL} tabular-nums ${
           value
             ? overdue
-              ? "bg-red-50 text-red-600 hover:bg-red-100"
+              ? "bg-red-50 text-red-700 hover:bg-red-100"
               : "bg-brand-soft text-brand hover:bg-brand-soft/70"
             : `text-muted-fg hover:bg-brand-soft hover:text-brand ${
                 invalid ? "ring-1 ring-red-400" : ""
@@ -178,7 +178,7 @@ export function DeadlinePicker({
                 onChange(null);
                 setOpen(false);
               }}
-              className="mt-3 w-full rounded-lg px-2 py-1.5 text-xs font-medium text-red-500 transition hover:bg-red-50"
+              className="mt-3 w-full rounded-lg px-2 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50"
             >
               Clear deadline
             </button>

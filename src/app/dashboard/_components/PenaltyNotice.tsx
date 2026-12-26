@@ -49,7 +49,7 @@ export function PenaltyNotice({
   return (
     <div className="border-t border-red-200 py-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-red-700/70">
+        <p className="text-xs font-semibold text-red-700">
           Fines
         </p>
         <button
@@ -57,7 +57,7 @@ export function PenaltyNotice({
           onClick={() => setShown((v) => !v)}
           aria-label={shown ? "Hide fines" : "Show fines"}
           aria-pressed={shown}
-          className="-m-1 rounded-md p-1 text-red-700/60 transition-colors hover:bg-red-100 hover:text-red-700"
+          className="-m-1 rounded-md p-1 text-red-700 transition-colors hover:bg-red-100 hover:text-red-700"
         >
           {shown ? (
             <EyeOffIcon className="h-4 w-4" />
@@ -78,7 +78,7 @@ export function PenaltyNotice({
           <p className="mt-0.5 text-3xl font-bold leading-none tabular-nums text-red-700">
             {formatMoney(outstandingTotal)}
           </p>
-          <p className="mt-1.5 text-xs text-red-700/60">
+          <p className="mt-1.5 text-xs text-red-700">
             outstanding
             {weekTotal > 0 && <> · {formatMoney(weekTotal)} this week</>}
             {paidTotal > 0 && <> · {formatMoney(paidTotal)} paid</>}
@@ -113,7 +113,7 @@ function PenaltyGroup({
   return (
     <div className="mt-3">
       {title && (
-        <p className="text-xs font-semibold text-red-700/60">
+        <p className="text-xs font-semibold text-red-700">
           {title}
         </p>
       )}
@@ -152,11 +152,11 @@ function PenaltyLine({ penalty: p }: { penalty: WeekPenalty }) {
         <span className="shrink-0 text-xs font-bold tabular-nums text-red-700">
           {formatMoney(p.amount)}
           {partPaid && (
-            <span className="font-normal text-red-700/50"> left</span>
+            <span className="font-normal text-red-700"> left</span>
           )}
         </span>
       </div>
-      {sub && <p className="mt-0.5 text-xs text-red-700/55">{sub}</p>}
+      {sub && <p className="mt-0.5 text-xs text-red-700">{sub}</p>}
     </li>
   );
 }

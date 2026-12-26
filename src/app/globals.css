@@ -23,7 +23,7 @@
   /* The bright accent sits at ~2.5:1 on white — fine for bars and the progress
      ring, too light for text. accent-ink is the same hue darkened to pass AA
      (~5:1 on white) for percent readouts and other orange text. */
-  --color-accent-ink: #b45309;
+  --color-accent-ink: #ab4f08;
   --color-accent-ink-dark: #8f4208; /* hover for accent-ink buttons */
 
   /* Solid red behind white words (delete, unread counts). Apart from
@@ -157,7 +157,7 @@ body:has([data-sitenav]) {
      be too light, so solid fills step back down: see .bg-brand below. */
   --color-brand: #5a9fe4;
   --color-brand-dark: #78b3ee; /* hover: lighter than brand in dark */
-  --color-brand-soft: #24374b; /* deep-blue tint background */
+  --color-brand-soft: #203347; /* deep-blue tint background */
 
   --color-accent: #f79a2e; /* progress bars / ring */
   --color-accent-dark: #ffb057; /* hover — lighter than accent in dark */
@@ -188,7 +188,7 @@ body:has([data-sitenav]) {
      same validation (separation, dark lightness band, contrast on #161d26). */
   --color-chart-good: #0d9488; /* teal 600 */
   --color-chart-warn: #d97706; /* amber 600 */
-  --color-chart-bad: #e11d48; /* rose 600 */
+  --color-chart-bad: #f5516c; /* rose 600 */
   --color-chart-mute: #8595a8;
   --color-chart-flow: #c97a10; /* payroll orange, inside the dark L band */
 

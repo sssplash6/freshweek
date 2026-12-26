@@ -606,7 +606,7 @@ export function PayrollForm({
                     setExpenses((prev) => prev.filter((x) => x.key !== e.key))
                   }
                   aria-label={`Remove expense ${i + 1}`}
-                  className="rounded-lg p-2 text-red-500 transition hover:bg-canvas"
+                  className="rounded-lg p-2 text-red-600 transition hover:bg-canvas"
                 >
                   <TrashIcon className="h-4 w-4" />
                 </button>

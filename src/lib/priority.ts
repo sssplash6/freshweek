@@ -20,8 +20,8 @@ export const PRIORITY_BG: Record<Priority, string> = {
 
 /** Text/stroke color for a priority flag icon. */
 export const PRIORITY_TEXT: Record<Priority, string> = {
-  HIGH: "text-red-500",
-  MEDIUM: "text-amber-500",
+  HIGH: "text-red-600",
+  MEDIUM: "text-amber-700",
   LOW: "text-emerald-500",
 };
 
