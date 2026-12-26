@@ -70,7 +70,6 @@ import { reconcileShootReminders } from "@/lib/shootReminders";
 import { celebratesOn } from "@/lib/birthdays";
 import { GoalCard } from "./_components/GoalCard";
 import { AddGoalCard } from "./_components/AddGoalCard";
-import { ProfileMenu } from "./_components/ProfileMenu";
 import { WeekProgress } from "./_components/WeekProgress";
 import { StartNewWeekButton } from "./_components/StartNewWeekButton";
 import { StartNewMonthButton } from "./_components/StartNewMonthButton";
@@ -267,8 +266,7 @@ export default async function DashboardPage({
     : null;
 
   // Backfill a unique avatar for users created before avatars existed.
-  const avatar =
-    profile.avatar ?? (await ensureAvatar(userId, session!.user.email));
+  if (!profile.avatar) await ensureAvatar(userId, session!.user.email);
 
   // The updates zone shows everything from the last 48 hours.
   const updatesSince = new Date(Date.now() - 48 * 60 * 60 * 1000);
@@ -877,14 +875,6 @@ export default async function DashboardPage({
               updates={updates}
               olderUnread={olderUnread}
               unreadCount={unreadCount}
-            />
-            <ProfileMenu
-              name={session!.user.name}
-              email={session!.user.email}
-              avatar={avatar}
-              isAdmin={isAdmin(session!.user.email)}
-              isLead={viewerIsLead}
-              isMarketing={viewerIsMarketing || viewerIsLead}
             />
           </div>
         </div>

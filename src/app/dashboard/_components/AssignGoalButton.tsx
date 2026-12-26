@@ -120,7 +120,7 @@ export function AssignGoalButton({
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Assign a goal"
-        className="group fixed bottom-6 left-6 z-40 inline-flex items-center rounded-full bg-brand px-2.5 py-2 text-sm font-medium text-white shadow-md transition hover:bg-brand-dark"
+        className="group fixed bottom-[calc(var(--nav-b)+1.5rem)] left-[calc(var(--nav-w)+1.5rem)] z-40 inline-flex items-center rounded-full bg-brand px-2.5 py-2 text-sm font-medium text-white shadow-md transition hover:bg-brand-dark"
       >
         <PlusIcon className="h-4 w-4 shrink-0" />
         <span className="ml-0 max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover:ml-2 group-hover:max-w-[8rem] group-hover:opacity-100">

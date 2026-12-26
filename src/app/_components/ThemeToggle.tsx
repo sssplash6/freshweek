@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { MoonIcon, SunIcon } from "@/app/dashboard/_components/icons";
 
 type Theme = "light" | "dark";
@@ -19,24 +19,29 @@ const OPTIONS: {
   { value: "dark", label: "Dark", Icon: MoonIcon },
 ];
 
+function onThemeChange(notify: () => void) {
+  const seen = new MutationObserver(notify);
+  seen.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => seen.disconnect();
+}
+
 /** Read the theme the pre-paint script already applied to <html>. */
 function currentTheme(): Theme {
-  if (typeof document === "undefined") return "light";
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
 /**
  * Light/dark segmented toggle. Flips the `data-theme` attribute on <html>
  * (every color token is overridden under [data-theme="dark"], so the whole
- * app follows) and persists the choice to localStorage. Initial state is read
- * from the DOM, which the root-layout inline script sets before first paint —
- * so there is no flash and no hydration mismatch.
+ * app follows) and persists the choice to localStorage. The attribute itself is
+ * the state: the root-layout inline script sets it before first paint, and the
+ * server's guess ("light") is corrected on hydration. The menu holding this is
+ * closed at that point, so nobody sees the correction.
  */
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>(currentTheme);
+  const theme = useSyncExternalStore<Theme>(onThemeChange, currentTheme, () => "light");
 
   function apply(next: Theme) {
-    setTheme(next);
     document.documentElement.setAttribute("data-theme", next);
     try {
       localStorage.setItem(STORAGE_KEY, next);

@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { auth } from "@/auth";
 import { isDailyReporter, isDailyReportRecipient } from "@/lib/dailyReports";
+import { isAdmin } from "@/lib/admin";
 import { isMarketingUser } from "@/lib/marketingAccess";
-import { SiteNav } from "./_components/SiteNav";
+import { prisma } from "@/lib/prisma";
+import { isLead } from "@/lib/team";
+import { SiteNav, type NavUser } from "./_components/SiteNav";
 import { Toaster } from "./_components/Toaster";
 import "./globals.css";
 
@@ -30,21 +33,44 @@ export const metadata: Metadata = {
 // flash. `suppressHydrationWarning` on <html> lets this win over the SSR default.
 const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
+/**
+ * Who the menu is for, and which of the opt-in links they get: "Daily reports"
+ * for the people in that loop, "Content plan" for marketing, admins and leads,
+ * "My department" for leads, "Admin panel" for admins. Each flag is the check
+ * the page itself runs, so the menu never offers a page that turns them away.
+ */
+async function navUser(user: {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+}): Promise<NavUser> {
+  const [me, showMarketing] = await Promise.all([
+    prisma.user
+      .findUnique({
+        where: { id: user.id },
+        select: { name: true, avatar: true, memberships: { select: { role: true } } },
+      })
+      .catch(() => null),
+    isMarketingUser(user).catch(() => false),
+  ]);
+  return {
+    name: me?.name ?? user.name ?? null,
+    email: user.email ?? null,
+    avatar: me?.avatar ?? null,
+    isAdmin: isAdmin(user.email),
+    isLead: isLead(me?.memberships ?? []),
+    showDailyReports: isDailyReporter(user.email) || isDailyReportRecipient(user.email),
+    showMarketing,
+  };
+}
+
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Which opt-in nav entries this person gets: "Daily reports" for the people
-  // in that loop (reporters write there, the recipient reads), "Content plan"
-  // for the marketing department — nobody else has business on either page.
   const session = await auth().catch(() => null);
-  const email = session?.user?.email;
-  const showDailyReports =
-    isDailyReporter(email) || isDailyReportRecipient(email);
-  const showMarketing = session?.user?.id
-    ? await isMarketingUser(session.user).catch(() => false)
-    : false;
+  const nav = session?.user?.id ? await navUser(session.user) : null;
 
   return (
     <html
@@ -56,9 +82,15 @@ export default async function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-full flex flex-col">
-        <SiteNav showDailyReports={showDailyReports} showMarketing={showMarketing} />
-        {children}
+      <body className="flex min-h-dvh flex-col lg:flex-row">
+        <SiteNav user={nav} />
+        <div
+          id="content"
+          tabIndex={-1}
+          className="flex min-w-0 flex-1 flex-col pb-(--nav-b) outline-none"
+        >
+          {children}
+        </div>
         <Toaster />
       </body>
     </html>

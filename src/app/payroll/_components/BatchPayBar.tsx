@@ -67,7 +67,7 @@ export function BatchPayBar() {
     <>
       {/* The strip is full width so the bar can centre in it, and lets clicks
           through everywhere the bar itself is not. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-4">
+      <div className="pointer-events-none fixed bottom-(--nav-b) left-(--nav-w) right-0 z-40 flex justify-center px-4 pb-4">
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-2xl border border-line bg-surface px-4 py-3 shadow-xl">
           <span className="text-sm font-semibold text-ink">
             {n} selected

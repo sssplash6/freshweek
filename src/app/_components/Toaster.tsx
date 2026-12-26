@@ -45,7 +45,7 @@ export function Toaster() {
   return (
     <div
       aria-live="polite"
-      className="fixed inset-x-0 bottom-6 z-[60] flex flex-col items-center gap-2 px-4"
+      className="fixed bottom-[calc(var(--nav-b)+1.5rem)] left-(--nav-w) right-0 z-[60] flex flex-col items-center gap-2 px-4"
     >
       {toasts.map((t) => (
         <div

@@ -65,6 +65,11 @@
   --color-guide-olive-ink: #45700d;
   --color-guide-olive-soft: #eef4e3;
 
+  /* The page itself. Canvas is the pale tint on top of it: hovers, count
+     pills, table footers. */
+  --color-page: #ffffff;
+  --color-logo: #124b84; /* the shield and the name beside it */
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 
@@ -74,6 +79,36 @@
   --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
   --default-transition-duration: 150ms;
   --default-transition-timing-function: var(--ease-out-strong);
+}
+
+/* The menu's symbols (_components/navSymbols.tsx). One bright hue per place, so
+   it can be found by colour alone. They name a destination and mean nothing
+   else: inside the pages navy, orange and red keep their jobs. `static` because
+   the menu reads them through var(), which Tailwind cannot see. */
+@theme static {
+  --color-sym-blue: #1c7cf5;
+  --color-sym-orange: #f98a06;
+  --color-sym-pink: #ee4d9b;
+  --color-sym-teal: #0da5a8;
+  --color-sym-red: #f93a5a;
+  --color-sym-green: #1db45f;
+  --color-sym-violet: #8b5cf0;
+  --color-sym-yellow: #ffb91a;
+  --color-sym-grey: #5c6574;
+}
+
+/* How much room the menu takes: the strip's width on a computer, the bottom
+   tabs' height below lg. Anything `fixed` adds these to stay clear of it. */
+body {
+  --nav-w: 0px;
+  --nav-b: 0px;
+}
+body:has([data-sitenav]) {
+  --nav-b: calc(3.75rem + env(safe-area-inset-bottom));
+  @media (width >= 64rem) {
+    --nav-w: 6.25rem;
+    --nav-b: 0px;
+  }
 }
 
 /* Dark theme — override the semantic tokens only. Every component reads these
