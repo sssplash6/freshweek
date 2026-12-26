@@ -22,7 +22,7 @@ export default async function NewMeetingPage({
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div>
           <h1 className="page-title">{upload ? "Upload notes" : "New meeting"}</h1>
           <p className="mt-1 text-sm text-muted-fg">

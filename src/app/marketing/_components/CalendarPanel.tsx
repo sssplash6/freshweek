@@ -276,7 +276,7 @@ function DayAgenda({
           ))}
         </div>
       ) : (
-        <div className="border-t border-line py-3">
+        <div className="border-t border-line py-2">
           <p className="mb-2.5 text-xs font-semibold text-muted-fg">
             {ADD_LABEL[composing]} · {dateLabel}
           </p>

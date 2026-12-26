@@ -30,7 +30,7 @@ export function PendingSignups({
   if (signups.length === 0) return null;
   return (
     <section className="border-t border-amber-200">
-      <div className="flex items-baseline gap-2 border-b border-line py-3">
+      <div className="flex items-baseline gap-2 border-b border-line py-2">
         <h2 className="sec-title">Waiting for approval</h2>
         <span className="text-xs font-semibold tabular-nums text-amber-800">
           {signups.length}
@@ -72,7 +72,7 @@ function SignupRow({
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-3 border-b border-line py-3 last:border-b-0">
+    <li className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-b-0">
       <span
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg ${s.bg}`}
         aria-hidden="true"

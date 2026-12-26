@@ -47,7 +47,7 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
   const department = active.departments.find((d) => d.name === deptName) ?? null;
 
   return (
-    <div className="mt-6">
+    <div className="mt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           className="inline-flex rounded-lg border border-line bg-surface p-0.5"
@@ -76,7 +76,7 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
 
       <TeamStrip report={active} />
 
-      <div className="mt-6 grid gap-x-10 lg:grid-cols-2">
+      <div className="mt-4 grid gap-x-10 lg:grid-cols-2">
         <Panel title={range === "all" ? "Completion by week" : "Completion by person"}>
           {range === "all" ? (
             active.trend.length > 0 ? (
@@ -118,7 +118,7 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
         </Panel>
       </div>
 
-      <section className="mt-8">
+      <section className="mt-5">
         <h3 className="mb-2 px-3 text-sm font-semibold text-ink">
           People ({active.employees.length})
         </h3>

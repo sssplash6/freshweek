@@ -47,7 +47,7 @@ export function ProfileAnimal({
   }
 
   return (
-    <div className="mt-4 panel">
+    <div className="panel">
       <div className="flex items-start gap-4">
         <span
           className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line text-2xl ${shown.bg}`}

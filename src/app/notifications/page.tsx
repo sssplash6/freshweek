@@ -66,7 +66,7 @@ export default async function NotificationsPage() {
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4 max-sm:flex-col">
+      <header className="mb-4 flex items-start justify-between gap-4 max-sm:flex-col">
         <div>
           <h1 className="page-title">Notifications</h1>
           <p className="mt-1 text-sm text-muted-fg">

@@ -119,7 +119,7 @@ export default async function ColleagueReportsPage({
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div>
           <h1 className="page-title">Colleague reports</h1>
           <p className="mt-1 text-sm text-muted-fg">

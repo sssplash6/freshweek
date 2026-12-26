@@ -118,7 +118,7 @@ export async function ReviewView({
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div>
           <h1 className="page-title">Daily reports</h1>
           <p className="mt-1 text-sm text-muted-fg">
@@ -236,7 +236,7 @@ export async function ReviewView({
           </div>
         </aside>
 
-        <section className="mt-6 md:mt-0">
+        <section className="mt-4 md:mt-0">
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="sec-title">
               {dayLabel(selectedYmd)}

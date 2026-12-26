@@ -641,7 +641,7 @@ export default async function AdminPage({
 
   return (
     <div className="page-wrap">
-      <header className="mb-8 flex items-start justify-between gap-4 max-md:flex-col">
+      <header className="mb-4 flex items-start justify-between gap-4 max-md:flex-col">
         <div>
           <div className="text-base text-muted-fg">
             Admin
@@ -719,7 +719,7 @@ export default async function AdminPage({
       <AdminTabs tab={tab} />
 
       {pendingRows.length > 0 && (
-        <div className="mt-6">
+        <div className="mt-4">
           <PendingSignups signups={pendingRows} canRemove />
         </div>
       )}

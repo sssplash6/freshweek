@@ -67,7 +67,7 @@ export function AddGoalCard({
   }
 
   return (
-    <div className="border-t border-dashed border-line py-5">
+    <div className="border-t border-dashed border-line py-3.5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <div className="flex min-w-0 items-center gap-3 sm:flex-1">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-line text-xs font-bold text-muted-fg">

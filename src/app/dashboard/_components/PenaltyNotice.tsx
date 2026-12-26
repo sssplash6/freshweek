@@ -47,7 +47,7 @@ export function PenaltyNotice({
   const hasEarlier = earlierPenalties.length > 0;
 
   return (
-    <div className="border-t border-red-200 py-4">
+    <div className="border-t border-red-200 py-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold text-red-700">
           Fines

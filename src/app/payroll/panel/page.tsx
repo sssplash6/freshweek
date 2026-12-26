@@ -764,7 +764,7 @@ export default async function PayrollPanelPage({
     <main
       className="page-wrap"
     >
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div>
           <h1 className="page-title">Payroll panel</h1>
           <p className="mt-1 text-sm text-muted-fg">

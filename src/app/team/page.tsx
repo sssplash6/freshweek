@@ -63,7 +63,7 @@ export default async function TeamPage() {
 
   return (
     <main className="page-wrap">
-      <header className="mb-8 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div>
           <h1 className="page-title">Team</h1>
           <p className="mt-1 text-sm text-muted-fg">

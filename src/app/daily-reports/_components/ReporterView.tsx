@@ -103,7 +103,7 @@ export async function ReporterView({
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start max-sm:flex-col justify-between gap-4">
+      <header className="mb-4 flex items-start max-sm:flex-col justify-between gap-4">
         <div>
           <h1 className="page-title">Daily reports</h1>
           <p className="mt-1 text-sm text-muted-fg">

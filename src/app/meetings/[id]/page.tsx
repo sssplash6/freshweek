@@ -121,7 +121,7 @@ export default async function MeetingPage({
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div className="min-w-0">
           <h1 className="page-title">{title}</h1>
           <p className="mt-1 text-sm text-muted-fg">
@@ -139,7 +139,7 @@ export default async function MeetingPage({
         <BackLink href="/meetings" label="Meetings" />
       </header>
 
-      <div className="mb-6">
+      <div className="mb-4">
         <AttendeesPanel
           meetingId={id}
           people={people}
@@ -164,7 +164,7 @@ export default async function MeetingPage({
       )}
 
       {m.status === "READY" && unreadable > 0 && (
-        <p className="mb-6 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-ink">
+        <p className="mb-4 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-ink">
           {unreadable === 1
             ? "One part of the recording (a few minutes) couldn't be read, so it's missing from these notes."
             : `${unreadable} parts of the recording (a few minutes each) couldn't be read, so they're missing from these notes.`}
@@ -172,7 +172,7 @@ export default async function MeetingPage({
       )}
 
       {m.status === "READY" && m.file && !report && (
-        <div className="space-y-8">
+        <div className="space-y-5">
           <PdfNotes
             meetingId={id}
             title={title}
@@ -193,7 +193,7 @@ export default async function MeetingPage({
       )}
 
       {m.status === "READY" && report && (
-        <div className="space-y-8">
+        <div className="space-y-5">
           <ReportView
             key={m.updatedAt.toISOString()}
             meetingId={id}
@@ -217,8 +217,8 @@ export default async function MeetingPage({
       )}
 
       {transcript && m.status !== "RECORDING" && (
-        <details className="mt-8 panel-flush">
-          <summary className="cursor-pointer select-none py-3 text-sm font-semibold text-ink">
+        <details className="mt-5 panel-flush">
+          <summary className="cursor-pointer select-none py-2 text-sm font-semibold text-ink">
             {uploaded ? "Uploaded notes" : "Transcript"}
             <span className="ml-2 text-xs font-normal text-muted-fg">
               {uploaded ? "as uploaded" : "as spoken, machine-made"}
@@ -227,7 +227,7 @@ export default async function MeetingPage({
                 "; speaker numbers restart every few minutes"}
             </span>
           </summary>
-          <p className="whitespace-pre-wrap border-t border-line py-3 text-sm leading-relaxed text-ink">
+          <p className="whitespace-pre-wrap border-t border-line py-2 text-sm leading-relaxed text-ink">
             {transcript}
           </p>
         </details>

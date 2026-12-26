@@ -63,7 +63,7 @@ export function WeekSubmit({
 
   return (
     <div
-      className={`${spacing} flex items-center gap-3 border-t border-dashed border-line py-4`}
+      className={`${spacing} flex items-center gap-3 border-t border-dashed border-line py-2.5`}
     >
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-ink">

@@ -393,7 +393,7 @@ export function SheetTable({
                 <th
                   key={c.label}
                   scope="col"
-                  className={`whitespace-nowrap px-3 py-3 ${c.width ?? ""} ${
+                  className={`whitespace-nowrap px-3 py-2 ${c.width ?? ""} ${
                     c.numeric ? "text-right" : ""
                   }`}
                 >

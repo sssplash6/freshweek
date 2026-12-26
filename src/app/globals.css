@@ -284,31 +284,54 @@ body {
 @utility page-wrap {
   margin-inline: auto;
   width: 100%;
-  max-width: 80rem;
+  max-width: 100rem;
   flex: 1;
-  padding: 1.5rem 1rem 4rem;
+  padding: 1.25rem 1rem 4rem;
   @media (width >= 40rem) {
     padding-inline: 1.5rem;
   }
   @media (width >= 64rem) {
-    padding: 2.75rem 3rem 5rem;
+    padding: 1.5rem 2rem 2.5rem;
+  }
+}
+/* Title and what it is about on the left, the way back on the right. On phones
+   the way back sits in the title's corner, so the text gets the full width. */
+@utility page-head {
+  position: relative;
+  margin-bottom: 1rem;
+  @media (width < 40rem) {
+    & > :last-child {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+    & h1 {
+      padding-right: 9.5rem;
+      min-height: 2.75rem;
+    }
+  }
+  @media (width >= 40rem) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
   }
 }
 @utility page-title {
   color: var(--color-ink);
-  font-size: 2.125rem;
+  font-size: 1.75rem;
   line-height: 1.15;
   font-weight: 700;
   letter-spacing: -0.034em;
   text-wrap: balance;
   @media (width >= 64rem) {
-    font-size: 2.75rem;
+    font-size: 2rem;
   }
 }
 /* What used to be a card: its own content under a hairline. */
 @utility panel {
   border-top: 1px solid var(--color-line);
-  padding-block: 1.25rem;
+  padding-block: 0.875rem;
 }
 /* The same around rows or a table that bring their own spacing. */
 @utility panel-flush {
@@ -329,41 +352,23 @@ body {
     -0.75rem 0 0 var(--wash),
     0.75rem 0 0 var(--wash);
 }
+/* A section: a line, its heading, then its content at the full width. The
+   heading stays on top: beside the content it left a tall gap under every short
+   form and an empty strip beside every long list. */
 @utility sec {
-  margin-top: 2.25rem;
+  margin-top: 1.25rem;
   border-top: 1px solid var(--color-line);
-  padding-top: 1.625rem;
+  padding-top: 1rem;
   & > .sec-head {
-    margin-bottom: 0.875rem;
+    margin-bottom: 0.625rem;
   }
   & > .sec-head + :is(.panel, .panel-flush) {
     border-top: 0;
     padding-top: 0;
   }
-  @media (width >= 72rem) {
-    &:not(.sec-wide) {
-      display: grid;
-      grid-template-columns: 15rem minmax(0, 1fr);
-      /* The heading spans every row the body can make; the 1fr row takes what
-         a heading taller than its body needs, so it never spreads the rows. */
-      grid-template-rows: repeat(29, auto) 1fr;
-      column-gap: 2.5rem;
-      align-items: start;
-      & > * {
-        grid-column: 2;
-      }
-      & > .sec-head {
-        grid-column: 1;
-        grid-row: 1 / -1;
-        position: sticky;
-        top: 1.5rem;
-      }
-    }
+  & > .panel:last-child {
+    padding-bottom: 0;
   }
-}
-/* A section too wide to share the line with its heading (big tables). */
-@utility sec-wide {
-  --sec-wide: 1;
 }
 @utility sec-title {
   color: var(--color-ink);

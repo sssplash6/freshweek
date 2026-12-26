@@ -90,14 +90,14 @@ export function LeadRoster({
             key={d.id}
             className="panel-flush"
           >
-            <div className="flex items-baseline gap-2 border-b border-line py-3">
+            <div className="flex items-baseline gap-2 border-b border-line py-2">
               <h2 className="sec-title">{d.name}</h2>
               <span className="text-xs font-semibold tabular-nums text-muted-fg">
                 {d.people.length}
               </span>
             </div>
             {d.people.length === 0 ? (
-              <p className="py-4 text-sm text-muted-fg">
+              <p className="py-2.5 text-sm text-muted-fg">
                 Nobody in this department yet — people join it at onboarding,
                 from their profile, or you can add them below.
               </p>
@@ -196,7 +196,7 @@ function MemberRow({
 
   return (
     <li className="border-b border-line/60 last:border-0">
-      <div className="flex flex-wrap items-center gap-3 py-3">
+      <div className="flex flex-wrap items-center gap-3 py-2">
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg ${p.bg}`}
           aria-hidden="true"
@@ -204,8 +204,8 @@ function MemberRow({
           {p.emoji}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 truncate text-sm font-semibold text-ink">
-            <span className="truncate">{p.name}</span>
+          <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-ink">
+            <span className="max-w-full truncate">{p.name}</span>
             {p.isSelf && (
               <span className="shrink-0 text-xs font-semibold text-muted-fg">
                 You
@@ -245,7 +245,7 @@ function MemberRow({
             none; the viewer's own has Fine and Bonus but no Assign. Rendering
             a disabled button would advertise a power that isn't there. */}
         {(p.canAssign || p.canMoney || removable || p.canDelete) && (
-          <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 max-sm:-mt-1 max-sm:w-full max-sm:pl-12 sm:justify-end">
             {p.canAssign && (
               <button
                 type="button"
@@ -435,7 +435,7 @@ function AssignForm({
   }
 
   return (
-    <div className="rise-in border-t border-line py-3">
+    <div className="rise-in border-t border-line py-2">
       <p className="mb-2 text-xs font-semibold text-ink">
         Assign a goal to {member.name}{" "}
         <span className="font-normal text-muted-fg">
@@ -528,7 +528,7 @@ function MoneyForm({
 
   return (
     <div
-      className="rise-in border-t border-line py-3"
+      className="rise-in border-t border-line py-2"
     >
       <p className="mb-2 text-xs font-semibold text-ink">
         {fine ? "Fine" : "Bonus"} {member.name}{" "}

@@ -86,7 +86,7 @@ export default async function DepartmentsPage() {
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4 max-sm:flex-col">
+      <header className="mb-4 flex items-start justify-between gap-4 max-sm:flex-col">
         <div>
           <div className="text-base text-muted-fg">
             Admin

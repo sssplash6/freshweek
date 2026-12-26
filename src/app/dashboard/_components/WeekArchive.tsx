@@ -169,7 +169,7 @@ function WeekRow({
       </div>
 
       {open && (
-        <div className="rise-in border-t border-line py-3">
+        <div className="rise-in border-t border-line py-2">
           {week.goals.length === 0 && assigned.length === 0 ? (
             <p className="text-sm text-muted-fg">No goals this {periodNoun}.</p>
           ) : (

@@ -53,7 +53,7 @@ export default async function MeetingsPage() {
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4 max-sm:flex-col">
+      <header className="mb-4 flex items-start justify-between gap-4 max-sm:flex-col">
         <div>
           <h1 className="page-title">Meetings</h1>
           <p className="mt-1 text-sm text-muted-fg">
@@ -114,7 +114,7 @@ export default async function MeetingsPage() {
               <li key={m.id}>
                 <Link
                   href={`/meetings/${m.id}`}
-                  className="flex items-center gap-3 py-3 transition hover:row-wash"
+                  className="flex items-center gap-3 py-2 transition hover:row-wash"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-ink">{title}</p>

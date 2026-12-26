@@ -80,7 +80,7 @@ export function DayReportRow({
 
   return (
     <article
-      className={`px-4 py-4 sm:px-5 ${first ? "" : "border-t border-line"}`}
+      className={`px-4 py-2.5 sm:px-5 ${first ? "" : "border-t border-line"}`}
     >
       {expandable ? (
         <button

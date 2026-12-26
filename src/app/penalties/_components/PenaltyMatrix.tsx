@@ -60,9 +60,9 @@ export function PenaltyMatrix({
       <table className="w-full min-w-[52rem] text-sm">
         <thead>
           <tr className="border-b border-line text-left text-xs font-semibold text-muted-fg">
-            <th className="px-4 py-3 font-semibold">Employee</th>
+            <th className="px-4 py-2 font-semibold">Employee</th>
             {REASONS.map((r) => (
-              <th key={r.type} className="px-3 py-3 font-semibold">
+              <th key={r.type} className="px-3 py-2 font-semibold">
                 <span className="flex items-center gap-1.5">
                   <span
                     className={`h-2 w-2 rounded-full ${r.dot}`}
@@ -72,8 +72,8 @@ export function PenaltyMatrix({
                 </span>
               </th>
             ))}
-            <th className="px-4 py-3 text-right font-semibold">Outstanding</th>
-            <th className="px-4 py-3 font-semibold">
+            <th className="px-4 py-2 text-right font-semibold">Outstanding</th>
+            <th className="px-4 py-2 font-semibold">
               {viewerIsAdmin ? "Settle" : "Status"}
             </th>
           </tr>

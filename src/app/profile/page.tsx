@@ -66,19 +66,21 @@ export default async function ProfilePage() {
 
   return (
     <main className="page-wrap">
-      <div className="w-full max-w-lg">
-        <BackLink href="/dashboard" label="My dashboard" />
-
-        <div className="mt-6">
+      <header className="page-head">
+        <div>
           <h1 className="page-title">Your profile</h1>
-          <p className="mt-2 text-sm text-muted-fg">
+          <p className="mt-1 text-sm text-muted-fg">
             Update your details. Socials appear on{" "}
             <Link href="/team" className="font-medium text-brand hover:underline">
               Team
             </Link>
             .
           </p>
-
+        </div>
+        <BackLink href="/dashboard" label="My dashboard" />
+      </header>
+      <div className="grid items-start gap-x-10 gap-y-4 xl:grid-cols-2">
+        <div className="panel">
           <ProfileForm
             defaults={{
               name: user.name ?? "",
@@ -92,6 +94,7 @@ export default async function ProfilePage() {
           />
         </div>
 
+        <div>
         <ProfileAnimal
           assigned={user.avatar}
           seed={user.email ?? user.name}
@@ -101,6 +104,7 @@ export default async function ProfilePage() {
         />
 
         <ProfileDepartments memberships={memberships} joinable={joinable} />
+        </div>
       </div>
     </main>
   );

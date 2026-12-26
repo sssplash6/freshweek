@@ -64,12 +64,12 @@ export function ReportEditor({
             send();
           }
         }}
-        rows={big ? 9 : 5}
+        rows={big ? 6 : 4}
         maxLength={MAX_DAILY_REPORT}
         autoFocus={autoFocus}
         placeholder="What did you work on today? Wins, numbers, blockers — a few lines is plenty."
         className={`w-full resize-y rounded-lg border border-line px-3 py-2 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none ${
-          big ? "min-h-44" : "min-h-24"
+          big ? "min-h-32" : "min-h-24"
         }`}
       />
       <div className="mt-2.5 flex items-center justify-between gap-3">

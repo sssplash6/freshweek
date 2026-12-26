@@ -19,7 +19,7 @@ export function ProfileForm({ defaults }: { defaults: Defaults }) {
   const [state, action, isPending] = useActionState(updateProfile, initial);
 
   return (
-    <form action={action} className="mt-6 flex flex-col gap-4">
+    <form action={action} className="grid gap-4 sm:grid-cols-2">
       <Field
         label="Full name"
         name="name"
@@ -83,10 +83,18 @@ export function ProfileForm({ defaults }: { defaults: Defaults }) {
         hint="Optional. We’ll store it without the @."
       />
 
+      <button
+        type="submit"
+        disabled={isPending}
+        className="rounded-full bg-brand px-5 py-2.5 self-start sm:mt-6.5 sm:justify-self-start text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {isPending ? "Saving…" : "Save changes"}
+      </button>
+
       {/* The outcome of a submit is the only thing that changes on this page,
           and it renders below the fields — announce it rather than leaving a
           screen reader user to go looking. */}
-      <div role="status" aria-live="polite">
+      <div role="status" aria-live="polite" className="empty:hidden sm:col-span-2">
         {state.error && (
           <p className="rise-in rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
             {state.error}
@@ -98,14 +106,6 @@ export function ProfileForm({ defaults }: { defaults: Defaults }) {
           </p>
         )}
       </div>
-
-      <button
-        type="submit"
-        disabled={isPending}
-        className="mt-2 rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {isPending ? "Saving…" : "Save changes"}
-      </button>
     </form>
   );
 }

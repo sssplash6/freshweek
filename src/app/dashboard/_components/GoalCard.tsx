@@ -274,7 +274,7 @@ export function GoalCard({
 
   return (
     <article
-      className={`border-t pb-6 pt-5 transition-colors ${
+      className={`border-t pb-3 pt-4 transition-colors ${
         completed ? "border-brand" : "border-line"
       }`}
     >
@@ -428,7 +428,7 @@ export function GoalCard({
         <div className="rise-in">
           {/* subtasks */}
           {subtasks.length > 0 && (
-            <ul className="mt-4 flex flex-col gap-1">
+            <ul className="mt-2.5 flex flex-col gap-0.5">
               {subtasks.map((s) => (
                 <SubtaskRow
                   key={s.id}

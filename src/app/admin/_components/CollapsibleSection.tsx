@@ -25,7 +25,7 @@ export function CollapsibleSection({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="group flex w-full items-center gap-2 py-3 text-left transition hover:row-wash"
+        className="group flex w-full items-center gap-2 py-2 text-left transition hover:row-wash"
       >
         <span
           className={`shrink-0 text-muted-fg transition group-hover:text-ink ${
@@ -40,7 +40,7 @@ export function CollapsibleSection({
           {count}
         </span>
       </button>
-      {open && <div className="rise-in border-t border-line py-4">{children}</div>}
+      {open && <div className="rise-in border-t border-line py-2.5">{children}</div>}
     </div>
   );
 }

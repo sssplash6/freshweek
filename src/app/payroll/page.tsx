@@ -479,7 +479,7 @@ export default async function PayrollPage() {
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div>
           <h1 className="page-title">Payroll</h1>
           <p className="mt-1 text-sm text-muted-fg">
@@ -715,7 +715,7 @@ export default async function PayrollPage() {
             {history.map((h) => (
               <li
                 key={h.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3 first:border-t-0 first:pt-0"
+                className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-2 first:border-t-0 first:pt-0"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="text-sm font-medium text-ink">

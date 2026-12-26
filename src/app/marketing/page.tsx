@@ -283,7 +283,7 @@ export default async function MarketingPage() {
       data-readonly={viewOnly ? "" : undefined}
       className="page-wrap"
     >
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div className="min-w-0">
           <div className="text-base text-muted-fg">
             Marketing
@@ -300,7 +300,7 @@ export default async function MarketingPage() {
       </header>
 
       {memberViews.length === 0 && (
-        <div className="mb-6 rounded-xl border border-chart-warn/50 bg-surface px-4 py-3 text-sm text-ink">
+        <div className="mb-4 rounded-xl border border-chart-warn/50 bg-surface px-4 py-3 text-sm text-ink">
           Nobody is in the Marketing department yet, so there’s no one to assign
           shoots or tasks to.{" "}
           {access.manager && (
@@ -313,13 +313,13 @@ export default async function MarketingPage() {
 
       <nav
         aria-label="Content plan at a glance"
-        className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4"
+        className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4"
       >
         {tiles.map((t) => (
           <a
             key={t.label}
             href={t.href}
-            className="group border-t border-line py-4 transition hover:border-brand"
+            className="group border-t border-line py-2.5 transition hover:border-brand"
           >
             <span className="block text-xs font-semibold text-muted-fg">
               {t.label}
@@ -338,7 +338,7 @@ export default async function MarketingPage() {
         ))}
       </nav>
 
-      <div className="mb-10">
+      <div className="mb-6">
         <CalendarPanel
           shoots={shootRows}
           posts={postRows}
@@ -366,7 +366,7 @@ export default async function MarketingPage() {
         />
       </div>
 
-      <div className="mt-10">
+      <div className="mt-6">
         <TasksPanel
           open={openTasks}
           done={doneTasks}

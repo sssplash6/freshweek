@@ -84,7 +84,8 @@ export function SubmissionView({
         </div>
       )}
 
-      <div className="mt-4 border-t border-line pt-3">
+      <div className="mt-3 gap-x-10 xl:columns-2 [&>*]:break-inside-avoid">
+      <div className="border-t border-line pt-3">
         <dl className="flex flex-col gap-1">
           {mathRows.map((r) => (
             <div key={r.label} className="flex items-center justify-between text-sm">
@@ -207,6 +208,7 @@ export function SubmissionView({
             </li>
           ))}
         </ul>
+      </div>
       </div>
     </section>
   );

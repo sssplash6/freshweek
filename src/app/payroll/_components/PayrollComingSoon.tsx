@@ -41,7 +41,7 @@ export function PayrollComingSoon({ panelLink = false }: { panelLink?: boolean }
           </p>
         )}
 
-        <div className="mt-6 flex justify-center">
+        <div className="mt-4 flex justify-center">
           <BackLink href="/dashboard" label="Dashboard" />
         </div>
       </div>

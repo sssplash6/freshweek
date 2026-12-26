@@ -231,7 +231,7 @@ function UserRow({
       <button
         type="button"
         onClick={() => canExpand && setOpen((v) => !v)}
-        className={`group flex min-w-0 flex-1 items-center gap-3 py-4 pr-4 text-left max-sm:basis-full max-sm:pr-0 max-sm:pb-2 ${
+        className={`group flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left max-sm:basis-full max-sm:pr-0 max-sm:pb-2 ${
           canExpand ? "cursor-pointer" : "cursor-default"
         }`}
       >
@@ -677,7 +677,7 @@ function AddFineForm({
   }
 
   return (
-    <div className="rise-in border-t border-line py-3">
+    <div className="rise-in border-t border-line py-2">
       <p className="mb-2 text-xs font-semibold text-ink">
         Fine {name ?? "user"}{" "}
         <span className="font-normal text-muted-fg">
@@ -784,7 +784,7 @@ function AddBonusForm({
   }
 
   return (
-    <div className="rise-in border-t border-line py-3">
+    <div className="rise-in border-t border-line py-2">
       <p className="mb-2 text-xs font-semibold text-ink">
         Bonus {name ?? "user"}{" "}
         <span className="font-normal text-muted-fg">(great work, extra effort…)</span>

@@ -24,7 +24,7 @@ export function AssignedTasks({ tasks }: { tasks: AssignedTaskView[] }) {
   // No header of its own — the "Assigned by leadership" section headline
   // above carries the framing.
   return (
-    <div className="border-t border-amber-300 py-4">
+    <div className="border-t border-amber-300 py-2.5">
       <ul className="flex flex-col gap-1.5">
         {tasks.map((t) => (
           <AssignedRow key={t.id} task={t} />

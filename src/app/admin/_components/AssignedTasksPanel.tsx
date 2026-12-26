@@ -29,7 +29,7 @@ export function AssignedTasksPanel({ tasks }: { tasks: AdminAssignedTask[] }) {
 
   return (
     <div className="panel-flush">
-      <div className="flex items-center justify-between gap-2 py-3">
+      <div className="flex items-center justify-between gap-2 py-2">
         <p className="text-sm font-semibold text-ink">
           Assigned goals{" "}
           <span className="font-normal text-muted-fg">({tasks.length})</span>
@@ -42,7 +42,7 @@ export function AssignedTasksPanel({ tasks }: { tasks: AdminAssignedTask[] }) {
       </div>
 
       {tasks.length === 0 ? (
-        <p className="border-t border-line py-3 text-sm text-muted-fg">
+        <p className="border-t border-line py-2 text-sm text-muted-fg">
           Nothing assigned yet. Assign a goal from your dashboard&rsquo;s right
           sidebar.
         </p>

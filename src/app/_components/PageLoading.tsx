@@ -12,7 +12,7 @@ export function PageLoading({ cards = 3 }: { cards?: number }) {
       <div className="h-3 w-28 rounded bg-line" />
       <div className="mt-3 h-10 w-72 rounded bg-line" />
       <div className="mt-2 h-4 w-72 rounded bg-line/70" />
-      <div className="mt-10 flex flex-col">
+      <div className="mt-6 flex flex-col">
         {Array.from({ length: cards }, (_, i) => (
           <div key={i} className="panel">
             <div className="h-4 w-2/3 rounded bg-line" />

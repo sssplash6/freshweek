@@ -228,7 +228,7 @@ export default async function PayrollStatsPage({
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div>
           <h1 className="page-title">Payroll stats</h1>
           <p className="mt-1 text-sm text-muted-fg">
@@ -254,7 +254,7 @@ export default async function PayrollStatsPage({
         </div>
       )}
       {departments.length > 0 && (
-        <div className="mb-6 flex flex-wrap gap-2">
+        <div className="mb-4 flex flex-wrap gap-2">
           <Link href={href({ dept: null })} className={pillClass(!dept)}>
             All departments
           </Link>
@@ -270,7 +270,7 @@ export default async function PayrollStatsPage({
         </div>
       )}
 
-      <div className="grid gap-x-10 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 sm:gap-x-10">
         <div className="panel">
           <p className="text-xs font-semibold text-muted-fg">
             Filed
@@ -299,7 +299,7 @@ export default async function PayrollStatsPage({
             {delta(current.net, prev?.net ?? null)}
           </p>
         </div>
-        <div className="panel">
+        <div className="panel max-sm:col-span-2">
           <p className="text-xs font-semibold text-muted-fg">
             The split
           </p>
@@ -324,6 +324,7 @@ export default async function PayrollStatsPage({
         </div>
       </div>
 
+      <div className="grid gap-x-10 lg:grid-cols-2">
       <section className="sec">
         <div className="sec-head"><h2>Payroll, last 12 months</h2>
         <p className="mt-1 text-sm text-muted-fg">
@@ -339,8 +340,7 @@ export default async function PayrollStatsPage({
         />
       </section>
 
-      <div className="grid gap-x-10 lg:grid-cols-2">
-        <section className="sec sec-wide">
+        <section className="sec">
           <div className="sec-head"><h2>Departments — {label}</h2>
           <p className="mt-1 text-sm text-muted-fg">
             Net payroll per department. People with seats in several
@@ -362,7 +362,7 @@ export default async function PayrollStatsPage({
           )}
         </section>
 
-        <section className="sec sec-wide">
+        <section className="sec">
           <div className="sec-head"><h2>
             Preferred payment methods — {label}
           </h2>
@@ -386,7 +386,6 @@ export default async function PayrollStatsPage({
             />
           )}
         </section>
-      </div>
 
       <section className="sec">
         <div className="sec-head"><h2>Bonuses vs fines</h2>
@@ -406,6 +405,7 @@ export default async function PayrollStatsPage({
           ariaLabel="Bonuses and fines per month over the last 12 months"
         />
       </section>
+      </div>
     </div>
   );
 }

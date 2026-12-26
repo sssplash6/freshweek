@@ -28,7 +28,7 @@ export function ReporterHistory({ rows }: { rows: HistoryRow[] }) {
         return (
           <li
             key={r.ymd}
-            className="border-t border-line py-3 first:border-t-0"
+            className="border-t border-line py-2 first:border-t-0"
           >
             <div className="flex items-baseline gap-3">
               <span

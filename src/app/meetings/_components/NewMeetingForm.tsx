@@ -53,7 +53,7 @@ export function NewMeetingForm({
   }
 
   return (
-    <div className="space-y-6 panel">
+    <div className="space-y-4 panel">
       <label className="block">
         <span className="text-sm font-semibold text-ink">Title</span>
         <span className="ml-2 text-xs text-muted-fg">optional, the notes suggest one</span>

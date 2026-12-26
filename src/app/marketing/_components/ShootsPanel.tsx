@@ -304,7 +304,7 @@ export function ShootItem({
   const done = () => setMode("view");
 
   return (
-    <li id={id} className={`px-4 py-3${highlighted ? " bg-brand-soft/40" : ""}`}>
+    <li id={id} className={`px-4 py-2${highlighted ? " bg-brand-soft/40" : ""}`}>
       <div className="flex items-start gap-3">
         <RowClock clock={clock} dayLabel={shoot.dayLabel} timeLabel={shoot.timeLabel} />
         <div className="min-w-0 flex-1">

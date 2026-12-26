@@ -811,21 +811,21 @@ export default async function DashboardPage({
         <SubmitReminder scope={view} />
       )}
 
-      <div className="page-wrap flex gap-10">
+      <div className="page-wrap flex gap-8 lg:px-17 lg:pb-20">
       <aside className="hidden w-64 shrink-0 lg:block">
         <div className="sticky top-8">
           {todaysReportRows.length > 0 && (
-            <div className="mb-6">
+            <div className="mb-4">
               <TodaysReports rows={todaysReportRows} />
             </div>
           )}
           {hoursWidget && (
             <Suspense fallback={null}>
-              <HoursWidgetSlot userId={userId} hidden={hoursHidden} className="mb-6" />
+              <HoursWidgetSlot userId={userId} hidden={hoursHidden} className="mb-4" />
             </Suspense>
           )}
           {moneyNotices && (
-            <div className="mb-6 flex flex-col gap-3">{moneyNotices}</div>
+            <div className="mb-4 flex flex-col gap-3">{moneyNotices}</div>
           )}
           <WeekArchive
             weeks={archive}
@@ -843,12 +843,12 @@ export default async function DashboardPage({
       </aside>
 
       <main className="flex w-full min-w-0 flex-1 flex-col">
-        <header className="mb-6 flex items-start justify-between gap-3 sm:gap-4">
+        <header className="mb-4 flex items-start justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
           <div className="text-base text-muted-fg">
             freshman.academy
           </div>
-          <h1 className="page-title max-sm:text-2xl lg:text-[1.625rem] xl:text-[2.125rem]">
+          <h1 className="page-title max-sm:text-2xl lg:text-[1.625rem] xl:text-[2rem]">
             {isMonth
               ? monthLabel(period.startDate)
               : formatRange(period.startDate, period.endDate)}
@@ -945,7 +945,7 @@ export default async function DashboardPage({
       )}
 
       {assignedTaskViews.length > 0 && (
-        <section className="mb-6">
+        <section className="mb-4">
           <div className="mb-3 flex items-center gap-2">
             <h2 className="sec-title">
               Assigned by leadership
@@ -959,7 +959,7 @@ export default async function DashboardPage({
       )}
 
       {inboxGoals.length > 0 && (
-        <section className="mb-6">
+        <section className="mb-4">
           <div className="mb-3 flex items-center gap-2">
             <h2 className="sec-title">
               Assigned by colleagues
@@ -968,7 +968,7 @@ export default async function DashboardPage({
               {inboxGoals.length}
             </span>
           </div>
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
             {inboxGoals.map((goal, i) => (
               <GoalCard
                 key={goal.id}
@@ -986,7 +986,7 @@ export default async function DashboardPage({
 
       {!submitAtBottom && weekSubmit}
 
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-1">
         {myGoals.map((goal, i) => (
           <GoalCard
             key={goal.id}
@@ -1017,7 +1017,7 @@ export default async function DashboardPage({
       {submitAtBottom && weekSubmit}
 
       {sharedGoals.length > 0 && (
-        <section className="mt-8">
+        <section className="mt-5">
           <div className="mb-3 flex items-center gap-2">
             <h2 className="sec-title">Shared goals</h2>
             <span className="text-xs font-semibold tabular-nums text-muted-fg">
@@ -1027,7 +1027,7 @@ export default async function DashboardPage({
               with subtasks from your team
             </span>
           </div>
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
             {sharedGoals.map((goal, i) => (
               <GoalCard
                 key={goal.id}
@@ -1046,7 +1046,7 @@ export default async function DashboardPage({
       {/* Both sidebars are hidden on narrow screens (archive below lg, the
           birthday board below xl); surface their content inline so nothing is
           lost on mobile. */}
-      <div className="mt-8 lg:hidden">
+      <div className="mt-5 lg:hidden">
         <WeekArchive
           weeks={archive}
           periodNoun={view}
@@ -1061,12 +1061,12 @@ export default async function DashboardPage({
         />
       </div>
       {birthdaysToday.length > 0 && (
-        <div className="mt-8 xl:hidden">
+        <div className="mt-5 xl:hidden">
           <BirthdayBoard people={birthdaysToday} />
         </div>
       )}
 
-        <footer className="mt-10 border-t border-line pt-6">
+        <footer className="mt-6 border-t border-line pt-6">
           {isMonth ? (
             <StartNewMonthButton
               incompleteGoals={incompleteGoals}

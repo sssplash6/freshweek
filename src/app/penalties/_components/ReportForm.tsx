@@ -16,7 +16,14 @@ export type Colleague = {
  * field plus a multi-select dropdown of colleagues. Submitting delivers the
  * report to the admin accounts (lib/admin.ts) via the notification system.
  */
-export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
+export function ReportForm({
+  colleagues,
+  children,
+}: {
+  colleagues: Colleague[];
+  /** What sits at the end of the heading row: the way to the filed reports. */
+  children?: React.ReactNode;
+}) {
   const [reason, setReason] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false);
@@ -55,13 +62,16 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
 
   return (
     <section className="sec">
-      <div className="sec-head"><h2>Report a colleague</h2>
-      <p className="mt-1 text-sm text-muted-fg">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="sec-title">Report a colleague</h2>
+        {children}
+      </div>
+      <p className="mb-2.5 mt-1 text-sm text-muted-fg">
         Goes straight to the admin team. Say what happened and pick who
         it&rsquo;s about — e.g. no response within 2 business days.
-      </p></div>
+      </p>
 
-      <div className="mt-3 flex flex-wrap items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <input
           type="text"
           value={reason}

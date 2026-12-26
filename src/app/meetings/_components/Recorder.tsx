@@ -386,13 +386,13 @@ export function Recorder({
           </p>
 
           {phase === "ending" ? (
-            <p className="mt-6 text-sm text-muted-fg">
+            <p className="mt-4 text-sm text-muted-fg">
               {waiting > 0
                 ? `Uploading the last ${waiting === 1 ? "part" : `${waiting} parts`}...`
                 : "Handing the recording over for notes..."}
             </p>
           ) : (
-            <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
               {phase === "recording" ? (
                 <button
                   type="button"

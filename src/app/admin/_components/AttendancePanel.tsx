@@ -42,7 +42,7 @@ export function AttendancePanel({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="group flex w-full items-center justify-between gap-3 py-3 text-left transition hover:row-wash"
+        className="group flex w-full items-center justify-between gap-3 py-2 text-left transition hover:row-wash"
       >
         <span className="text-sm font-medium text-ink">
           {marked}/{roster.length} marked
@@ -101,7 +101,7 @@ function RosterRow({
   }
 
   return (
-    <li className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
+    <li className="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
       <span
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg ${r.bg}`}
         aria-hidden="true"

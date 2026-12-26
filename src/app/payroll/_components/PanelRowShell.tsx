@@ -71,7 +71,7 @@ export function PanelRowShell({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-3 text-left"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-2 text-left"
         >
           <span
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base ${summary.bg}`}
@@ -87,6 +87,8 @@ export function PanelRowShell({
               {[summary.deptLine, summary.metaLine].filter(Boolean).join(" · ") || "—"}
             </span>
           </span>
+          {/* Under the name on phones, where there is no room beside it. */}
+          <span className="flex flex-wrap items-center gap-x-3 max-sm:-mt-2 max-sm:w-full max-sm:pl-11 sm:contents">
           <PanelFlags flags={summary.flags} />
           {/* Finance pays out per source, so it belongs on the row itself and
               not only in the detail — a run of rows reads as a payout list. */}
@@ -110,6 +112,7 @@ export function PanelRowShell({
             aria-hidden="true"
           >
             ▾
+          </span>
           </span>
         </button>
       </div>

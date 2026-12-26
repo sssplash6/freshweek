@@ -459,7 +459,7 @@ function DepartmentPanel({
     <>
       {/* Header: name (click the pencil to rename in place), the meta line,
           and the three department verbs tucked into quiet controls. */}
-      <header className="shrink-0 border-b border-line py-4">
+      <header className="shrink-0 border-b border-line py-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {renaming ? (
             <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -595,7 +595,7 @@ function DepartmentPanel({
       </div>
 
       {addable.length > 0 && (
-        <footer className="shrink-0 border-t border-line py-3">
+        <footer className="shrink-0 border-t border-line py-2">
           <Picker
             buttonLabel={`Add someone to ${d.name}`}
             searchPlaceholder="Type a name…"
@@ -706,7 +706,7 @@ function UnassignedPanel({
 }) {
   return (
     <>
-      <header className="shrink-0 border-b border-line py-4">
+      <header className="shrink-0 border-b border-line py-2.5">
         <h2 className="text-base font-bold text-ink">No department</h2>
         <p className="mt-1 text-xs text-muted-fg">
           Mid-onboarding, or their departments were deleted — place them.

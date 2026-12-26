@@ -16,7 +16,7 @@ export function AdminTabs({ tab }: { tab: AdminTab }) {
     { key: "perf", label: "Performance", href: "/admin?tab=perf" },
   ];
   return (
-    <nav className="mb-6 flex gap-6 border-b border-line">
+    <nav className="mb-4 flex gap-6 border-b border-line">
       {TABS.map((t) => (
         <Link
           key={t.key}

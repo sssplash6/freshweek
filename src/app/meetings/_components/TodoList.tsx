@@ -114,7 +114,7 @@ export function TodoList({
             const owner = t.delegated?.name ?? nameOf(t.suggestedUserId) ?? t.ownerName;
             const due = t.delegated?.dueLabel ?? t.due;
             return (
-              <li key={t.id} className="flex items-start gap-3 py-3">
+              <li key={t.id} className="flex items-start gap-3 py-2">
                 {t.delegated ? (
                   <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0 text-brand" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-label="Delegated">
                     <path d="M5 12l5 5L20 7" />
@@ -150,7 +150,7 @@ export function TodoList({
           const c = pick(t.id);
           const chosen = nameOf(c.userId);
           return (
-            <li key={t.id} className="px-4 py-3">
+            <li key={t.id} className="px-4 py-2">
               <div className="flex items-start gap-2">
                 <input
                   value={c.title}

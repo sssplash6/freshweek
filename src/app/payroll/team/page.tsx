@@ -301,18 +301,20 @@ export default async function TeamPayrollPage({
 
   return (
     <main className="page-wrap">
-      <header className="mb-6">
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">
+            Your team&rsquo;s pay requests
+          </h1>
+          <p className="mt-1 text-sm text-muted-fg">
+            {`${label} · what the people you lead have claimed, and what finance is waiting on you to approve.`}
+          </p>
+        </div>
         <BackLink href="/department" label="Department" />
-        <h1 className="page-title">
-          Your team&rsquo;s pay requests
-        </h1>
-        <p className="mt-1 text-sm text-muted-fg">
-          {`${label} · what the people you lead have claimed, and what finance is waiting on you to approve.`}
-        </p>
       </header>
 
       {periods.length > 1 && (
-        <nav className="mb-6 flex flex-wrap gap-1.5" aria-label="Period">
+        <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Period">
           {periods.slice(0, 8).map((row) => {
             const isSelected = row.id === selected.id;
             return (
@@ -337,7 +339,7 @@ export default async function TeamPayrollPage({
           the net of each request — salary plus compensations and expenses,
           less any fines — because that is the number finance will actually
           pay, and the two parts a lead has a say in are broken out beside it. */}
-      <section className="mb-6 grid gap-3 sm:grid-cols-3">
+      <section className="mb-4 grid grid-cols-3 gap-3">
         <Figure
           label="Requested"
           value={formatMoney(requestedTotal)}
@@ -556,7 +558,7 @@ export default async function TeamPayrollPage({
       )}
 
       {unfiled.length > 0 && (
-        <section className="mt-6 panel">
+        <section className="mt-4 panel">
           <h2 className="text-xs font-semibold text-muted-fg">
             Not filed yet
           </h2>

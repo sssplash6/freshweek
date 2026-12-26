@@ -335,7 +335,7 @@ export default async function DepartmentPanelPage() {
 
   return (
     <div className="page-wrap">
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div>
           <div className="text-base text-muted-fg">
             Department lead
@@ -370,7 +370,7 @@ export default async function DepartmentPanelPage() {
       {teamPayroll && (
         <Link
           href="/payroll/team"
-          className={`mb-4 flex flex-wrap items-center gap-3 border-t py-4 transition ${
+          className={`mb-4 flex flex-wrap items-center gap-3 border-t py-2.5 transition ${
             teamPayroll.waiting > 0
               ? "border-amber-200 hover:row-wash"
               : "border-line hover:row-wash"

@@ -237,32 +237,32 @@ export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
                 <tr className="border-b border-line text-xs font-medium text-muted-fg">
                   <th
                     scope="col"
-                    className="sticky left-0 bg-page px-4 py-3 shadow-[inset_-1px_0_0_0_var(--color-line)]"
+                    className="sticky left-0 bg-page px-4 py-2 shadow-[inset_-1px_0_0_0_var(--color-line)]"
                   >
                     Person
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-2">
                     Department
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-2">
                     Role
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-2">
                     Email
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-2">
                     Phone
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-2">
                     Telegram
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-2">
                     LinkedIn
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-2">
                     Instagram
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-2">
                     Birthday
                   </th>
                 </tr>
@@ -282,7 +282,7 @@ export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
                         here never shows up. */}
                     <th
                       scope="row"
-                      className="sticky left-0 bg-page px-4 py-3 font-normal shadow-[inset_-1px_0_0_0_var(--color-line)] transition group-hover:bg-canvas"
+                      className="sticky left-0 bg-page px-4 py-2 font-normal shadow-[inset_-1px_0_0_0_var(--color-line)] transition group-hover:bg-canvas"
                     >
                       <span className="flex items-center gap-2.5">
                         <span
@@ -343,7 +343,7 @@ export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
  */
 function Cell({ children }: { children?: React.ReactNode }) {
   return (
-    <td className="px-4 py-3 whitespace-nowrap text-ink">
+    <td className="px-4 py-2 whitespace-nowrap text-ink">
       {children || <span className="text-muted-fg">—</span>}
     </td>
   );

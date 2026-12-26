@@ -147,7 +147,7 @@ export function ReportView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           {canManage && (

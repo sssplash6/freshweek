@@ -55,7 +55,7 @@ export function AttendanceHistory({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="group flex w-full items-center justify-between gap-3 py-3 text-left transition hover:row-wash"
+        className="group flex w-full items-center justify-between gap-3 py-2 text-left transition hover:row-wash"
       >
         <span className="text-sm font-medium text-ink">
           Attendance history
@@ -72,7 +72,7 @@ export function AttendanceHistory({
       </button>
 
       {open && (
-        <div className="rise-in border-t border-line py-3">
+        <div className="rise-in border-t border-line py-2">
           <div className="overflow-x-auto">
             <table className="border-separate border-spacing-x-1 border-spacing-y-1 text-sm">
               <thead>
