@@ -297,7 +297,7 @@ export function SheetTable({
         <button
           type="button"
           onClick={downloadCsv}
-          className="shrink-0 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-brand shadow-sm transition hover:bg-canvas"
+          className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-canvas"
         >
           Download CSV
         </button>
@@ -308,7 +308,7 @@ export function SheetTable({
         {rows.map((row) => (
           <li
             key={row.id}
-            className="rounded-2xl border border-line bg-surface p-4 shadow-sm"
+            className="panel"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -366,8 +366,8 @@ export function SheetTable({
           </li>
         ))}
 
-        <li className="rounded-2xl border border-line bg-canvas p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <li className="panel">
+          <p className="text-xs font-semibold text-muted-fg">
             {rows.length} {rows.length === 1 ? "request" : "requests"} · totals
           </p>
           <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
@@ -385,10 +385,10 @@ export function SheetTable({
       {/* Large screens: the register proper, one row per request. Wider than a
           small laptop, so it scrolls inside this box and never takes the page
           body sideways with it. */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm lg:block">
+      <div className="hidden overflow-x-auto panel-flush lg:block">
         <table className="w-full min-w-[72rem] text-left text-sm">
           <thead>
-            <tr className="border-b border-line text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+            <tr className="border-b border-line text-xs font-semibold text-muted-fg">
               {COLUMNS.map((c) => (
                 <th
                   key={c.label}
@@ -405,7 +405,7 @@ export function SheetTable({
           <tbody>
             {rows.map((row) => (
               <Fragment key={row.id}>
-                <tr className="border-b border-line/60 transition hover:bg-canvas/60">
+                <tr className="border-b border-line/60 transition hover:row-wash">
                   <td
                     className="whitespace-nowrap px-3 py-2 text-muted-fg"
                     title={row.dateTitle}
@@ -485,7 +485,7 @@ export function SheetTable({
           </tbody>
           <tfoot>
             <tr className="border-t border-line bg-canvas/70 text-sm font-semibold text-ink">
-              <td className="px-3 py-2.5 text-xs uppercase tracking-wide text-muted-fg">
+              <td className="px-3 py-2.5 text-xs text-muted-fg">
                 Totals
               </td>
               <td className="whitespace-nowrap px-3 py-2.5 text-xs font-normal text-muted-fg">
@@ -536,7 +536,7 @@ function Money({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[11px] text-muted-fg">{label}</dt>
+      <dt className="text-xs text-muted-fg">{label}</dt>
       <dd className="font-semibold tabular-nums text-ink">{value}</dd>
     </div>
   );

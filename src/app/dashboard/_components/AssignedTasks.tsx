@@ -27,7 +27,7 @@ export function AssignedTasks({ tasks }: { tasks: AssignedTaskView[] }) {
   // No header of its own — the "Assigned by leadership" section headline
   // above carries the framing.
   return (
-    <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
+    <div className="border-t border-amber-300 py-4">
       <ul className="flex flex-col gap-1.5">
         {tasks.map((t) => (
           <AssignedRow key={t.id} task={t} />
@@ -76,7 +76,7 @@ function AssignedRow({ task }: { task: AssignedTaskView }) {
           {task.title}
         </span>
         {task.deadlineLabel && (
-          <span className="ml-2 whitespace-nowrap rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">
+          <span className="ml-2 whitespace-nowrap text-xs font-medium text-amber-700">
             Due {task.deadlineLabel}
           </span>
         )}

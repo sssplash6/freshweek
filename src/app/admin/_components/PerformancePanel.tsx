@@ -47,7 +47,7 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
   const department = active.departments.find((d) => d.name === deptName) ?? null;
 
   return (
-    <div>
+    <div className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           className="inline-flex rounded-lg border border-line bg-surface p-0.5"
@@ -76,7 +76,7 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
 
       <TeamStrip report={active} />
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid gap-x-10 lg:grid-cols-2">
         <Panel title={range === "all" ? "Completion by week" : "Completion by person"}>
           {range === "all" ? (
             active.trend.length > 0 ? (
@@ -126,9 +126,9 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
         {active.employees.length === 0 ? (
           <Empty>No users yet.</Empty>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-line bg-surface">
+          <div className="panel-flush">
             <div
-              className={`${ROW} border-b border-line px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-fg`}
+              className={`${ROW} border-b border-line px-3 py-2 text-xs font-semibold text-muted-fg`}
               aria-hidden="true"
             >
               <span className="text-center">#</span>
@@ -211,7 +211,7 @@ function TeamStrip({ report }: { report: RangeReport }) {
     },
   ];
   return (
-    <section className="mt-4 flex flex-wrap gap-x-8 gap-y-4 border-y border-line px-3 py-4">
+    <section className="mt-4 flex flex-wrap gap-x-8 gap-y-4 border-t border-line pt-4">
       {stats.map((s) => (
         <div key={s.label}>
           <div
@@ -219,7 +219,7 @@ function TeamStrip({ report }: { report: RangeReport }) {
           >
             {s.value}
           </div>
-          <div className="mt-0.5 text-[11px] text-muted-fg">{s.label}</div>
+          <div className="mt-0.5 text-xs text-muted-fg">{s.label}</div>
         </div>
       ))}
     </section>
@@ -283,10 +283,10 @@ function DepartmentRow({
         </svg>
       </span>
       <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate text-xs font-bold uppercase tracking-wide text-ink">
+        <span className="truncate text-xs font-bold text-ink">
           {d.name}
         </span>
-        <span className="shrink-0 text-[11px] tabular-nums text-muted-fg">
+        <span className="shrink-0 text-xs tabular-nums text-muted-fg">
           {d.headcount}
         </span>
       </span>
@@ -323,7 +323,7 @@ function PersonRow({
       type="button"
       onClick={() => onOpen(e.id)}
       aria-label={`Open ${e.name}'s performance card`}
-      className={`${ROW} w-full px-3 py-2.5 text-left transition hover:bg-canvas`}
+      className={`${ROW} w-full px-3 py-2.5 text-left transition hover:row-wash`}
     >
       <span className="text-center text-xs tabular-nums text-muted-fg">
         {e.rank ?? "—"}
@@ -340,7 +340,7 @@ function PersonRow({
           <span className="block truncate text-sm font-semibold text-ink">
             {e.name}
           </span>
-          <span className="block truncate text-[11px] text-muted-fg">
+          <span className="block truncate text-xs text-muted-fg">
             {e.goals.set > 0
               ? `${e.goals.done}/${e.goals.set} goals · ${e.goals.subtasksDone}/${e.goals.subtasksTotal} subtasks`
               : "no goals in range"}
@@ -360,7 +360,7 @@ function PersonRow({
           percent={e.goals.avgPercent}
           label={`Completion ${e.goals.avgPercent ?? "no data"}`}
         />
-        <span className="mt-1 block text-[10px] tabular-nums text-muted-fg">
+        <span className="mt-1 block text-xs tabular-nums text-muted-fg">
           {e.goals.avgPercent != null
             ? `${e.goals.avgPercent}%${e.goals.live ? " so far" : ""}`
             : "—"}
@@ -376,7 +376,7 @@ function PersonRow({
           {rate(e.reporting.rate)}
         </span>
         {e.reporting.missed > 0 && (
-          <span className={`block text-[10px] ${TONE_TEXT.bad}`}>
+          <span className={`block text-xs ${TONE_TEXT.bad}`}>
             {`${e.reporting.missed} missed`}
           </span>
         )}
@@ -407,7 +407,7 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-line bg-surface p-4">
+    <section className="panel">
       <h3 className="mb-3 text-sm font-semibold text-ink">{title}</h3>
       {children}
     </section>

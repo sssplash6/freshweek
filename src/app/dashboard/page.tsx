@@ -812,7 +812,7 @@ export default async function DashboardPage({
         <SubmitReminder scope={view} />
       )}
 
-      <div className="mx-auto flex w-full max-w-6xl flex-1 gap-6 px-4 py-8">
+      <div className="page-wrap flex gap-10">
       <aside className="hidden w-64 shrink-0 lg:block">
         <div className="sticky top-8">
           {todaysReportRows.length > 0 && (
@@ -843,13 +843,13 @@ export default async function DashboardPage({
         </div>
       </aside>
 
-      <main className="flex w-full min-w-0 max-w-3xl flex-1 flex-col">
+      <main className="flex w-full min-w-0 flex-1 flex-col">
         <header className="mb-6 flex items-start justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
-          <div className="text-xs font-semibold uppercase tracking-widest text-brand">
+          <div className="text-base text-muted-fg">
             freshman.academy
           </div>
-          <h1 className="mt-1 text-xl font-bold text-ink sm:text-2xl">
+          <h1 className="page-title max-sm:text-2xl lg:text-[1.625rem] xl:text-[2.125rem]">
             {isMonth
               ? monthLabel(period.startDate)
               : formatRange(period.startDate, period.endDate)}
@@ -859,7 +859,7 @@ export default async function DashboardPage({
           {(viewerIsLead || viewerIsAdmin) && (
             <Link
               href={viewerIsLead ? "/department" : "/departments"}
-              className="hidden items-center whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-brand transition hover:bg-canvas hover:ring-2 hover:ring-brand-soft sm:inline-flex"
+              className="hidden items-center whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-brand transition hover:bg-canvas hover:ring-2 hover:ring-brand-soft sm:inline-flex"
             >
               {viewerIsLead ? "My Department" : "Departments"}
             </Link>
@@ -956,10 +956,10 @@ export default async function DashboardPage({
       {assignedTaskViews.length > 0 && (
         <section className="mb-6">
           <div className="mb-3 flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-ink">
+            <h2 className="sec-title">
               Assigned by leadership
             </h2>
-            <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-fg">
+            <span className="text-xs font-semibold tabular-nums text-muted-fg">
               {assignedTaskViews.length}
             </span>
           </div>
@@ -970,10 +970,10 @@ export default async function DashboardPage({
       {inboxGoals.length > 0 && (
         <section className="mb-6">
           <div className="mb-3 flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-ink">
+            <h2 className="sec-title">
               Assigned by colleagues
             </h2>
-            <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-fg">
+            <span className="text-xs font-semibold tabular-nums text-muted-fg">
               {inboxGoals.length}
             </span>
           </div>
@@ -1017,7 +1017,7 @@ export default async function DashboardPage({
         )}
 
         {myGoals.length === 0 && (
-          <p className="px-1 text-sm text-muted-fg">
+          <p className="text-sm text-muted-fg">
             Add your goals for the {view}, then break each one into subtasks.
           </p>
         )}
@@ -1028,8 +1028,8 @@ export default async function DashboardPage({
       {sharedGoals.length > 0 && (
         <section className="mt-8">
           <div className="mb-3 flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-ink">Shared goals</h2>
-            <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-fg">
+            <h2 className="sec-title">Shared goals</h2>
+            <span className="text-xs font-semibold tabular-nums text-muted-fg">
               {sharedGoals.length}
             </span>
             <span className="text-xs text-muted-fg">

@@ -21,7 +21,7 @@ export default function Error({
 
   return (
     <main className="flex flex-1 items-center justify-center px-6 py-10">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8 text-center shadow-sm">
+      <div className="w-full max-w-sm p-2 text-center">
         <h1 className="text-lg font-bold text-ink">Something went wrong</h1>
         <p className="mt-2 text-sm text-muted-fg">
           The page failed to load. Trying again usually fixes it.
@@ -36,7 +36,7 @@ export default function Error({
           <button
             type="button"
             onClick={() => unstable_retry()}
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
           >
             Try again
           </button>

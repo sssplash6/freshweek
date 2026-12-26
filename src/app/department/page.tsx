@@ -334,13 +334,13 @@ export default async function DepartmentPanelPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
+    <div className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-widest text-brand">
+          <div className="text-base text-muted-fg">
             Department lead
           </div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">
+          <h1 className="page-title">
             {departments.length === 1
               ? departments[0].name
               : "Your departments"}
@@ -370,10 +370,10 @@ export default async function DepartmentPanelPage() {
       {teamPayroll && (
         <Link
           href="/payroll/team"
-          className={`mb-4 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 transition ${
+          className={`mb-4 flex flex-wrap items-center gap-3 border-t py-4 transition ${
             teamPayroll.waiting > 0
-              ? "border-amber-200 bg-amber-50 hover:bg-amber-100/70"
-              : "border-line bg-surface hover:bg-canvas"
+              ? "border-amber-200 hover:row-wash"
+              : "border-line hover:row-wash"
           }`}
         >
           <span className="min-w-0 flex-1">
@@ -402,7 +402,7 @@ export default async function DepartmentPanelPage() {
                   }.`}
             </span>
           </span>
-          <span className="shrink-0 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white">
+          <span className="shrink-0 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white">
             {teamPayroll.waiting > 0
               ? "Review"
               : teamPayroll.toPay > 0

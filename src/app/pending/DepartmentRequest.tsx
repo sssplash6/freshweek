@@ -43,7 +43,7 @@ export function DepartmentRequest({
 
   if (departments.length === 0) {
     return (
-      <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+      <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
         No departments exist yet, so there&rsquo;s nothing to pick — an admin
         has been told you&rsquo;re waiting.
       </p>
@@ -106,7 +106,7 @@ export function DepartmentRequest({
           type="button"
           disabled={isPending || !selected}
           onClick={save}
-          className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-full bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isPending ? "Sending…" : requested ? "Save" : "Tell them I'm here"}
         </button>
@@ -119,7 +119,7 @@ export function DepartmentRequest({
               setSelected(requested.id);
               setPicking(false);
             }}
-            className="rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-canvas"
+            className="rounded-full border border-line px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-canvas"
           >
             Cancel
           </button>

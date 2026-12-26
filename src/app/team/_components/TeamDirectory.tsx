@@ -150,14 +150,14 @@ export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
           title={`Download ${visible.length} ${
             visible.length === 1 ? "person" : "people"
           } as an Excel sheet`}
-          className="shrink-0 whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-brand shadow-sm transition hover:bg-canvas disabled:pointer-events-none disabled:opacity-40"
+          className="shrink-0 whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-canvas disabled:pointer-events-none disabled:opacity-40"
         >
           Download Excel
         </button>
       </div>
 
       {visible.length === 0 ? (
-        <p className="rounded-2xl border border-line bg-surface p-6 text-center text-sm text-muted-fg">
+        <p className="panel text-center text-sm text-muted-fg">
           {`No one matches “${query.trim()}”.`}
         </p>
       ) : (
@@ -169,7 +169,7 @@ export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
             {visible.map((r) => (
               <li
                 key={r.id}
-                className="rounded-2xl border border-line bg-surface p-4 shadow-sm"
+                className="panel"
               >
                 <div className="flex items-center gap-2.5">
                   <span
@@ -231,13 +231,13 @@ export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
               down a column at a time. Still wider than a small tablet, so the
               table scrolls sideways inside this box — and the name column pins
               itself so it stays visible while it does. */}
-          <div className="hidden overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm md:block">
+          <div className="hidden overflow-x-auto panel-flush md:block">
             <table className="w-full min-w-[58rem] text-left text-sm">
               <thead>
-                <tr className="border-b border-line text-xs font-medium uppercase tracking-wide text-muted-fg">
+                <tr className="border-b border-line text-xs font-medium text-muted-fg">
                   <th
                     scope="col"
-                    className="sticky left-0 bg-surface px-4 py-3 shadow-[inset_-1px_0_0_0_var(--color-line)]"
+                    className="sticky left-0 bg-page px-4 py-3 shadow-[inset_-1px_0_0_0_var(--color-line)]"
                   >
                     Person
                   </th>
@@ -271,7 +271,7 @@ export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
                 {visible.map((r) => (
                   <tr
                     key={r.id}
-                    className="group border-b border-line/60 transition last:border-0 hover:bg-canvas"
+                    className="group border-b border-line/60 transition last:border-0 hover:row-wash"
                   >
                     {/* The pinned cell needs the row's hover colour of its own —
                         sitting above the others, it can't inherit it. Its right
@@ -282,7 +282,7 @@ export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
                         here never shows up. */}
                     <th
                       scope="row"
-                      className="sticky left-0 bg-surface px-4 py-3 font-normal shadow-[inset_-1px_0_0_0_var(--color-line)] transition group-hover:bg-canvas"
+                      className="sticky left-0 bg-page px-4 py-3 font-normal shadow-[inset_-1px_0_0_0_var(--color-line)] transition group-hover:bg-canvas"
                     >
                       <span className="flex items-center gap-2.5">
                         <span
@@ -352,7 +352,7 @@ function Cell({ children }: { children?: React.ReactNode }) {
 /** The lead badge — the one role the expectations system keys off. */
 function RoleChip() {
   return (
-    <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
+    <span className="shrink-0 text-xs font-semibold text-brand">
       {ROLE_LABEL.LEAD}
     </span>
   );

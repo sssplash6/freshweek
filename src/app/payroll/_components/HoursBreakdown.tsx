@@ -77,7 +77,7 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
   const corrections = hours.lines.filter((l) => l.minutes < 0).length;
 
   return (
-    <div className="rounded-lg border border-line p-3">
+    <div className="border-t border-line pt-3">
       <div className="flex items-baseline justify-between gap-3">
         <h4 className="text-xs font-semibold text-ink">Freshlog hours</h4>
         <span className="shrink-0 text-xs font-bold tabular-nums text-ink">
@@ -87,14 +87,14 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
           · {formatMoney(hours.salary)}
         </span>
       </div>
-      <p className="mt-0.5 text-[11px] text-muted-fg">
+      <p className="mt-0.5 text-xs text-muted-fg">
         Every session you logged in Freshlog that no earlier request paid, at
         the rate in force on its day. Corrections to sessions already paid show
         as negative lines. Sessions a student missed aren&rsquo;t paid for now,
         so none of them is counted here.
       </p>
       {(disputed > 0 || corrections > 0) && (
-        <p className="mt-1.5 text-[11px] font-semibold text-amber-700">
+        <p className="mt-1.5 text-xs font-semibold text-amber-700">
           {[
             disputed > 0 ? `${disputed} disputed by the student` : null,
             corrections > 0 ? `${corrections} correction${corrections === 1 ? "" : "s"} to earlier months` : null,
@@ -140,7 +140,7 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
           })}
         </ul>
       )}
-      <p className="mt-2 border-t border-line pt-1.5 text-right text-[11px] text-muted-fg tabular-nums">
+      <p className="mt-2 border-t border-line pt-1.5 text-right text-xs text-muted-fg tabular-nums">
         Exact {formatCents(exact)}, rounded once to {formatMoney(hours.salary)}
       </p>
       {hours.missed && hours.missed.sessions.length > 0 && <MissedSessions missed={hours.missed} />}
@@ -177,7 +177,7 @@ function MissedSessions({ missed }: { missed: HoursMissedView }) {
           {formatMinutes(minutes)}
         </span>
       </div>
-      <p className="mt-0.5 text-[11px] text-muted-fg">
+      <p className="mt-0.5 text-xs text-muted-fg">
         Sessions a student missed aren&rsquo;t paid for now. They are counted
         here on their own and are not in the hours or the salary above.
       </p>

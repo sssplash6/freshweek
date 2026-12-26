@@ -62,10 +62,10 @@ export function Notepad({ initial }: { initial: string }) {
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-4">
+    <div className="panel">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm font-semibold text-ink">Notes</p>
-        <span className="text-[11px] font-medium text-muted-fg" aria-live="polite">
+        <span className="text-xs font-medium text-muted-fg" aria-live="polite">
           {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : ""}
         </span>
       </div>

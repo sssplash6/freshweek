@@ -782,15 +782,15 @@ export const RECEIPT_MIME_TYPES = [
 /** Status pill classes — semantic tokens flip for dark; raw hues follow the
  * app's existing chip convention (policy cards, notices). */
 export const PAYROLL_STATUS_BADGE: Record<PayrollStatus, string> = {
-  DRAFT: "bg-canvas text-muted-fg",
+  DRAFT: "text-muted-fg",
   // Amber: waiting on a person, which is the panel's "needs someone" colour
   // (the assigned-task chip), not the brand's "in hand" blue.
-  WITH_LEAD: "bg-amber-50 text-amber-700",
-  SUBMITTED: "bg-brand-soft text-brand",
-  DECLINED: "bg-red-50 text-red-700",
-  EXPIRED: "bg-canvas text-muted-fg",
-  APPROVED_BY_ADMIN: "bg-accent-soft text-accent-ink",
-  PROCESSED: "bg-green-50 text-green-700",
+  WITH_LEAD: "text-amber-700",
+  SUBMITTED: "text-brand",
+  DECLINED: "text-red-700",
+  EXPIRED: "text-muted-fg",
+  APPROVED_BY_ADMIN: "text-accent-ink",
+  PROCESSED: "text-green-700",
 };
 
 export type PayrollPartAction = "APPROVED" | "PAID" | "UNPAID";

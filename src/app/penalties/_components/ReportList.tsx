@@ -26,9 +26,9 @@ export type ReportView = {
 };
 
 const STATUS_PILL: Record<ColleagueReportStatus, string> = {
-  OPEN: "bg-orange-50 text-orange-700",
-  ACTIONED: "bg-green-50 text-green-700",
-  DISMISSED: "bg-canvas text-muted-fg",
+  OPEN: "text-orange-700",
+  ACTIONED: "text-green-700",
+  DISMISSED: "text-muted-fg",
 };
 
 const STATUS_LABEL: Record<ColleagueReportStatus, string> = {
@@ -51,7 +51,7 @@ export function ReportList({
 }) {
   if (reports.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted-fg">
+      <p className="border-t border-line py-8 text-center text-sm text-muted-fg">
         {canManage
           ? "Nothing here. Reports filed from the penalties page land in this list."
           : "You haven’t reported anyone. The form is on the penalties page."}
@@ -71,7 +71,7 @@ function Chip({ person }: { person: ReportPerson }) {
   return (
     <span className="flex items-center gap-1.5 rounded-full border border-line py-0.5 pl-0.5 pr-2 text-xs font-medium text-ink">
       <span
-        className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${person.bg}`}
+        className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${person.bg}`}
         aria-hidden="true"
       >
         {person.emoji}
@@ -109,7 +109,7 @@ function ReportCard({
   }
 
   return (
-    <li className="rounded-xl border border-line bg-surface p-4">
+    <li className="panel">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Chip person={r.reporter} />
@@ -130,7 +130,7 @@ function ReportCard({
           ))}
         </div>
         <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${STATUS_PILL[r.status]}`}
+          className={`shrink-0 text-xs font-semibold ${STATUS_PILL[r.status]}`}
         >
           {STATUS_LABEL[r.status]}
         </span>
@@ -139,7 +139,7 @@ function ReportCard({
       <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink">
         {r.reason}
       </p>
-      <p className="mt-1 text-[11px] text-muted-fg">{r.dateLabel}</p>
+      <p className="mt-1 text-xs text-muted-fg">{r.dateLabel}</p>
 
       {r.closedLabel && (
         <p className="mt-2 border-t border-line pt-2 text-xs text-muted-fg">
@@ -173,7 +173,7 @@ function ReportCard({
                 type="button"
                 disabled={isPending}
                 onClick={() => apply(closing, note)}
-                className="shrink-0 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+                className="shrink-0 rounded-full bg-brand px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
               >
                 {isPending ? "Saving…" : `Mark ${STATUS_LABEL[closing].toLowerCase()}`}
               </button>
@@ -193,7 +193,7 @@ function ReportCard({
                   type="button"
                   disabled={isPending}
                   onClick={() => setClosing("ACTIONED")}
-                  className="rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50"
+                  className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50"
                 >
                   Mark actioned
                 </button>
@@ -203,7 +203,7 @@ function ReportCard({
                   type="button"
                   disabled={isPending}
                   onClick={() => setClosing("DISMISSED")}
-                  className="rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50"
+                  className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50"
                 >
                   Dismiss
                 </button>
@@ -213,7 +213,7 @@ function ReportCard({
                   type="button"
                   disabled={isPending}
                   onClick={() => apply("OPEN")}
-                  className="rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50"
+                  className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50"
                 >
                   Reopen
                 </button>

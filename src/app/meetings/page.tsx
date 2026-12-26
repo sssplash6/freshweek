@@ -16,11 +16,11 @@ export const metadata: Metadata = { title: "Meetings" };
 const LIMIT = 300;
 
 const STATUS: Record<string, { label: string; className: string }> = {
-  RECORDING: { label: "Recording", className: "bg-red-50 text-red-700" },
-  PROCESSING: { label: "Writing notes", className: "bg-brand-soft text-brand" },
-  FAILED: { label: "Needs a retry", className: "bg-red-50 text-red-700" },
-  DRAFT: { label: "Not sent yet", className: "bg-accent-soft text-accent-ink" },
-  SENT: { label: "Sent", className: "bg-canvas text-muted-fg" },
+  RECORDING: { label: "Recording", className: "text-red-700" },
+  PROCESSING: { label: "Writing notes", className: "text-brand" },
+  FAILED: { label: "Needs a retry", className: "text-red-700" },
+  DRAFT: { label: "Not sent yet", className: "text-accent-ink" },
+  SENT: { label: "Sent", className: "text-muted-fg" },
 };
 
 /**
@@ -52,25 +52,25 @@ export default async function MeetingsPage() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <header className="mb-6 flex items-start justify-between gap-4">
+    <div className="page-wrap">
+      <header className="mb-6 flex items-start justify-between gap-4 max-sm:flex-col">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Meetings</h1>
+          <h1 className="page-title">Meetings</h1>
           <p className="mt-1 text-sm text-muted-fg">
             Record a meeting to get English notes with to-dos, or upload a PDF of its notes.
             You see the meetings you added and the ones you were in.
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 max-sm:flex-wrap">
           <Link
             href="/meetings/new?upload"
-            className="rounded-lg border border-line px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
+            className="rounded-full border border-line px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
           >
             Upload notes
           </Link>
           <Link
             href="/meetings/new"
-            className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
+            className="rounded-full bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
           >
             New meeting
           </Link>
@@ -86,11 +86,11 @@ export default async function MeetingsPage() {
       )}
 
       {meetings.length === 0 ? (
-        <p className="px-1 text-sm text-muted-fg">
+        <p className="text-sm text-muted-fg">
           No meetings yet. Press New meeting when the next one starts.
         </p>
       ) : (
-        <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+        <ul className="divide-y divide-line panel-flush">
           {meetings.map((m) => {
             const status =
               m.status === "READY" ? (m.sentAt ? STATUS.SENT : STATUS.DRAFT) : STATUS[m.status];
@@ -114,7 +114,7 @@ export default async function MeetingsPage() {
               <li key={m.id}>
                 <Link
                   href={`/meetings/${m.id}`}
-                  className="flex items-center gap-3 px-4 py-3 transition hover:bg-canvas"
+                  className="flex items-center gap-3 py-3 transition hover:row-wash"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-ink">{title}</p>
@@ -122,7 +122,7 @@ export default async function MeetingsPage() {
                   </div>
                   {m.createdById === me && (
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${status.className}`}
+                      className={`shrink-0 text-xs font-medium ${status.className}`}
                     >
                       {status.label}
                     </span>

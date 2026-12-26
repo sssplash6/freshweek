@@ -13,13 +13,13 @@ export default async function SignInPage({
   const { error } = await searchParams;
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-canvas px-6">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8 shadow-sm">
+    <main className="flex flex-1 items-center justify-center bg-page px-6">
+      <div className="w-full max-w-sm p-2">
         <div className="mb-8 text-center">
-          <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-brand">
+          <div className="mb-3 text-base text-muted-fg">
             freshman.academy
           </div>
-          <h1 className="text-2xl font-bold text-ink">Weekly Goal Tracker</h1>
+          <h1 className="page-title">Weekly Goal Tracker</h1>
           <p className="mt-2 text-sm text-muted-fg">
             Set up to 5 goals each week and check off the subtasks that get you
             there.
@@ -27,7 +27,7 @@ export default async function SignInPage({
         </div>
 
         {error === "AccessDenied" && (
-          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+          <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
             That account couldn&rsquo;t be signed in — it needs an email
             address. Try another Google account.
           </div>

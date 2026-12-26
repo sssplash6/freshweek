@@ -13,9 +13,9 @@ export const TONE_TEXT: Record<BandTone, string> = {
 };
 
 const TONE_CHIP: Record<BandTone, string> = {
-  good: "bg-chart-good/12 text-chart-good",
-  warn: "bg-chart-warn/12 text-chart-warn",
-  bad: "bg-chart-bad/12 text-chart-bad",
+  good: "text-chart-good",
+  warn: "text-chart-warn",
+  bad: "text-chart-bad",
 };
 
 export function Block({
@@ -28,11 +28,11 @@ export function Block({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-line bg-canvas p-4">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+    <section className="panel">
+      <h3 className="text-xs font-semibold text-muted-fg">
         {title}
       </h3>
-      {note && <p className="mt-1 text-[11px] leading-snug text-muted-fg">{note}</p>}
+      {note && <p className="mt-1 text-xs leading-snug text-muted-fg">{note}</p>}
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -75,7 +75,7 @@ export function ToneChip({
 }) {
   return (
     <span
-      className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${TONE_CHIP[tone]}`}
+      className={`flex shrink-0 items-center gap-1 text-xs font-semibold ${TONE_CHIP[tone]}`}
     >
       <Swatch tone={tone as Tone} />
       {children}
@@ -112,7 +112,7 @@ export function CardShell({
 }) {
   return (
     <div
-      className="overlay-in fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 backdrop-blur-sm"
+      className="overlay-in fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim p-4 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

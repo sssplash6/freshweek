@@ -42,7 +42,7 @@ export function BonusControls({
   if (locked) {
     return (
       <span
-        className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-fg"
+        className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-fg"
         title="Paid out through payroll — this one can't be changed."
       >
         <LockIcon className="h-3 w-3" />
@@ -86,7 +86,7 @@ export function BonusControls({
     return (
       <span className="flex w-full flex-wrap items-center gap-2">
         <label className="flex items-center gap-1.5">
-          <span className="text-[11px] text-muted-fg">Amount</span>
+          <span className="text-xs text-muted-fg">Amount</span>
           <input
             type="number"
             min={1}
@@ -95,7 +95,7 @@ export function BonusControls({
             onChange={(e) => setDraftAmount(e.target.value)}
             className="w-24 rounded-lg border border-line px-2.5 py-1 text-sm text-ink focus:border-brand focus:outline-none"
           />
-          <span className="text-[11px] text-muted-fg">{PENALTY_CURRENCY}</span>
+          <span className="text-xs text-muted-fg">{PENALTY_CURRENCY}</span>
         </label>
         <input
           type="text"
@@ -109,7 +109,7 @@ export function BonusControls({
           type="button"
           disabled={isPending}
           onClick={save}
-          className="shrink-0 rounded-lg bg-brand px-3 py-1 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+          className="shrink-0 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
         >
           {isPending ? "Saving…" : "Save"}
         </button>
@@ -140,7 +140,7 @@ export function BonusControls({
           type="button"
           disabled={isPending}
           onClick={remove}
-          className="rounded bg-red-500 px-2 py-1 font-medium text-white transition hover:bg-red-600 disabled:opacity-50"
+          className="rounded bg-danger px-2 py-1 font-medium text-white transition hover:bg-danger-dark disabled:opacity-50"
         >
           {isPending ? "Removing…" : "Remove"}
         </button>

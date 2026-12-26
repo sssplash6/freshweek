@@ -56,7 +56,7 @@ export function SignupRequestsButton({
         <path d="M15 12H3" />
       </svg>
       <span
-        className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white"
+        className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white"
         aria-hidden="true"
       >
         {count > 9 ? "9+" : count}

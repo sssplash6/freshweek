@@ -77,7 +77,7 @@ export function BatchPayBar() {
           <button
             type="button"
             onClick={selection.clear}
-            className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-muted-fg transition hover:text-ink"
+            className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-muted-fg transition hover:text-ink"
           >
             Clear
           </button>
@@ -90,7 +90,7 @@ export function BatchPayBar() {
               setPaid(0);
               setOpen(true);
             }}
-            className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             {`Confirm ${n} ${n === 1 ? "payment" : "payments"}`}
           </button>
@@ -99,7 +99,7 @@ export function BatchPayBar() {
 
       {open && (
         <div
-          className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+          className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="Confirm these payments"
@@ -137,7 +137,7 @@ export function BatchPayBar() {
                 through and some of it not is an ordinary answer, not an error
                 — say which people still need a decision. */}
             {failed.length > 0 && (
-              <div className="mt-3 rounded-lg border border-red-200 bg-red-50/60 p-3">
+              <div className="mt-3 rounded-xl bg-red-50/60 p-3">
                 <p className="text-xs font-semibold text-red-700">
                   {`${paid} paid · ${failed.length} still ${failed.length === 1 ? "needs" : "need"} a decision`}
                 </p>
@@ -158,7 +158,7 @@ export function BatchPayBar() {
                 type="button"
                 disabled={isPending}
                 onClick={() => setOpen(false)}
-                className="rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-canvas"
+                className="rounded-full border border-line px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-canvas"
               >
                 {failed.length > 0 ? "Close" : "Cancel"}
               </button>
@@ -166,7 +166,7 @@ export function BatchPayBar() {
                 type="button"
                 disabled={isPending}
                 onClick={pay}
-                className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-full bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isPending
                   ? "Paying…"

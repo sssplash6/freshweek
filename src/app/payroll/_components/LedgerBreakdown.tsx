@@ -31,14 +31,14 @@ function Lines({
   empty: string;
 }) {
   return (
-    <div className="rounded-lg border border-line p-3">
+    <div className="border-t border-line pt-3">
       <div className="flex items-baseline justify-between gap-3">
         <h4 className="text-xs font-semibold text-ink">{title}</h4>
         <span className={`shrink-0 text-xs font-bold tabular-nums ${tone}`}>
           {sign} {formatMoney(total)}
         </span>
       </div>
-      <p className="mt-0.5 text-[11px] text-muted-fg">{hint}</p>
+      <p className="mt-0.5 text-xs text-muted-fg">{hint}</p>
       {lines.length === 0 ? (
         <p className="mt-2 text-xs text-muted-fg">{empty}</p>
       ) : (
@@ -76,7 +76,7 @@ export function LedgerBreakdown({
   finesTotal: number;
 }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-x-10 gap-y-4 sm:grid-cols-2">
       <Lines
         title="Bonuses"
         hint="Added to your total automatically."

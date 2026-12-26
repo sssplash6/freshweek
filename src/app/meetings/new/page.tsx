@@ -21,10 +21,10 @@ export default async function NewMeetingPage({
   const upload = (await searchParams).upload != null;
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-ink">{upload ? "Upload notes" : "New meeting"}</h1>
+          <h1 className="page-title">{upload ? "Upload notes" : "New meeting"}</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {upload
               ? "For a meeting that wasn't recorded here. Note who was there, then add its notes as a PDF. You can change the list later."

@@ -42,13 +42,13 @@ const COLS: Record<number, string> = {
 export function PanelSummary({ stats }: { stats: PanelStat[] }) {
   if (stats.length === 0) return null;
   return (
-    <dl className={`mb-5 grid gap-3 ${COLS[stats.length] ?? "sm:grid-cols-2"}`}>
+    <dl className={`mb-5 grid gap-x-8 ${COLS[stats.length] ?? "sm:grid-cols-2"}`}>
       {stats.map((s) => (
         <div
           key={s.label}
-          className="rounded-xl border border-line bg-surface p-4"
+          className="panel"
         >
-          <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+          <dt className="text-xs font-semibold text-muted-fg">
             {s.label}
           </dt>
           <dd>

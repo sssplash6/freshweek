@@ -23,14 +23,14 @@ export function AskHoursChange({ submissionId }: { submissionId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-canvas"
+        className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-canvas"
       >
         Something wrong? Ask your lead to change it
       </button>
     );
   }
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+    <div className="flex flex-col gap-2 border-t border-line pt-3">
       <label htmlFor="hours-ask-note" className="text-xs font-semibold text-ink">
         What&rsquo;s wrong with your hours?
       </label>
@@ -43,7 +43,7 @@ export function AskHoursChange({ submissionId }: { submissionId: string }) {
         placeholder="A session on the 5th isn't in Freshlog, and I can't log it any more."
         className={field}
       />
-      <p className="text-[11px] text-muted-fg">
+      <p className="text-xs text-muted-fg">
         A session missing or wrong in Freshlog? Fix it there, then edit and
         resend this request: it&rsquo;s picked up straight away. Ask here only
         for what Freshlog can&rsquo;t show. A session paid from here and also
@@ -72,14 +72,14 @@ export function AskHoursChange({ submissionId }: { submissionId: string }) {
               else setOpen(false);
             })
           }
-          className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
         >
           {isPending ? "Sending…" : "Send to your lead"}
         </button>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-muted-fg transition hover:bg-canvas"
+          className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>
@@ -127,7 +127,7 @@ export function DecideHoursChange({
     });
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+    <div className="flex flex-col gap-2 rounded-xl bg-amber-50/60 p-3">
       <p className="text-xs text-ink">
         <span className="font-semibold">{who}</span> asks to change their hours salary: “{note}”
         {expectedSalary !== null && (
@@ -155,7 +155,7 @@ export function DecideHoursChange({
         />
       </div>
       {raise && (
-        <label className="flex items-start gap-2 text-[11px] text-ink">
+        <label className="flex items-start gap-2 text-xs text-ink">
           <input
             type="checkbox"
             checked={notInFreshlog}
@@ -177,7 +177,7 @@ export function DecideHoursChange({
           type="button"
           disabled={isPending}
           onClick={() => decide(true)}
-          className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
         >
           Approve change
         </button>
@@ -185,7 +185,7 @@ export function DecideHoursChange({
           type="button"
           disabled={isPending}
           onClick={() => decide(false)}
-          className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-canvas disabled:opacity-60"
+          className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-canvas disabled:opacity-60"
         >
           Decline
         </button>

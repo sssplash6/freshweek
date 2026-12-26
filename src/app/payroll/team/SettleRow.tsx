@@ -71,7 +71,7 @@ export function SettleRow({
             type="button"
             disabled={isPending}
             onClick={confirm}
-            className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending
               ? "Confirming…"
@@ -138,7 +138,7 @@ export function PaidRow({
                 type="button"
                 disabled={isPending}
                 onClick={undo}
-                className="rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-full bg-danger px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-danger-dark disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isPending
                   ? "Undoing…"
@@ -150,7 +150,7 @@ export function PaidRow({
                 type="button"
                 disabled={isPending}
                 onClick={() => setAsking(false)}
-                className="rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-muted-fg transition hover:text-ink"
+                className="rounded-full border border-line px-3.5 py-2 text-sm font-medium text-muted-fg transition hover:text-ink"
               >
                 Cancel
               </button>
@@ -164,7 +164,7 @@ export function PaidRow({
             <button
               type="button"
               onClick={() => setAsking(true)}
-              className="rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-muted-fg transition hover:text-ink"
+              className="rounded-full border border-line px-3.5 py-2 text-sm font-medium text-muted-fg transition hover:text-ink"
             >
               {part ? `Undo ${part} payment` : "Undo payment"}
             </button>

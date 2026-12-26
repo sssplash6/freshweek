@@ -47,7 +47,7 @@ export function ProfileAnimal({
   }
 
   return (
-    <div className="mt-4 rounded-2xl border border-line bg-surface p-8 shadow-sm">
+    <div className="mt-4 panel">
       <div className="flex items-start gap-4">
         <span
           className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line text-2xl ${shown.bg}`}
@@ -56,7 +56,7 @@ export function ProfileAnimal({
           {shown.emoji}
         </span>
         <div className="min-w-0">
-          <h2 className="text-lg font-bold text-ink">Your animal</h2>
+          <h2 className="sec-title">Your animal</h2>
           <p className="mt-1 text-sm text-muted-fg">
             {current
               ? `This is you everywhere in the app. ${free} of ${AVATARS.length} are still free — take any of them.`

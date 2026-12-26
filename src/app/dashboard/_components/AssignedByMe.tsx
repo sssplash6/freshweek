@@ -68,11 +68,11 @@ export function AssignedByMe({ items }: { items: AssignedByMeItem[] }) {
     set(list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-4">
+    <div className="panel">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm font-semibold text-ink">Assigned by you</p>
         {pendingTotal > 0 && (
-          <span className="text-[11px] font-medium text-muted-fg">
+          <span className="text-xs font-medium text-muted-fg">
             {pendingTotal} pending
           </span>
         )}
@@ -196,7 +196,7 @@ function TaskRow({ task: t }: { task: AssignedByMeItem }) {
           />
         </span>
       </div>
-      {meta && <p className="mt-0.5 text-[11px] text-muted-fg">{meta}</p>}
+      {meta && <p className="mt-0.5 text-xs text-muted-fg">{meta}</p>}
     </li>
   );
 }

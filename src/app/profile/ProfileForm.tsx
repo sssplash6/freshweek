@@ -88,12 +88,12 @@ export function ProfileForm({ defaults }: { defaults: Defaults }) {
           screen reader user to go looking. */}
       <div role="status" aria-live="polite">
         {state.error && (
-          <p className="rise-in rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+          <p className="rise-in rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">
             {state.error}
           </p>
         )}
         {state.saved && !state.error && (
-          <p className="rise-in rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          <p className="rise-in rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
             Saved.
           </p>
         )}
@@ -102,7 +102,7 @@ export function ProfileForm({ defaults }: { defaults: Defaults }) {
       <button
         type="submit"
         disabled={isPending}
-        className="mt-2 rounded-lg bg-brand px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-2 rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isPending ? "Saving…" : "Save changes"}
       </button>

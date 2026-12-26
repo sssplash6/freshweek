@@ -120,10 +120,10 @@ export default async function MeetingPage({
   const nextSeq = m.pieces.length > 0 ? m.pieces[m.pieces.length - 1].seq + 1 : 0;
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-ink">{title}</h1>
+          <h1 className="page-title">{title}</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {[
               formatDateTimeTz(m.createdAt),
@@ -217,8 +217,8 @@ export default async function MeetingPage({
       )}
 
       {transcript && m.status !== "RECORDING" && (
-        <details className="mt-8 rounded-xl border border-line bg-surface">
-          <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-ink">
+        <details className="mt-8 panel-flush">
+          <summary className="cursor-pointer select-none py-3 text-sm font-semibold text-ink">
             {uploaded ? "Uploaded notes" : "Transcript"}
             <span className="ml-2 text-xs font-normal text-muted-fg">
               {uploaded ? "as uploaded" : "as spoken, machine-made"}
@@ -227,7 +227,7 @@ export default async function MeetingPage({
                 "; speaker numbers restart every few minutes"}
             </span>
           </summary>
-          <p className="whitespace-pre-wrap border-t border-line px-4 py-3 text-sm leading-relaxed text-ink">
+          <p className="whitespace-pre-wrap border-t border-line py-3 text-sm leading-relaxed text-ink">
             {transcript}
           </p>
         </details>

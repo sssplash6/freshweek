@@ -96,10 +96,10 @@ export function EmployeeReport({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-base font-bold text-ink">{e.name}</h2>
-              <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+              <span className="shrink-0 text-xs font-semibold text-brand">
                 {dept}
               </span>
-              <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-fg">
+              <span className="shrink-0 text-xs font-semibold text-muted-fg">
                 {e.lead ? "Dep. lead" : "Member"}
               </span>
               {band && <ToneChip tone={band.tone}>{band.label}</ToneChip>}
@@ -171,7 +171,7 @@ export function EmployeeReport({
               }))}
             />
             {e.goals.best && e.goals.worst && (
-              <p className="mt-2 text-[11px] text-muted-fg">
+              <p className="mt-2 text-xs text-muted-fg">
                 {`Best ${e.goals.best.label} ${e.goals.best.percent}% · weakest ${e.goals.worst.label} ${e.goals.worst.percent}%`}
               </p>
             )}
@@ -183,7 +183,7 @@ export function EmployeeReport({
             </span>
             <div className="min-w-0 flex-1">
               <Meter percent={e.trend[0].percent} />
-              <p className="mt-1.5 text-[11px] text-muted-fg">
+              <p className="mt-1.5 text-xs text-muted-fg">
                 {`${e.trend[0].goals} goal${e.trend[0].goals === 1 ? "" : "s"} · ${
                   e.trend[0].submitted
                     ? e.trend[0].late
@@ -220,7 +220,7 @@ export function EmployeeReport({
               suffix="%"
               compact
             />
-            <dl className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3 text-[11px]">
+            <dl className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3 text-xs">
               <Row label="Finished" value={`${e.goals.done}/${e.goals.set}`} />
               <Row
                 label="Subtasks ticked"
@@ -290,7 +290,7 @@ export function EmployeeReport({
               />
             </div>
             {e.reporting.avgLeadHours != null && (
-              <p className="mt-2.5 text-[11px] text-muted-fg">
+              <p className="mt-2.5 text-xs text-muted-fg">
                 {e.reporting.avgLeadHours >= 0
                   ? `Files ${e.reporting.avgLeadHours}h before the deadline on average.`
                   : `Files ${Math.abs(e.reporting.avgLeadHours)}h after the deadline on average.`}
@@ -336,7 +336,7 @@ export function EmployeeReport({
                     <li
                       key={`${m.label}-${i}`}
                       title={`${m.label} · ${mark.label}`}
-                      className={`flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white ${
+                      className={`flex h-5 w-5 items-center justify-center rounded text-xs font-bold text-white ${
                         MARK_BG[mark.tone]
                       }`}
                     >
@@ -355,7 +355,7 @@ export function EmployeeReport({
         {e.tasks.total === 0 && e.dayTasks.total === 0 ? (
           <Empty>Nothing assigned or planned in this range.</Empty>
         ) : (
-          <dl className="flex flex-col gap-1.5 text-[11px]">
+          <dl className="flex flex-col gap-1.5 text-xs">
             <Row
               label="Tasks done"
               value={
@@ -398,7 +398,7 @@ export function EmployeeReport({
               negativeLabel="Fines"
               format={formatMoney}
             />
-            <dl className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3 text-[11px]">
+            <dl className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3 text-xs">
               <Row
                 label="Net"
                 value={`${e.money.net >= 0 ? "+" : "−"}${formatMoney(Math.abs(e.money.net))}`}
@@ -432,7 +432,7 @@ export function EmployeeReport({
             </span>
             <div className="min-w-0 flex-1">
               <Meter percent={e.months.avgPercent} />
-              <p className="mt-1.5 text-[11px] text-muted-fg">
+              <p className="mt-1.5 text-xs text-muted-fg">
                 {`${e.months.done}/${e.months.set} finished · ${e.months.tracked} month${
                   e.months.tracked === 1 ? "" : "s"
                 }`}

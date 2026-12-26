@@ -99,7 +99,7 @@ export function EditAssignedTask({ task }: { task: EditableAssignedTask }) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+            className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
             onClick={() => !isPending && close()}
             role="dialog"
             aria-modal="true"
@@ -181,7 +181,7 @@ export function EditAssignedTask({ task }: { task: EditableAssignedTask }) {
                   type="button"
                   disabled={isPending || title.trim().length === 0}
                   onClick={submit}
-                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isPending ? "Saving…" : "Save"}
                 </button>

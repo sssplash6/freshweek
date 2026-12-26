@@ -640,23 +640,23 @@ export default async function AdminPage({
           : `${weekRange} · this week's submitted goals and progress across everyone.`;
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-      <header className="mb-8 flex items-start justify-between gap-4">
+    <div className="page-wrap">
+      <header className="mb-8 flex items-start justify-between gap-4 max-md:flex-col">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-widest text-brand">
+          <div className="text-base text-muted-fg">
             Admin
           </div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Team overview</h1>
+          <h1 className="page-title">Team overview</h1>
           <p className="mt-1 text-sm text-muted-fg">{subtitle}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 max-sm:flex-wrap">
           {/* A plain link: the route answers with a PDF, not a page. */}
           <a
             href="/admin/goals-report"
             target="_blank"
             rel="noopener"
             title="Previous and new week goals for department leads, as a PDF"
-            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas hover:text-brand"
+            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas hover:text-brand"
           >
             <svg
               viewBox="0 0 24 24"
@@ -676,7 +676,7 @@ export default async function AdminPage({
           </a>
           <Link
             href="/departments"
-            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas hover:text-brand"
+            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas hover:text-brand"
           >
             <svg
               viewBox="0 0 24 24"
@@ -696,7 +696,7 @@ export default async function AdminPage({
           </Link>
           <Link
             href="/dashboard"
-            className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas hover:text-brand"
+            className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas hover:text-brand"
           >
             <svg
               viewBox="0 0 24 24"
@@ -740,25 +740,25 @@ export default async function AdminPage({
             ]}
           />
 
-          <section className="mt-8">
-            <h2 className="mb-1 px-1 text-sm font-semibold text-ink">
+          <section className="sec">
+            <div className="sec-head"><h2>
               Monday meeting
             </h2>
-            <p className="mb-3 px-1 text-xs text-muted-fg">
+            <p className="mt-1 text-sm text-muted-fg">
               {meetingLabel} · department leads only — mark who skipped. Skips
               are fined automatically ($40, then +$20 for each meeting missed
               in a row).
-            </p>
+            </p></div>
             <AttendancePanel meetingLabel={meetingLabel} roster={roster} />
             <div className="mt-3">
               <AttendanceHistory columns={historyColumns} rows={historyRows} />
             </div>
           </section>
 
-          <section className="mt-8">
-            <h2 className="mb-3 px-1 text-sm font-semibold text-ink">
+          <section className="sec">
+            <div className="sec-head"><h2>
               People ({rawUsers.length})
-            </h2>
+            </h2></div>
             <AdminUserList
               users={usersCurrentWeek}
               currentUserId={session.user.id}
@@ -766,20 +766,20 @@ export default async function AdminPage({
             />
           </section>
 
-          <section className="mt-8">
-            <h2 className="mb-1 px-1 text-sm font-semibold text-ink">
+          <section className="sec">
+            <div className="sec-head"><h2>
               Assigned goals
             </h2>
-            <p className="mb-3 px-1 text-xs text-muted-fg">
+            <p className="mt-1 text-sm text-muted-fg">
               Progress on everything assigned. To assign a new goal, use
               &ldquo;Assign a goal&rdquo; in your dashboard&rsquo;s right
               sidebar — weekly or monthly.
-            </p>
+            </p></div>
             <AssignedTasksPanel tasks={assignedTaskRows} />
           </section>
 
-          <section className="mt-10">
-            <h2 className="mb-3 px-1 text-sm font-semibold text-ink">Logs</h2>
+          <section className="sec">
+            <div className="sec-head"><h2>Logs</h2></div>
             <div className="flex flex-col gap-2">
               <CollapsibleSection title="Fines" count={recentPenalties.length}>
                 <p className="mb-3 text-xs text-muted-fg">
@@ -829,9 +829,9 @@ export default async function AdminPage({
                     {lateWeeks.map((w) => (
                       <li
                         key={w.id}
-                        className="flex items-center gap-3 rounded-xl border border-line bg-surface p-4"
+                        className="flex items-center gap-3 panel"
                       >
-                        <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600">
+                        <span className="shrink-0 text-xs font-semibold text-red-600">
                           Late
                         </span>
                         <div className="min-w-0 flex-1">
@@ -859,7 +859,7 @@ export default async function AdminPage({
                     {feedback.map((f) => (
                       <li
                         key={f.id}
-                        className="rounded-xl border border-line bg-surface p-4"
+                        className="panel"
                       >
                         <p className="whitespace-pre-wrap text-sm text-ink">
                           {f.message}
@@ -902,14 +902,14 @@ export default async function AdminPage({
               { label: "Avg completion", value: `${statsOf(usersPreviousWeek).avg}%` },
             ]}
           />
-          <section className="mt-8">
-            <h2 className="mb-1 px-1 text-sm font-semibold text-ink">
+          <section className="sec">
+            <div className="sec-head"><h2>
               People ({rawUsers.length})
             </h2>
-            <p className="mb-3 px-1 text-xs text-muted-fg">
+            <p className="mt-1 text-sm text-muted-fg">
               Last week&rsquo;s goals and how they landed. Anyone who never
               closed the week out is flagged &ldquo;Didn&rsquo;t close.&rdquo;
-            </p>
+            </p></div>
             <AdminUserList
               users={usersPreviousWeek}
               currentUserId={session.user.id}
@@ -934,10 +934,10 @@ export default async function AdminPage({
               { label: "Avg completion", value: `${statsOf(usersMonth).avg}%` },
             ]}
           />
-          <section className="mt-8">
-            <h2 className="mb-3 px-1 text-sm font-semibold text-ink">
+          <section className="sec">
+            <div className="sec-head"><h2>
               People ({rawUsers.length})
-            </h2>
+            </h2></div>
             <AdminUserList
               users={usersMonth}
               currentUserId={session.user.id}
@@ -957,7 +957,7 @@ function StatStrip({
   stats: { label: string; value: string | number }[];
 }) {
   return (
-    <section className="flex flex-wrap gap-x-10 gap-y-4 border-y border-line px-1 py-4">
+    <section className="flex flex-wrap gap-x-10 gap-y-4 border-t border-line pt-4">
       {stats.map((s) => (
         <div key={s.label}>
           <div className="text-xl font-semibold tabular-nums text-ink">

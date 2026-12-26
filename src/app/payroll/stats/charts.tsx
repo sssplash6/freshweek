@@ -87,11 +87,11 @@ function DataTable({
 }) {
   return (
     <details className="mt-2">
-      <summary className="cursor-pointer text-[11px] text-muted-fg transition hover:text-ink">
+      <summary className="cursor-pointer text-xs text-muted-fg transition hover:text-ink">
         Data table
       </summary>
       <div className="mt-1 overflow-x-auto">
-        <table className="w-full text-left text-[11px]">
+        <table className="w-full text-left text-xs">
           <thead>
             <tr>
               {head.map((h) => (
@@ -214,12 +214,12 @@ export function PairColumnChart({
 
   return (
     <div>
-      <div className="mb-1 flex flex-wrap gap-3 px-1">
+      <div className="mb-1 flex flex-wrap gap-3">
         {[
           [aLabel, aColor],
           [bLabel, bColor],
         ].map(([label, c]) => (
-          <span key={label} className="flex items-center gap-1.5 text-[11px] text-muted-fg">
+          <span key={label} className="flex items-center gap-1.5 text-xs text-muted-fg">
             <span
               className="h-2 w-2 rounded-full"
               style={{ background: c }}

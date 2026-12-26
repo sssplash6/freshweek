@@ -762,13 +762,11 @@ export default async function PayrollPanelPage({
     // takes the width its content needs. Both classes are written out because
     // Tailwind only ships classes it can see in the source.
     <main
-      className={`mx-auto w-full flex-1 px-4 py-8 ${
-        view === "sheet" ? "max-w-7xl" : "max-w-4xl"
-      }`}
+      className="page-wrap"
     >
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Payroll panel</h1>
+          <h1 className="page-title">Payroll panel</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {view === "sheet"
               ? `${label} as a register — one line per request, in the same columns as the finance team's monthly tab. `
@@ -789,7 +787,7 @@ export default async function PayrollPanelPage({
           of the two it is, or a panel with every verb missing reads as broken
           rather than as closed. */}
       {!payrollOpen && (
-        <div className="mb-5 rounded-xl border border-line bg-surface p-4">
+        <div className="mb-5 panel">
           <p className="text-sm font-semibold text-ink">
             Payroll is closed — this is the record
           </p>
@@ -803,7 +801,7 @@ export default async function PayrollPanelPage({
       )}
 
       {carryOver.length > 0 && (
-        <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted-fg">
+        <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-fg">
           <span>Also awaiting payment in</span>
           {carryOver.map((x) => (
             <Link
@@ -862,7 +860,7 @@ export default async function PayrollPanelPage({
           <PanelSummary stats={stats} />
 
           {sheetRows.length === 0 ? (
-            <div className="rounded-xl border border-line bg-surface px-4 py-8 text-center">
+            <div className="panel text-center">
               <p className="text-sm font-semibold text-ink">
                 Nothing to register
               </p>
@@ -879,7 +877,7 @@ export default async function PayrollPanelPage({
           )}
 
           {expiredCount > 0 && (
-            <p className="mt-3 px-1 text-xs text-muted-fg">
+            <p className="mt-3 text-xs text-muted-fg">
               {`${expiredCount} expired ${expiredCount === 1 ? "filing is" : "filings are"} not listed — an expired request is never paid, it rolls into the next month's cycle.`}
             </p>
           )}
@@ -887,7 +885,7 @@ export default async function PayrollPanelPage({
       ) : (
         <>
           {items.length === 0 ? (
-            <div className="rounded-xl border border-line bg-surface px-4 py-8 text-center">
+            <div className="panel text-center">
               <p className="text-sm font-semibold text-ink">Nothing filed yet</p>
               <p className="mt-1 text-xs text-muted-fg">
                 {label} requests land here the moment someone files.

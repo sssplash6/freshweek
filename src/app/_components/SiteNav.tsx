@@ -91,12 +91,12 @@ export function SiteNav({ user }: { user: NavUser | null }) {
           className="mt-3 flex min-h-0 w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto py-0.5 [scrollbar-width:none]"
         >
           {links.map((l) => (
-            <NavItem key={l.href} link={l} active={isActive(l.href)} className="min-h-13 w-21" />
+            <NavItem key={l.href} link={l} active={isActive(l.href)} className="min-h-13 w-22" />
           ))}
         </nav>
         <AccountMenuButton
           account={user}
-          className="mt-2 w-21 flex-col gap-0.5 py-1.5 text-center text-xs"
+          className="mt-2 w-22 flex-col gap-0.5 py-1.5 text-center text-[0.75rem]"
         />
       </aside>
 
@@ -163,7 +163,7 @@ export function SiteNav({ user }: { user: NavUser | null }) {
 }
 
 const ITEM =
-  "flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-center text-xs leading-4 transition";
+  "flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-center text-[0.75rem] leading-4 tracking-tight whitespace-nowrap transition";
 const ACTIVE = "bg-[color-mix(in_srgb,var(--c)_14%,var(--color-page))] font-medium text-ink";
 const IDLE = "text-muted-fg hover:bg-canvas hover:text-ink";
 

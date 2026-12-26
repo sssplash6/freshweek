@@ -65,12 +65,12 @@ export default async function ProfilePage() {
   const joinable = departments.filter((d) => !mine.has(d.id));
 
   return (
-    <main className="flex flex-1 justify-center bg-canvas px-6 py-10">
+    <main className="page-wrap">
       <div className="w-full max-w-lg">
         <BackLink href="/dashboard" label="My dashboard" />
 
-        <div className="mt-4 rounded-2xl border border-line bg-surface p-8 shadow-sm">
-          <h1 className="mt-1 text-2xl font-bold text-ink">Your profile</h1>
+        <div className="mt-6">
+          <h1 className="page-title">Your profile</h1>
           <p className="mt-2 text-sm text-muted-fg">
             Update your details. Socials appear on{" "}
             <Link href="/team" className="font-medium text-brand hover:underline">

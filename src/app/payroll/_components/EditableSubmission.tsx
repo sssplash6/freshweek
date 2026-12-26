@@ -56,7 +56,7 @@ export function EditableSubmission({
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="shrink-0 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-brand transition hover:bg-canvas"
+          className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-brand transition hover:bg-canvas"
         >
           Edit request
         </button>

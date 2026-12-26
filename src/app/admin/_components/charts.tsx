@@ -126,7 +126,7 @@ export function ScoreDial({
         <span className="text-xl font-semibold leading-none text-ink">
           {score ?? "—"}
         </span>
-        <span className="mt-0.5 text-[9px] uppercase tracking-wide text-muted-fg">
+        <span className="mt-0.5 text-xs text-muted-fg">
           score
         </span>
       </span>
@@ -184,7 +184,7 @@ export function TrendColumns({
                 style={{ height: `${Math.max((p.percent / max) * 100, 2)}%` }}
               />
               {(isPeak || isLast) && p.percent > 0 && (
-                <span className="absolute inset-x-0 -top-0.5 text-center text-[9px] font-semibold tabular-nums text-muted-fg">
+                <span className="absolute inset-x-0 -top-0.5 text-center text-xs font-semibold tabular-nums text-muted-fg">
                   {p.percent}
                 </span>
               )}
@@ -196,7 +196,7 @@ export function TrendColumns({
         {points.map((p, i) => (
           <span
             key={`${p.label}-label-${i}`}
-            className="min-w-0 flex-1 truncate text-center text-[9px] text-muted-fg"
+            className="min-w-0 flex-1 truncate text-center text-xs text-muted-fg"
           >
             {/* Only the ends are labelled when the series is dense. */}
             {points.length <= 6 || i === 0 || i === points.length - 1
@@ -244,7 +244,7 @@ export function StackedBar({
         {shown.map((s) => (
           <li
             key={s.label}
-            className="flex items-center gap-1.5 text-[11px] text-muted-fg"
+            className="flex items-center gap-1.5 text-xs text-muted-fg"
           >
             <Swatch tone={s.tone} />
             <span>{s.label}</span>
@@ -339,7 +339,7 @@ export function DivergingPair({
     <ul className="flex flex-col gap-2">
       {rows.map((r) => (
         <li key={r.label} className="flex items-center gap-2">
-          <span className="w-16 shrink-0 text-[11px] text-muted-fg">
+          <span className="w-16 shrink-0 text-xs text-muted-fg">
             {r.label}
           </span>
           <span className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-line">

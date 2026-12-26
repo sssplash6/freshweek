@@ -68,23 +68,23 @@ export function SubmissionView({
   const mathRows = payrollMathRows(view);
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+    <section className="panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ink">{heading}</h2>
+        <h2 className="sec-title">{heading}</h2>
         <span
-          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${PAYROLL_STATUS_BADGE[view.status]}`}
+          className={`shrink-0 text-xs font-semibold ${PAYROLL_STATUS_BADGE[view.status]}`}
         >
           {view.statusLabel ?? PAYROLL_STATUS_LABEL[view.status]}
         </span>
       </div>
 
       {view.banner && (
-        <div className={`mt-3 rounded-lg border p-3 text-sm ${view.banner.tone}`}>
+        <div className={`mt-3 rounded-xl px-4 py-3 text-sm ${view.banner.tone}`}>
           {view.banner.text}
         </div>
       )}
 
-      <div className="mt-4 rounded-lg border border-line bg-canvas/60 p-3">
+      <div className="mt-4 border-t border-line pt-3">
         <dl className="flex flex-col gap-1">
           {mathRows.map((r) => (
             <div key={r.label} className="flex items-center justify-between text-sm">
@@ -130,7 +130,7 @@ export function SubmissionView({
       </div>
 
       {view.expenses.length > 0 && (
-        <div className="mt-4 rounded-lg border border-line p-3">
+        <div className="mt-4 border-t border-line pt-3">
           <h4 className="text-xs font-semibold text-ink">Expenses</h4>
           <ul className="mt-2 flex flex-col">
             {view.expenses.map((e) => (
@@ -187,14 +187,14 @@ export function SubmissionView({
           href={`/payroll/submissions/${view.id}/pdf`}
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand shadow-sm transition hover:bg-canvas"
+          className="shrink-0 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand transition hover:bg-canvas"
         >
           Invoice PDF ↗
         </a>
       </div>
 
       <div className="mt-4 border-t border-line pt-3">
-        <h4 className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <h4 className="text-xs font-semibold text-muted-fg">
           History
         </h4>
         <ul className="mt-2 flex flex-col gap-1.5">

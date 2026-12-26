@@ -58,7 +58,7 @@ export function FineArchive({
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-surface">
+    <div className="panel-flush">
       <ul>
         {rows.map((r) => {
           const open = openId === r.id;
@@ -69,8 +69,8 @@ export function FineArchive({
                   type="button"
                   onClick={() => setOpenId(open ? null : r.id)}
                   aria-expanded={open}
-                  className={`flex w-full items-center gap-3 border-b border-line px-4 py-2.5 text-left transition hover:bg-canvas/60 ${
-                    open ? "bg-canvas/60" : ""
+                  className={`flex w-full items-center gap-3 border-b border-line py-2.5 text-left transition hover:row-wash ${
+                    open ? "row-wash" : ""
                   }`}
                 >
                   <span
@@ -117,7 +117,7 @@ export function FineArchive({
               </li>
               {open && (
                 <li className="border-b border-line">
-                  <ul className="rise-in flex flex-col px-4 pb-3 pt-1">
+                  <ul className="rise-in flex flex-col pb-3 pt-1">
                     {r.receipts.map((receipt) => (
                       <ReceiptLines
                         key={receipt.batchId}
@@ -154,18 +154,18 @@ function ReceiptLines({
   return (
     <li className="border-t border-line py-2 first:border-t-0">
       <div className="flex items-center gap-3">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-50 text-[10px] text-green-700">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-50 text-xs text-green-700">
           ✓
         </span>
         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink">
           {formatMoney(receipt.amount)} deducted
           {receipt.viaPayroll && (
-            <span className="ml-1.5 rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink">
+            <span className="ml-1.5 text-xs font-semibold text-accent-ink">
               via payroll
             </span>
           )}
         </span>
-        <span className="shrink-0 text-[11px] text-muted-fg">
+        <span className="shrink-0 text-xs text-muted-fg">
           {receipt.dateLabel}
         </span>
         {/* Payroll deductions are half of a processed pay request — undoing
@@ -175,13 +175,13 @@ function ReceiptLines({
           !receipt.viaPayroll &&
           (confirming ? (
             <span className="flex shrink-0 items-center gap-1.5">
-              <span className="text-[11px] text-muted-fg">
+              <span className="text-xs text-muted-fg">
                 {`Reopen ${fineCount === 1 ? "1 fine" : `${fineCount} fines`}?`}
               </span>
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
-                className="rounded-lg border border-line px-2 py-0.5 text-[11px] font-semibold text-muted-fg transition hover:bg-line"
+                className="rounded-lg border border-line px-2 py-0.5 text-xs font-semibold text-muted-fg transition hover:bg-line"
               >
                 Cancel
               </button>
@@ -192,7 +192,7 @@ function ReceiptLines({
                   setConfirming(false);
                   startTransition(() => void undoSettlement(receipt.batchId));
                 }}
-                className="rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+                className="rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
               >
                 {`Undo ${formatMoney(receipt.amount)}`}
               </button>
@@ -203,7 +203,7 @@ function ReceiptLines({
               disabled={isPending}
               onClick={() => setConfirming(true)}
               title="Undo this settlement — the fines it paid go back to outstanding"
-              className="shrink-0 rounded-lg border border-line px-2 py-0.5 text-[11px] font-semibold text-muted-fg transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+              className="shrink-0 rounded-lg border border-line px-2 py-0.5 text-xs font-semibold text-muted-fg transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
             >
               Undo
             </button>
@@ -215,7 +215,7 @@ function ReceiptLines({
           return (
             <li
               key={l.id}
-              className="flex items-baseline gap-2 py-0.5 text-[11px]"
+              className="flex items-baseline gap-2 py-0.5 text-xs"
             >
               <span
                 className={`h-1.5 w-1.5 shrink-0 translate-y-px rounded-full ${reason.dot}`}

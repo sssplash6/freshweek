@@ -43,7 +43,7 @@ export function LinkForm({
               setMessage(res.ok ? { ok: true, text: "Saved." } : { ok: false, text: res.error });
             })
           }
-          className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
         >
           Link
         </button>

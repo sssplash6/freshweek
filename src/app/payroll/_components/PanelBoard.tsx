@@ -444,17 +444,17 @@ export function PanelBoard({
 
         {sources.length > 0 && (
           <div className="mb-3">
-            <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
+            <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
               <h3 className="text-xs font-semibold text-ink">By payment source</h3>
-              {sourceNote && <p className="text-[11px] text-muted-fg">{sourceNote}</p>}
+              {sourceNote && <p className="text-xs text-muted-fg">{sourceNote}</p>}
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-8 sm:grid-cols-3 lg:grid-cols-4">
               {sources.map((s) => (
                 <div
                   key={s.method}
-                  className="rounded-xl border border-line bg-surface px-3 py-2"
+                  className="panel"
                 >
-                  <span className="block truncate text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+                  <span className="block truncate text-xs font-semibold text-muted-fg">
                     {PAYROLL_METHOD_LABEL[s.method]}
                   </span>
                   <span className="mt-0.5 block text-sm font-bold tabular-nums text-ink">
@@ -471,7 +471,7 @@ export function PanelBoard({
                       style={{ width: `${Math.round((s.total / sourceMax) * 100)}%` }}
                     />
                   </span>
-                  <span className="mt-1 block text-[11px] text-muted-fg">
+                  <span className="mt-1 block text-xs text-muted-fg">
                     {s.count} {s.count === 1 ? "request" : "requests"}
                   </span>
                 </div>
@@ -480,7 +480,7 @@ export function PanelBoard({
           </div>
         )}
 
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="text-xs text-muted-fg">
             Showing{" "}
             <span className="font-semibold text-ink">
@@ -494,21 +494,21 @@ export function PanelBoard({
         </div>
 
         {visible.length === 0 ? (
-          <div className="rounded-xl border border-line bg-surface px-4 py-8 text-center">
+          <div className="panel text-center">
             <p className="text-sm font-semibold text-ink">Nothing here</p>
             <p className="mt-1 text-xs text-muted-fg">{emptyHint}</p>
             {narrowed && (
               <button
                 type="button"
                 onClick={clearFilters}
-                className="mt-3 rounded-lg border border-line px-3.5 py-2 text-xs font-semibold text-brand transition hover:bg-canvas"
+                className="mt-3 rounded-full border border-line px-3.5 py-2 text-xs font-semibold text-brand transition hover:bg-canvas"
               >
                 Clear filters
               </button>
             )}
           </div>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col">
             {visible.map((r) => (
               <Fragment key={r.item.id}>{r.item.node}</Fragment>
             ))}
@@ -518,18 +518,18 @@ export function PanelBoard({
         {/* Kept next to the "Not filed" figure it belongs to, so the two
             always agree about which department is being looked at. */}
         {summary && summary.listUnfiled && unfiled.length > 0 && (
-          <section className="mt-8">
-            <h2 className="mb-1 px-1 text-sm font-semibold text-ink">
+          <section className="sec">
+            <div className="sec-head"><h2>
               Did not file
             </h2>
-            <p className="mb-3 px-1 text-xs text-muted-fg">
+            <p className="mt-1 text-sm text-muted-fg">
               {summary.unfiledNote}
-            </p>
-            <ul className="flex flex-col gap-1.5">
+            </p></div>
+            <ul className="flex flex-col">
               {unfiled.map((e) => (
                 <li
                   key={e.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm"
+                  className="flex items-center justify-between gap-3 panel text-sm"
                 >
                   <span className="min-w-0 truncate text-ink">{e.name}</span>
                   <span className="shrink-0 text-xs text-muted-fg">

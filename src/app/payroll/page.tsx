@@ -478,10 +478,10 @@ export default async function PayrollPage() {
     ) : undefined;
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Payroll</h1>
+          <h1 className="page-title">Payroll</h1>
           <p className="mt-1 text-sm text-muted-fg">
             One pay request per calendar month — your bonuses and fines are
             pulled in automatically, you add salary and expenses.
@@ -509,20 +509,20 @@ export default async function PayrollPage() {
         <div className="-mt-2 mb-5 flex flex-wrap gap-2">
           <Link
             href="/payroll/panel"
-            className="whitespace-nowrap rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand shadow-sm transition hover:bg-canvas"
+            className="whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand transition hover:bg-canvas"
           >
             Payroll panel
           </Link>
           <Link
             href="/payroll/stats"
-            className="whitespace-nowrap rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand shadow-sm transition hover:bg-canvas"
+            className="whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand transition hover:bg-canvas"
           >
             Stats
           </Link>
           {freshlogConfigured() && (
             <Link
               href="/payroll/hours"
-              className="whitespace-nowrap rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand shadow-sm transition hover:bg-canvas"
+              className="whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand transition hover:bg-canvas"
             >
               Freshlog hours
             </Link>
@@ -534,7 +534,7 @@ export default async function PayrollPage() {
           it reads as the window having failed — and say that it ends when
           someone decides, since there is no date to plan around. */}
       {heldOpen && (
-        <div className="mb-5 rounded-xl border border-line bg-surface p-4">
+        <div className="mb-5 panel">
           <p className="text-sm font-semibold text-ink">
             {`${label} is being held open`}
           </p>
@@ -548,7 +548,7 @@ export default async function PayrollPage() {
           this account is on the restricted-rollout allowlist. Announce it —
           otherwise filing mid-month looks like the window is broken. */}
       {windowBypassed && (
-        <div className="mb-5 rounded-xl border border-line bg-surface p-4">
+        <div className="mb-5 panel">
           <p className="text-sm font-semibold text-ink">
             Filing is open to you early
           </p>
@@ -562,7 +562,7 @@ export default async function PayrollPage() {
           given none (resubmitWindowFor), and the form is what the person needs
           most in exactly that case. */}
       {hoursBlocked && (canResubmit || canEdit || (canFileFresh && !blocking)) && (
-        <section className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+        <section className="mb-5 rounded-xl bg-amber-50 p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-amber-800">
             {`Your ${label} request can't be filed right now`}
           </h2>
@@ -611,7 +611,7 @@ export default async function PayrollPage() {
       {/* The one place a month takes a second request. Say why it is here,
           and what goes in it, before the form. */}
       {canFileFresh && nextRequest && (
-        <section className="mt-5 mb-5 rounded-xl border border-line bg-surface p-4">
+        <section className="mt-5 mb-5 panel">
           <p className="text-sm font-semibold text-ink">
             {`You can file a ${nextRequest} ${label} request`}
           </p>
@@ -652,11 +652,11 @@ export default async function PayrollPage() {
       )}
 
       {canFileFresh && blocking && (
-        <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
-          <h2 className="text-sm font-semibold text-ink">
+        <section className="sec">
+          <div className="sec-head"><h2>
             {label} filing is waiting on your last request
           </h2>
-          <p className="mt-2 text-sm text-muted-fg">
+          <p className="mt-1 text-sm text-muted-fg">
             Your {payrollMonthName(blocking.period.month)} pay request is still
             in review (
             <span className="font-medium text-ink">
@@ -664,7 +664,7 @@ export default async function PayrollPage() {
             </span>
             ). Filing for {label} unlocks the moment it&rsquo;s processed —
             otherwise the same bonuses and fines would land in two invoices.
-          </p>
+          </p></div>
         </section>
       )}
 
@@ -683,39 +683,39 @@ export default async function PayrollPage() {
       )}
 
       {!current && filingWindow === "BEFORE" && (
-        <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
-          <h2 className="text-sm font-semibold text-ink">
+        <section className="sec">
+          <div className="sec-head"><h2>
             {label} filing opens {formatTashkent(period.filingOpensAt)}
           </h2>
-          <p className="mt-2 text-sm text-muted-fg">
+          <p className="mt-1 text-sm text-muted-fg">
             {`The window is the last three days of ${payrollMonthName(period.month)} plus the 1st of ${nextMonthName} — open until ${formatTashkent(period.filingClosesAt)}. Your request snapshots the whole month's bonuses and fines, so it's filed once the month is nearly over. You'll get a reminder the morning it opens.`}
-          </p>
+          </p></div>
         </section>
       )}
 
       {!current && filingWindow === "CLOSED" && (
-        <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
-          <h2 className="text-sm font-semibold text-ink">
+        <section className="sec">
+          <div className="sec-head"><h2>
             {label} filing has closed
           </h2>
-          <p className="mt-2 text-sm text-muted-fg">
+          <p className="mt-1 text-sm text-muted-fg">
             Filing closed {formatTashkent(period.filingClosesAt)}. No penalty —
             you&rsquo;ll simply file in next month&rsquo;s cycle, and anything
             unpaid (bonuses, fines) rolls into that snapshot automatically.
-          </p>
+          </p></div>
         </section>
       )}
 
       {history.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 px-1 text-sm font-semibold text-ink">
+        <section className="sec">
+          <div className="sec-head"><h2>
             Past requests
-          </h2>
-          <ul className="flex flex-col gap-2">
+          </h2></div>
+          <ul className="flex flex-col">
             {history.map((h) => (
               <li
                 key={h.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3 first:border-t-0 first:pt-0"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="text-sm font-medium text-ink">
@@ -725,7 +725,7 @@ export default async function PayrollPage() {
                       ` · ${requestName(h.filing)} request`}
                   </span>
                   <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${PAYROLL_STATUS_BADGE[h.status]}`}
+                    className={`shrink-0 text-xs font-semibold ${PAYROLL_STATUS_BADGE[h.status]}`}
                   >
                     {PAYROLL_STATUS_LABEL[h.status]}
                   </span>
@@ -738,7 +738,7 @@ export default async function PayrollPage() {
                     href={`/payroll/submissions/${h.id}/pdf`}
                     target="_blank"
                     rel="noreferrer"
-                    className="whitespace-nowrap rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-canvas"
+                    className="whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-canvas"
                   >
                     PDF ↗
                   </a>

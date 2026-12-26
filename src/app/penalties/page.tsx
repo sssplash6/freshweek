@@ -34,7 +34,7 @@ const POLICY: {
     scope: "Only department leaders",
     edge: "border-t-red-400",
     heading: "text-red-700",
-    chip: "bg-red-50 text-red-700",
+    chip: "text-red-700",
     rows: [
       { label: "1st absence", amount: "$40" },
       { label: "2nd absence in a row", amount: "$60" },
@@ -48,7 +48,7 @@ const POLICY: {
     scope: "Only department leaders",
     edge: "border-t-orange-400",
     heading: "text-orange-700",
-    chip: "bg-orange-50 text-orange-700",
+    chip: "text-orange-700",
     rows: [
       { label: "Up to 10 minutes", amount: "$20" },
       { label: "10 to 20 minutes", amount: "$30" },
@@ -61,7 +61,7 @@ const POLICY: {
     scope: "Only department leaders",
     edge: "border-t-brand",
     heading: "text-brand",
-    chip: "bg-brand-soft text-brand",
+    chip: "text-brand",
     rows: [
       { label: "Late submission", amount: "$20" },
       { label: "Non-submission", amount: "$40" },
@@ -73,7 +73,7 @@ const POLICY: {
     scope: "All team members",
     edge: "border-t-violet-400",
     heading: "text-violet-700",
-    chip: "bg-violet-50 text-violet-700",
+    chip: "text-violet-700",
     rows: [
       { label: "No response within 2 business days (Mon–Fri)", amount: "$10" },
     ],
@@ -267,10 +267,10 @@ export default async function PenaltiesPage() {
     });
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+    <div className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Penalties</h1>
+          <h1 className="page-title">Penalties</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {viewerIsAdmin
               ? "The penalty policy, everyone’s current fines, and a direct line to report a colleague."
@@ -287,7 +287,7 @@ export default async function PenaltiesPage() {
       <div className="mt-2 flex justify-end">
         <Link
           href="/penalties/reports"
-          className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink"
+          className="rounded-full border border-line px-3 py-1.5 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink"
         >
           {viewerIsAdmin
             ? `Reports filed${reportCount > 0 ? ` · ${reportCount} open` : ""}`
@@ -295,19 +295,19 @@ export default async function PenaltiesPage() {
         </Link>
       </div>
 
-      <section className="mt-8">
-        <h2 className="mb-3 px-1 text-sm font-semibold text-ink">
+      <section className="sec">
+        <div className="sec-head"><h2>
           Penalty policy
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+        </h2></div>
+        <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
           {POLICY.map((p) => (
             <div
               key={p.title}
-              className={`rounded-xl border border-line border-t-2 bg-surface p-4 ${p.edge}`}
+              className={`border-t-2 pt-3 ${p.edge}`}
             >
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className={`text-sm font-bold ${p.heading}`}>{p.title}</h3>
-                <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-fg">
+                <span className="shrink-0 text-xs font-semibold text-muted-fg">
                   {p.scope}
                 </span>
               </div>
@@ -325,7 +325,7 @@ export default async function PenaltiesPage() {
                       {r.label}
                     </span>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${p.chip}`}
+                      className={`shrink-0 text-xs font-semibold tabular-nums ${p.chip}`}
                     >
                       {r.amount}
                     </span>
@@ -340,32 +340,32 @@ export default async function PenaltiesPage() {
             </div>
           ))}
         </div>
-        <p className="mt-3 px-1 text-xs text-muted-fg">
+        <p className="mt-3 text-xs text-muted-fg">
           Exceptions apply for legitimate excuses — illness, bereavement, a
           genuine emergency.
         </p>
       </section>
 
       {viewerIsAdmin && (grandOutstanding > 0 || grandPaid > 0) && (
-        <section className="mt-8">
-          <h2 className="mb-3 px-1 text-sm font-semibold text-ink">
+        <section className="sec">
+          <div className="sec-head"><h2>
             Where the team stands
-          </h2>
+          </h2></div>
           <LedgerBar settled={grandPaid} outstanding={grandOutstanding} />
         </section>
       )}
 
       {viewerIsAdmin && (
-        <section className="mt-8">
-          <h2 className="mb-1 px-1 text-sm font-semibold text-ink">
+        <section className="sec">
+          <div className="sec-head"><h2>
             Active fines
           </h2>
-          <p className="mb-3 px-1 text-xs text-muted-fg">
+          <p className="mt-1 text-sm text-muted-fg">
             Outstanding fines by reason — what each person still owes. Tap a
             person to see each fine. Settle any amount once it&rsquo;s been cut
             from their salary: it clears their oldest fines first, and whatever
             it doesn&rsquo;t cover stays here as a part-paid balance.
-          </p>
+          </p></div>
           {rows.length > 0 ? (
             <PenaltyMatrix
               rows={rows}
@@ -373,7 +373,7 @@ export default async function PenaltiesPage() {
               viewerIsAdmin={viewerIsAdmin}
             />
           ) : (
-            <div className="rounded-xl border border-line bg-surface px-4 py-8 text-center">
+            <div className="panel text-center">
               <p className="text-sm font-semibold text-green-700">
                 No outstanding fines 🎉
               </p>
@@ -386,15 +386,15 @@ export default async function PenaltiesPage() {
       )}
 
       {viewerIsAdmin && archiveRows.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-1 px-1 text-sm font-semibold text-ink">
+        <section className="sec">
+          <div className="sec-head"><h2>
             Settled
           </h2>
-          <p className="mb-3 px-1 text-xs text-muted-fg">
+          <p className="mt-1 text-sm text-muted-fg">
             Every settlement recorded — cut from a salary and put against their
             fines. {formatMoney(grandPaid)} paid to date. Tap a person for the
             receipts; undo one and the fines it paid go back to outstanding.
-          </p>
+          </p></div>
           <FineArchive rows={archiveRows} viewerIsAdmin={viewerIsAdmin} />
         </section>
       )}

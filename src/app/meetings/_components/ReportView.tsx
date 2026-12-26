@@ -85,7 +85,7 @@ export function ReportView({
 
   if (editing) {
     return (
-      <div className="space-y-4 rounded-xl border border-line bg-surface p-5">
+      <div className="space-y-4 panel">
         <Field label="Title">
           <input
             value={draft.title}
@@ -137,7 +137,7 @@ export function ReportView({
             type="button"
             onClick={save}
             disabled={pending}
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
           >
             {pending ? "Saving..." : "Save notes"}
           </button>
@@ -163,7 +163,7 @@ export function ReportView({
                   }),
               )
             }
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             {sentAtLabel ? "Send again" : "Send to attendees"}
           </button>
@@ -174,7 +174,7 @@ export function ReportView({
               setDraft(toDraft(title, report));
               setEditing(true);
             }}
-            className="rounded-lg border border-line px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
+            className="rounded-full border border-line px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
           >
             Edit notes
           </button>
@@ -280,7 +280,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-fg">{children}</h2>
+    <h2 className="mb-2 text-sm font-semibold text-muted-fg">{children}</h2>
   );
 }
 
@@ -317,7 +317,7 @@ export function ConfirmPair({
         type="button"
         onClick={onGo}
         className={`rounded-lg px-3 py-1.5 text-xs font-semibold text-white ${
-          danger ? "bg-red-600 hover:bg-red-700" : "bg-brand hover:bg-brand-dark"
+          danger ? "bg-danger hover:bg-danger-dark" : "bg-brand hover:bg-brand-dark"
         }`}
       >
         {go}

@@ -168,7 +168,7 @@ export function PostForm({
         </Field>
       </div>
       <fieldset className="min-w-0">
-        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <legend className="mb-1 text-xs font-semibold text-muted-fg">
           Channels
         </legend>
         <div className="flex flex-wrap gap-1.5">
@@ -340,7 +340,7 @@ export function PostItem({
               post.platforms.map((p) => (
                 <span
                   key={p}
-                  className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink"
+                  className="text-xs font-medium text-ink"
                 >
                   {POST_PLATFORM_LABEL[p]}
                 </span>
@@ -390,7 +390,7 @@ export function PostItem({
             </div>
           )}
           {post.publishedLabel && (
-            <p className="mt-1 text-[11px] text-muted-fg">{post.publishedLabel}</p>
+            <p className="mt-1 text-xs text-muted-fg">{post.publishedLabel}</p>
           )}
           {!out && mode === "view" && (
             <button
@@ -451,7 +451,7 @@ export function PostItem({
       </div>
 
       {mode === "edit" && (
-        <div className="mt-3 rounded-lg border border-line bg-canvas p-3">
+        <div className="mt-3 rounded-xl bg-canvas p-4">
           <PostForm
             shootOptions={shootOptions}
             initial={post}
@@ -530,7 +530,7 @@ export function PostsPanel({
       </PanelHeader>
 
       {composing && (
-        <div className="mb-4 rounded-xl border border-line bg-surface p-4 shadow-sm">
+        <div className="mb-4 panel">
           <PostForm
             shootOptions={shootOptions}
             defaultDate={todayYmd}

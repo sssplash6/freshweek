@@ -188,7 +188,7 @@ export function StartNewWeekButton({
 
   return (
     <div
-      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
       onClick={() => !isPending && close()}
       role="dialog"
       aria-modal="true"
@@ -211,7 +211,7 @@ export function StartNewWeekButton({
           </p>
           <div className="mt-3 flex items-end gap-3">
             <label className="flex-1">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-fg">
+              <span className="text-xs font-semibold text-muted-fg">
                 Start
               </span>
               <input
@@ -224,7 +224,7 @@ export function StartNewWeekButton({
             </label>
             <span className="pb-2.5 text-muted-fg">→</span>
             <div className="flex-1">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-fg">
+              <span className="text-xs font-semibold text-muted-fg">
                 End (preset)
               </span>
               <div className="mt-1 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-muted-fg">

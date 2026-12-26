@@ -5,11 +5,13 @@
 /* ro: inside a read-only view (an element carrying data-readonly). */
 @custom-variant ro (&:where([data-readonly], [data-readonly] *));
 
-/* Brand palette — minimal: blue for chrome/actions, orange for progress, grey neutrals. */
+/* Brand palette: blue for actions, orange for progress, grey neutrals, on a
+   plain white page. */
 @theme {
-  --color-canvas: #f4f5f6; /* page background */
-  --color-surface: #ffffff; /* cards */
-  --color-line: #e5e6e8; /* borders / tracks */
+  --color-page: #ffffff; /* the page itself */
+  --color-canvas: #f3f5f8; /* pale tint on it: hovers, wells, table footers */
+  --color-surface: #ffffff; /* what floats or takes typing: menus, pop-ups, fields */
+  --color-line: #e3e6eb; /* hairlines / tracks */
 
   --color-brand: #124b84; /* deep blue */
   --color-brand-dark: #0e3c6a; /* hover */
@@ -24,8 +26,15 @@
   --color-accent-ink: #b45309;
   --color-accent-ink-dark: #8f4208; /* hover for accent-ink buttons */
 
-  --color-ink: #1a2733; /* primary text */
-  --color-muted-fg: #6b7480; /* secondary text */
+  /* Solid red behind white words (delete, unread counts). Apart from
+     Tailwind's reds because dark mode brightens those for text. */
+  --color-danger: #dc2f3c;
+  --color-danger-dark: #b91c2b; /* hover */
+
+  --color-scrim: rgb(26 31 41 / 0.32); /* behind a pop-up */
+
+  --color-ink: #1a1f29; /* primary text */
+  --color-muted-fg: #5c6574; /* secondary text */
 
   /* Chart status marks — good / warning / bad, plus a de-emphasis grey for
      "doesn't count" slots (excused, no data). Deliberately NOT the brand or
@@ -65,10 +74,14 @@
   --color-guide-olive-ink: #45700d;
   --color-guide-olive-soft: #eef4e3;
 
-  /* The page itself. Canvas is the pale tint on top of it: hovers, count
-     pills, table footers. */
-  --color-page: #ffffff;
   --color-logo: #124b84; /* the shield and the name beside it */
+
+  /* The two sizes most of the app is set in, a step up from Tailwind's 12 and
+     14, so nothing on a page is smaller than 13. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.1875rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4375rem;
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -122,24 +135,38 @@ body:has([data-sitenav]) {
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --color-canvas: #0d1219; /* page background */
-  --color-surface: #161d26; /* cards, dropdowns */
-  --color-line: #29323d; /* borders / tracks */
+  /* Neutral charcoal, no blue in it, so the colours on it stay bright. */
+  --color-page: #1e1e20;
+  --color-canvas: #2b2b2e;
+  --color-surface: #28282b;
+  --color-line: #3a3a3e;
+  --color-logo: #f4f4f6;
+  --color-scrim: rgb(0 0 0 / 0.55);
 
-  /* Brightened so white button labels stay legible on `bg-brand` and `text-brand`
-     links stay legible on the dark surface — one token serving both, as in light. */
-  --color-brand: #3d84c9;
-  --color-brand-dark: #5197d6; /* hover — lighter than brand in dark */
-  --color-brand-soft: #17293d; /* deep-blue tint background */
+  --color-sym-blue: #2e88ff;
+  --color-sym-orange: #ff9516;
+  --color-sym-pink: #ff6aae;
+  --color-sym-teal: #14b4b7;
+  --color-sym-red: #ff4a67;
+  --color-sym-green: #28c26b;
+  --color-sym-violet: #9a6ff5;
+  --color-sym-yellow: #ffc42e;
+  --color-sym-grey: #adadb3;
+
+  /* Bright enough to read as text on the charcoal. Behind white words it would
+     be too light, so solid fills step back down: see .bg-brand below. */
+  --color-brand: #5a9fe4;
+  --color-brand-dark: #78b3ee; /* hover: lighter than brand in dark */
+  --color-brand-soft: #24374b; /* deep-blue tint background */
 
   --color-accent: #f79a2e; /* progress bars / ring */
   --color-accent-dark: #ffb057; /* hover — lighter than accent in dark */
-  --color-accent-soft: #33240f; /* deep-warm tint background */
-  --color-accent-ink: #e0912f; /* orange text, readable on dark */
-  --color-accent-ink-dark: #f0a44e; /* hover for accent-ink */
+  --color-accent-soft: #443a22; /* deep-warm tint background */
+  --color-accent-ink: #ffa63d; /* orange text, readable on dark */
+  --color-accent-ink-dark: #ffbb69; /* hover for accent-ink */
 
-  --color-ink: #e7ebf0; /* primary text */
-  --color-muted-fg: #98a2b0; /* secondary text */
+  --color-ink: #ececee; /* primary text */
+  --color-muted-fg: #adadb3; /* secondary text */
 
   /* Guide accents, re-stepped for the dark surface: the ink lightened to stay
      readable on #161d26, the wash a deep version of the same hue so banners keep
@@ -165,14 +192,59 @@ body:has([data-sitenav]) {
   --color-chart-mute: #8595a8;
   --color-chart-flow: #c97a10; /* payroll orange, inside the dark L band */
 
+  /* The pages also use Tailwind's own red, green, amber, orange and violet for
+     states. Their dark shades were unreadable and their washes glared on a dark
+     page, so here the washes go deep and the inks go bright. */
+  --color-red-50: #45262c;
+  --color-red-100: #57303a;
+  --color-red-200: #6d3b45;
+  --color-red-300: #8a4a57;
+  --color-red-600: #ff7085;
+  --color-red-700: #ff8092;
+  --color-red-800: #ffa3b0;
+  --color-green-50: #1f3a2b;
+  --color-green-100: #274a36;
+  --color-green-200: #336146;
+  --color-green-700: #4fd28a;
+  --color-green-800: #7ee0a9;
+  --color-amber-50: #40361f;
+  --color-amber-100: #524424;
+  --color-amber-200: #6b592e;
+  --color-amber-300: #7d6834;
+  --color-amber-700: #ffcb66;
+  --color-amber-800: #ffd685;
+  --color-amber-950: #ececee;
+  --color-orange-50: #44321f;
+  --color-orange-200: #6e4f2c;
+  --color-orange-700: #ff9f33;
+  --color-violet-50: #352b50;
+  --color-violet-700: #b796ff;
+
   /* The hours-pay card (src/shared/hours-live/card.css), a step lighter than
      the dark canvas so it still lifts off it. */
   --color-paycard: #10263f;
   --color-paycard-glow: rgba(96, 165, 235, 0.18);
 }
 
+/* The browser draws a drop-down's arrow hard against the edge of the box. */
+select:not([multiple], [size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23838b98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  padding-inline-end: 2.25rem;
+}
+
+:root[data-theme="dark"] .bg-brand {
+  background-color: #2c6cb3;
+  &:is(button, a):hover:not(:disabled) {
+    background-color: #387bc6;
+  }
+}
+
 body {
-  background: var(--color-canvas);
+  background: var(--color-page);
   color: var(--color-ink);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
@@ -200,6 +272,106 @@ body {
   }
   a {
     transition: color 150ms var(--ease-out-strong);
+  }
+}
+
+/* The page furniture. One look everywhere: a wide white page, a large title,
+   and sections divided by a hairline instead of boxed, with the section's
+   heading standing beside its rows once there is room. */
+@utility page-wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80rem;
+  flex: 1;
+  padding: 1.5rem 1rem 4rem;
+  @media (width >= 40rem) {
+    padding-inline: 1.5rem;
+  }
+  @media (width >= 64rem) {
+    padding: 2.75rem 3rem 5rem;
+  }
+}
+@utility page-title {
+  color: var(--color-ink);
+  font-size: 2.125rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.034em;
+  text-wrap: balance;
+  @media (width >= 64rem) {
+    font-size: 2.75rem;
+  }
+}
+/* What used to be a card: its own content under a hairline. */
+@utility panel {
+  border-top: 1px solid var(--color-line);
+  padding-block: 1.25rem;
+}
+/* The same around rows or a table that bring their own spacing. */
+@utility panel-flush {
+  border-top: 1px solid var(--color-line);
+  & :is(th, td):first-child {
+    padding-left: 0;
+  }
+  & :is(th, td):last-child {
+    padding-right: 0;
+  }
+}
+/* The tint under a row that is pointed at or open. It reaches a little past
+   the row, so the row's words can sit on the page edge. */
+@utility row-wash {
+  --wash: color-mix(in srgb, var(--color-canvas) 75%, var(--color-page));
+  background-color: var(--wash);
+  box-shadow:
+    -0.75rem 0 0 var(--wash),
+    0.75rem 0 0 var(--wash);
+}
+@utility sec {
+  margin-top: 2.25rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 1.625rem;
+  & > .sec-head {
+    margin-bottom: 0.875rem;
+  }
+  & > .sec-head + :is(.panel, .panel-flush) {
+    border-top: 0;
+    padding-top: 0;
+  }
+  @media (width >= 72rem) {
+    &:not(.sec-wide) {
+      display: grid;
+      grid-template-columns: 15rem minmax(0, 1fr);
+      /* The heading spans every row the body can make; the 1fr row takes what
+         a heading taller than its body needs, so it never spreads the rows. */
+      grid-template-rows: repeat(29, auto) 1fr;
+      column-gap: 2.5rem;
+      align-items: start;
+      & > * {
+        grid-column: 2;
+      }
+      & > .sec-head {
+        grid-column: 1;
+        grid-row: 1 / -1;
+        position: sticky;
+        top: 1.5rem;
+      }
+    }
+  }
+}
+/* A section too wide to share the line with its heading (big tables). */
+@utility sec-wide {
+  --sec-wide: 1;
+}
+@utility sec-title {
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+@utility sec-head {
+  & > h2 {
+    @apply sec-title;
   }
 }
 

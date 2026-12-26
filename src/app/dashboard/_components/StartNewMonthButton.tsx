@@ -92,7 +92,7 @@ export function StartNewMonthButton({
 
   return (
     <div
-      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
       onClick={() => !isPending && close()}
       role="dialog"
       aria-modal="true"
@@ -110,7 +110,7 @@ export function StartNewMonthButton({
           </p>
 
           <div className="mt-4">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-fg">
+            <span className="text-xs font-semibold text-muted-fg">
               First goal for {nextMonthLabel}
             </span>
             <div className="mt-1 flex items-center gap-2 rounded-lg border border-line px-3 py-2 focus-within:border-brand">

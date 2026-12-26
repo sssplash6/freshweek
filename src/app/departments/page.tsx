@@ -85,13 +85,13 @@ export default async function DepartmentsPage() {
   }));
 
   return (
-    <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-      <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+    <div className="page-wrap">
+      <header className="mb-6 flex items-start justify-between gap-4 max-sm:flex-col">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-widest text-brand">
+          <div className="text-base text-muted-fg">
             Admin
           </div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Departments</h1>
+          <h1 className="page-title">Departments</h1>
         </div>
         <BackLink href="/admin" label="Team overview" />
       </header>

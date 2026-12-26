@@ -195,7 +195,7 @@ export function ShootForm({
       </Field>
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-muted-fg">
+        <p className="text-xs text-muted-fg">
           {assigneeId
             ? "They’ll be notified now and reminded 24h before."
             : "Assign someone to send them a reminder 24h before."}
@@ -350,7 +350,7 @@ export function ShootItem({
             </div>
           )}
           {shoot.reportedLabel && (
-            <p className="mt-1 text-[11px] text-muted-fg">{shoot.reportedLabel}</p>
+            <p className="mt-1 text-xs text-muted-fg">{shoot.reportedLabel}</p>
           )}
           {shoot.state === "awaiting-report" && mode === "view" && (
             <button type="button" onClick={() => toggle("report")} className={`${primaryBtn} mt-2`}>
@@ -395,7 +395,7 @@ export function ShootItem({
       </div>
 
       {mode === "edit" && (
-        <div className="mt-3 rounded-lg border border-line bg-canvas p-3">
+        <div className="mt-3 rounded-xl bg-canvas p-4">
           <ShootForm
             members={members}
             initial={shoot}
@@ -481,7 +481,7 @@ export function ShootsPanel({
       </PanelHeader>
 
       {composing && (
-        <div className="mb-4 rounded-xl border border-line bg-surface p-4 shadow-sm">
+        <div className="mb-4 panel">
           <ShootForm
             members={members}
             defaultDate={todayYmd}

@@ -20,14 +20,12 @@ export function CollapsibleSection({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="rounded-xl border border-line bg-surface">
+    <div className="panel-flush">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className={`group flex w-full items-center gap-2 px-4 py-3 text-left transition hover:bg-canvas/60 ${
-          open ? "rounded-t-xl" : "rounded-xl"
-        }`}
+        className="group flex w-full items-center gap-2 py-3 text-left transition hover:row-wash"
       >
         <span
           className={`shrink-0 text-muted-fg transition group-hover:text-ink ${
@@ -38,11 +36,11 @@ export function CollapsibleSection({
           ›
         </span>
         <span className="text-sm font-semibold text-ink">{title}</span>
-        <span className="rounded-full bg-canvas px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-fg">
+        <span className="text-xs font-semibold tabular-nums text-muted-fg">
           {count}
         </span>
       </button>
-      {open && <div className="rise-in border-t border-line p-4">{children}</div>}
+      {open && <div className="rise-in border-t border-line py-4">{children}</div>}
     </div>
   );
 }

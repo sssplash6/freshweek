@@ -64,7 +64,7 @@ export function NotificationsBell({
         </svg>
         {unreadCount > 0 && (
           <span
-            className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white"
+            className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white"
             aria-hidden="true"
           >
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -76,7 +76,7 @@ export function NotificationsBell({
         <div className="pop-in absolute right-0 z-10 mt-2 w-80 rounded-xl border border-line bg-surface shadow-lg">
           <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-3">
             <p className="text-sm font-semibold text-ink">Updates</p>
-            <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted-fg">
+            <span className="text-xs font-medium text-muted-fg">
               last 48 hours
             </span>
           </div>
@@ -97,7 +97,7 @@ export function NotificationsBell({
 
             {olderUnread.length > 0 && (
               <>
-                <p className="mt-2 border-t border-line pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+                <p className="mt-2 border-t border-line pb-1 pt-3 text-xs font-semibold text-muted-fg">
                   Earlier unread
                 </p>
                 <ul>
@@ -150,7 +150,7 @@ function UpdateRow({ update: u }: { update: UpdateView }) {
         >
           {u.message}
         </p>
-        <p className="mt-0.5 text-[11px] text-muted-fg">{u.dateLabel}</p>
+        <p className="mt-0.5 text-xs text-muted-fg">{u.dateLabel}</p>
       </div>
     </li>
   );

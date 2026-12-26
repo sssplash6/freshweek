@@ -22,7 +22,7 @@ export function ReporterHistory({ rows }: { rows: HistoryRow[] }) {
   const [openYmd, setOpenYmd] = useState<string | null>(null);
 
   return (
-    <ul className="rounded-xl border border-line bg-surface px-4 py-1">
+    <ul className="panel">
       {rows.map((r) => {
         const open = openYmd === r.ymd;
         return (

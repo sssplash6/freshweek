@@ -47,9 +47,9 @@ export function PenaltyNotice({
   const hasEarlier = earlierPenalties.length > 0;
 
   return (
-    <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+    <div className="border-t border-red-200 py-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700/70">
+        <p className="text-xs font-semibold text-red-700/70">
           Fines
         </p>
         <button
@@ -113,7 +113,7 @@ function PenaltyGroup({
   return (
     <div className="mt-3">
       {title && (
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700/60">
+        <p className="text-xs font-semibold text-red-700/60">
           {title}
         </p>
       )}
@@ -156,7 +156,7 @@ function PenaltyLine({ penalty: p }: { penalty: WeekPenalty }) {
           )}
         </span>
       </div>
-      {sub && <p className="mt-0.5 text-[11px] text-red-700/55">{sub}</p>}
+      {sub && <p className="mt-0.5 text-xs text-red-700/55">{sub}</p>}
     </li>
   );
 }

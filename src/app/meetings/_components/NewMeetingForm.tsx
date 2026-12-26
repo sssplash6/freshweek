@@ -53,7 +53,7 @@ export function NewMeetingForm({
   }
 
   return (
-    <div className="space-y-6 rounded-xl border border-line bg-surface p-5">
+    <div className="space-y-6 panel">
       <label className="block">
         <span className="text-sm font-semibold text-ink">Title</span>
         <span className="ml-2 text-xs text-muted-fg">optional, the notes suggest one</span>
@@ -176,7 +176,7 @@ export function NewMeetingForm({
           type="button"
           onClick={next}
           disabled={pending || !ready}
-          className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending
             ? upload

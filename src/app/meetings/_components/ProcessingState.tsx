@@ -33,7 +33,7 @@ export function ProcessingState({
   }, [working, router]);
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-6 text-center">
+    <div className="panel text-center">
       {working ? (
         <>
           <span
@@ -63,7 +63,7 @@ export function ProcessingState({
                   if (!res.ok) setRetryError(res.error);
                 })
               }
-              className="mt-4 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+              className="mt-4 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
             >
               {pending ? "Retrying..." : "Retry"}
             </button>

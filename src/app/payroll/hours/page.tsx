@@ -98,10 +98,10 @@ export default async function FreshlogHoursPage() {
   const attention = rows.filter((r) => !r.user || r.byHand.length > 0).length;
 
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
+    <div className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Freshlog hours</h1>
+          <h1 className="page-title">Freshlog hours</h1>
           <p className="mt-1 text-sm text-muted-fg">
             Mentors Freshlog pays by the hour. Their base salary is their logged
             hours, filled in when they file; the rate is set in Freshlog.
@@ -111,13 +111,13 @@ export default async function FreshlogHoursPage() {
       </header>
 
       {problem && (
-        <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{problem}</div>
+        <div className="mb-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{problem}</div>
       )}
 
       {mentors && (
-        <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+        <section className="panel">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-sm font-semibold text-ink">{mentors.length} paid by the hour</h2>
+            <h2 className="sec-title">{mentors.length} paid by the hour</h2>
             {attention > 0 && (
               <span className="text-xs font-semibold text-amber-700">{attention} need attention</span>
             )}
@@ -191,13 +191,13 @@ export default async function FreshlogHoursPage() {
       )}
 
       {finance && (
-        <section className="mt-5 rounded-xl border border-line bg-surface p-4 sm:p-5">
-          <h2 className="text-sm font-semibold text-ink">Link a different Freshlog email</h2>
-          <p className="mt-1 mb-3 text-xs text-muted-fg">
+        <section className="sec">
+          <div className="sec-head"><h2>Link a different Freshlog email</h2>
+          <p className="mt-1 text-sm text-muted-fg">
             For someone who mentors in Freshlog under another address. Only before
             they&rsquo;ve been paid by the hour: changing it afterwards would
             reverse every session already paid.
-          </p>
+          </p></div>
           <LinkForm
             users={users.map((u) => ({
               id: u.id,

@@ -118,10 +118,10 @@ export default async function ColleagueReportsPage({
   }));
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+    <div className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Colleague reports</h1>
+          <h1 className="page-title">Colleague reports</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {viewerIsAdmin
               ? "Everything filed from the report form, and what was done about it."
@@ -140,7 +140,7 @@ export default async function ColleagueReportsPage({
                 key={f.key}
                 href={`/penalties/reports?status=${f.key}`}
                 aria-current={on ? "page" : undefined}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                   on
                     ? "border-brand bg-brand text-white"
                     : "border-line text-muted-fg hover:bg-canvas hover:text-ink"

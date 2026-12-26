@@ -102,10 +102,10 @@ export async function ReporterView({
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Daily reports</h1>
+          <h1 className="page-title">Daily reports</h1>
           <p className="mt-1 text-sm text-muted-fg">
             A few lines on your day, Monday to Friday — due by 5 AM the next
             morning ($5 fine after that, $10 past 3 PM). Goes straight to
@@ -116,7 +116,7 @@ export async function ReporterView({
           {showReviewLink && (
             <Link
               href="/daily-reports?view=review"
-              className="inline-flex items-center whitespace-nowrap rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand shadow-sm transition hover:bg-canvas"
+              className="inline-flex items-center whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand transition hover:bg-canvas"
             >
               Team view
             </Link>
@@ -128,10 +128,10 @@ export async function ReporterView({
       {yesterdayOpen && (
         <section className="mb-4 rounded-xl border border-chart-warn/50 bg-surface p-4 sm:p-5">
           <div className="mb-4 min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-widest text-chart-warn">
+            <p className="text-xs font-semibold text-chart-warn">
               Yesterday — still open
             </p>
-            <h2 className="mt-1 text-lg font-bold text-ink">
+            <h2 className="mt-1 sec-title">
               {dayLabel(yesterdayYmd)}
             </h2>
             <p className="mt-0.5 text-sm text-muted-fg">
@@ -147,13 +147,13 @@ export async function ReporterView({
         </section>
       )}
 
-      <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+      <section className="panel">
         <div className="mb-4 flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-fg">
+            <p className="text-xs font-semibold text-muted-fg">
               Today
             </p>
-            <h2 className="mt-1 text-lg font-bold text-ink">
+            <h2 className="mt-1 sec-title">
               {dayLabel(todayYmd)}
             </h2>
             <p className="mt-0.5 text-sm">
@@ -187,7 +187,7 @@ export async function ReporterView({
             {week.map((d) => (
               <div key={d.ymd} className="flex flex-col items-center gap-1.5">
                 <span
-                  className={`text-[10px] font-semibold uppercase ${
+                  className={`text-xs font-semibold uppercase ${
                     d.isToday ? "text-ink" : "text-muted-fg"
                   }`}
                 >
@@ -211,8 +211,8 @@ export async function ReporterView({
       </section>
 
       {history.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-2 px-1 text-sm font-semibold text-ink">Earlier</h2>
+        <section className="sec">
+          <div className="sec-head"><h2>Earlier</h2></div>
           <ReporterHistory rows={history} />
         </section>
       )}

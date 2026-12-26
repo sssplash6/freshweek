@@ -121,7 +121,7 @@ export function AdminUserList({
   const labels = VARIANT_LABELS[variant];
 
   if (users.length === 0) {
-    return <p className="px-1 text-sm text-muted-fg">No users yet.</p>;
+    return <p className="text-sm text-muted-fg">No users yet.</p>;
   }
 
   // "Submitted" = they've submitted their goals for the current period (anyone
@@ -156,11 +156,11 @@ export function AdminUserList({
     list.length > 0 && (
       <div>
         {showHeaders && (
-          <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+          <p className="mb-2 text-xs font-semibold text-muted-fg">
             {header} ({list.length})
           </p>
         )}
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col">
           {list.map((u) => (
             <UserRow
               key={u.id}
@@ -175,7 +175,7 @@ export function AdminUserList({
 
   return (
     <>
-      <div className="mb-3 inline-flex rounded-lg border border-line bg-canvas p-0.5 text-xs font-semibold">
+      <div className="mb-3 inline-flex max-w-max rounded-lg border border-line bg-canvas p-0.5 text-xs font-semibold">
         {FILTERS.map((f) => (
           <button
             key={f.key}
@@ -194,7 +194,7 @@ export function AdminUserList({
       </div>
 
       {visible.length === 0 ? (
-        <p className="px-1 text-sm text-muted-fg">No people match this filter.</p>
+        <p className="text-sm text-muted-fg">No people match this filter.</p>
       ) : (
         <div className="flex flex-col gap-4">
           {renderGroup(leads, "Department leads")}
@@ -226,12 +226,12 @@ function UserRow({
   const avatar = resolveAvatar(u.avatar, u.email ?? u.id);
 
   return (
-    <li className="rounded-xl border border-line bg-surface">
-      <div className="flex items-center">
+    <li className="panel-flush">
+      <div className="flex items-center max-sm:flex-wrap max-sm:pb-3">
       <button
         type="button"
         onClick={() => canExpand && setOpen((v) => !v)}
-        className={`group flex min-w-0 flex-1 items-center gap-3 p-4 text-left ${
+        className={`group flex min-w-0 flex-1 items-center gap-3 py-4 pr-4 text-left max-sm:basis-full max-sm:pr-0 max-sm:pb-2 ${
           canExpand ? "cursor-pointer" : "cursor-default"
         }`}
       >
@@ -243,21 +243,21 @@ function UserRow({
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 truncate text-sm font-semibold text-ink">
+          <p className="flex items-center gap-2 truncate text-sm font-semibold text-ink max-sm:flex-wrap max-sm:gap-y-0">
             <span className="truncate">{u.name ?? "—"}</span>
             {u.late && (
-              <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600">
+              <span className="shrink-0 text-xs font-semibold text-red-600">
                 Late
               </span>
             )}
             {u.notClosed && (
-              <span className="shrink-0 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange-700">
+              <span className="shrink-0 text-xs font-semibold text-orange-700">
                 Didn&rsquo;t close
               </span>
             )}
             {u.aheadLabel && (
               <span
-                className="shrink-0 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange-700"
+                className="shrink-0 text-xs font-semibold text-orange-700"
                 title={`Already closed this week and started ${u.aheadLabel} — the goals here are the closed week's.`}
               >
                 Week ahead
@@ -265,35 +265,35 @@ function UserRow({
             )}
             {u.behindLabel && (
               <span
-                className="shrink-0 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange-700"
+                className="shrink-0 text-xs font-semibold text-orange-700"
                 title={`Still on ${u.behindLabel} — never closed it.`}
               >
                 Week behind
               </span>
             )}
             {u.lead && u.goalCount === 0 && (
-              <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+              <span className="shrink-0 text-xs font-semibold text-amber-700">
                 No goals
               </span>
             )}
             {u.penaltyTotal > 0 && (
-              <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600">
+              <span className="shrink-0 text-xs font-semibold text-red-600">
                 {formatMoney(u.penaltyTotal)}
               </span>
             )}
             {u.bonusTotal > 0 && (
-              <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-green-700">
+              <span className="shrink-0 text-xs font-semibold text-green-700">
                 +{formatMoney(u.bonusTotal)}
               </span>
             )}
             {/* The red flag is an unmet expectation, so members never get one —
                 a member's voluntary submission still earns the green chip. */}
             {u.submittedAtLabel ? (
-              <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-green-700">
+              <span className="shrink-0 text-xs font-semibold text-green-700">
                 {labels.done}
               </span>
             ) : u.lead ? (
-              <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600">
+              <span className="shrink-0 text-xs font-semibold text-red-600">
                 {labels.notDone}
               </span>
             ) : null}
@@ -361,14 +361,14 @@ function UserRow({
         )}
       </button>
 
-      <div className="flex shrink-0 items-center gap-2 pr-4">
+      <div className="flex shrink-0 items-center gap-2 max-sm:pl-12">
         <button
           type="button"
           onClick={() => {
             setAddingBonus(false);
             setAddingFine((v) => !v);
           }}
-          className="shrink-0 rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50"
+          className="shrink-0 rounded-full border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50"
           title="Issue a fine to this person"
         >
           Fine
@@ -379,7 +379,7 @@ function UserRow({
             setAddingFine(false);
             setAddingBonus((v) => !v);
           }}
-          className="shrink-0 rounded-lg border border-green-200 px-2.5 py-1 text-xs font-medium text-green-700 transition hover:bg-green-50"
+          className="shrink-0 rounded-full border border-green-200 px-2.5 py-1 text-xs font-medium text-green-700 transition hover:bg-green-50"
           title="Award a bonus to this person"
         >
           Bonus
@@ -419,7 +419,7 @@ function UserRow({
       )}
 
       {open && canExpand && (
-        <div className="rise-in border-t border-line px-4 py-2">
+        <div className="rise-in border-t border-line py-2">
           {u.goals.length > 0 && (
             <ul>
               {u.goals.map((g) => (
@@ -438,7 +438,7 @@ function UserRow({
                       {g.title}
                     </span>
                     {g.deadlineLabel && (
-                      <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted-fg">
+                      <span className="shrink-0 text-xs font-medium text-muted-fg">
                         Due {g.deadlineLabel}
                       </span>
                     )}
@@ -459,7 +459,7 @@ function UserRow({
                           className="flex items-center gap-2 text-xs text-muted-fg"
                         >
                           <span
-                            className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border text-[9px] ${
+                            className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border text-xs ${
                               s.isDone
                                 ? "border-brand/40 bg-brand/10 text-brand"
                                 : "border-line text-transparent"
@@ -486,7 +486,7 @@ function UserRow({
 
           {u.tasks.length > 0 && (
             <div className={u.goals.length > 0 ? "mt-2 border-t border-line pt-2" : ""}>
-              <p className="py-1 text-[11px] font-semibold uppercase tracking-wide text-amber-700">
+              <p className="py-1 text-xs font-semibold text-amber-700">
                 Assigned tasks
               </p>
               <ul>
@@ -508,7 +508,7 @@ function UserRow({
                       ) : null}
                     </span>
                     {t.deadlineLabel && (
-                      <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted-fg">
+                      <span className="shrink-0 text-xs font-medium text-muted-fg">
                         Due {t.deadlineLabel}
                       </span>
                     )}
@@ -533,7 +533,7 @@ function UserRow({
                   : ""
               }
             >
-              <p className="py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+              <p className="py-1 text-xs font-semibold text-muted-fg">
                 Fines
               </p>
               <ul>
@@ -552,7 +552,7 @@ function UserRow({
                   : ""
               }
             >
-              <p className="py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+              <p className="py-1 text-xs font-semibold text-muted-fg">
                 Bonuses
               </p>
               <ul>
@@ -576,9 +576,9 @@ function PenaltyRow({ penalty: p }: { penalty: AdminPenalty }) {
         {p.label}
         {p.note ? <span className="text-muted-fg"> · {p.note}</span> : ""}
       </span>
-      <span className="shrink-0 text-[11px] text-muted-fg">{p.dateLabel}</span>
+      <span className="shrink-0 text-xs text-muted-fg">{p.dateLabel}</span>
       {p.partPaid !== null && (
-        <span className="shrink-0 text-[11px] tabular-nums text-green-700">
+        <span className="shrink-0 text-xs tabular-nums text-green-700">
           {formatMoney(p.partPaid)} of {formatMoney(p.fullAmount)} paid
         </span>
       )}
@@ -616,7 +616,7 @@ function ConfirmDeleteButton({
           onClick={() =>
             startTransition(async () => void (await onConfirm()))
           }
-          className="rounded bg-red-500 px-2 py-1 font-medium text-white transition hover:bg-red-600 disabled:opacity-50"
+          className="rounded bg-danger px-2 py-1 font-medium text-white transition hover:bg-danger-dark disabled:opacity-50"
         >
           {isPending ? "Removing…" : "Remove"}
         </button>
@@ -677,7 +677,7 @@ function AddFineForm({
   }
 
   return (
-    <div className="rise-in border-t border-line bg-canvas/50 px-4 py-3">
+    <div className="rise-in border-t border-line py-3">
       <p className="mb-2 text-xs font-semibold text-ink">
         Fine {name ?? "user"}{" "}
         <span className="font-normal text-muted-fg">
@@ -708,7 +708,7 @@ function AddFineForm({
           type="button"
           disabled={isPending}
           onClick={submit}
-          className="shrink-0 rounded-lg bg-red-500 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-red-600 disabled:opacity-50"
+          className="shrink-0 rounded-full bg-danger px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-danger-dark disabled:opacity-50"
         >
           {isPending ? "Adding…" : "Add fine"}
         </button>
@@ -738,7 +738,7 @@ function BonusRow({ bonus: b }: { bonus: AdminBonus }) {
         Bonus
         {b.note ? <span className="text-muted-fg"> · {b.note}</span> : ""}
       </span>
-      <span className="shrink-0 text-[11px] text-muted-fg">{b.dateLabel}</span>
+      <span className="shrink-0 text-xs text-muted-fg">{b.dateLabel}</span>
       <span className="shrink-0 text-xs font-semibold tabular-nums text-green-700">
         +{formatMoney(b.amount)}
       </span>
@@ -784,7 +784,7 @@ function AddBonusForm({
   }
 
   return (
-    <div className="rise-in border-t border-line bg-green-50/40 px-4 py-3">
+    <div className="rise-in border-t border-line py-3">
       <p className="mb-2 text-xs font-semibold text-ink">
         Bonus {name ?? "user"}{" "}
         <span className="font-normal text-muted-fg">(great work, extra effort…)</span>
@@ -813,7 +813,7 @@ function AddBonusForm({
           type="button"
           disabled={isPending}
           onClick={submit}
-          className="shrink-0 rounded-lg bg-green-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-green-700 disabled:opacity-50"
+          className="shrink-0 rounded-full bg-green-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-green-600/85 disabled:opacity-50"
         >
           {isPending ? "Adding…" : "Add bonus"}
         </button>
@@ -878,7 +878,7 @@ function FixWeekButton({
     <button
       type="button"
       onClick={() => setConfirming(true)}
-      className="shrink-0 whitespace-nowrap rounded-lg border border-orange-200 px-2.5 py-1 text-xs font-medium text-orange-700 transition hover:bg-orange-50"
+      className="shrink-0 whitespace-nowrap rounded-full border border-orange-200 px-2.5 py-1 text-xs font-medium text-orange-700 transition hover:bg-orange-50"
       title={`They're on ${offLabel} — move them to the current week (goals kept)`}
     >
       Fix week
@@ -907,7 +907,7 @@ function DeleteUserButton({
               await deleteUser(userId);
             })
           }
-          className="rounded bg-red-500 px-2 py-1 font-medium text-white transition hover:bg-red-600 disabled:opacity-50"
+          className="rounded bg-danger px-2 py-1 font-medium text-white transition hover:bg-danger-dark disabled:opacity-50"
         >
           {isPending ? "Deleting…" : "Delete"}
         </button>

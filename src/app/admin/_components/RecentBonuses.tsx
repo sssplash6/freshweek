@@ -22,7 +22,7 @@ export function RecentBonuses({ bonuses }: { bonuses: BonusRow[] }) {
         // squeezing the amount off the row (see BonusControls).
         <li
           key={b.id}
-          className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-4"
+          className="flex flex-wrap items-center gap-3 panel"
         >
           <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" />
           <div className="min-w-0 flex-1">

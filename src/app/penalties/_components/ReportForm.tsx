@@ -54,12 +54,12 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
   }
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold text-ink">Report a colleague</h2>
-      <p className="mt-0.5 text-xs text-muted-fg">
+    <section className="sec">
+      <div className="sec-head"><h2>Report a colleague</h2>
+      <p className="mt-1 text-sm text-muted-fg">
         Goes straight to the admin team. Say what happened and pick who
         it&rsquo;s about — e.g. no response within 2 business days.
-      </p>
+      </p></div>
 
       <div className="mt-3 flex flex-wrap items-start gap-2">
         <input
@@ -81,7 +81,7 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
             onClick={() => setOpen((v) => !v)}
             aria-haspopup="true"
             aria-expanded={open}
-            className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition hover:border-brand/40"
+            className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition hover:border-brand/40"
           >
             {chosen.length === 0 ? (
               <span className="text-muted-fg">Select colleagues…</span>
@@ -91,7 +91,7 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
                   {chosen.slice(0, 4).map((c) => (
                     <span
                       key={c.id}
-                      className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ring-1 ring-surface ${c.bg}`}
+                      className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ring-1 ring-surface ${c.bg}`}
                       aria-hidden="true"
                     >
                       {c.emoji}
@@ -155,7 +155,7 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
           type="button"
           disabled={!canSubmit}
           onClick={submit}
-          className="shrink-0 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="shrink-0 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isPending ? "Sending…" : "Send report"}
         </button>

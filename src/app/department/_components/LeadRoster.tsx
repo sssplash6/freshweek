@@ -88,16 +88,16 @@ export function LeadRoster({
         return (
           <section
             key={d.id}
-            className="rounded-xl border border-line bg-surface"
+            className="panel-flush"
           >
-            <div className="flex items-baseline gap-2 border-b border-line px-4 py-3">
-              <h2 className="text-sm font-bold text-ink">{d.name}</h2>
-              <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-fg">
+            <div className="flex items-baseline gap-2 border-b border-line py-3">
+              <h2 className="sec-title">{d.name}</h2>
+              <span className="text-xs font-semibold tabular-nums text-muted-fg">
                 {d.people.length}
               </span>
             </div>
             {d.people.length === 0 ? (
-              <p className="px-4 py-4 text-sm text-muted-fg">
+              <p className="py-4 text-sm text-muted-fg">
                 Nobody in this department yet — people join it at onboarding,
                 from their profile, or you can add them below.
               </p>
@@ -134,7 +134,7 @@ function AddMember({
   const [isPending, startTransition] = useTransition();
 
   return (
-    <div className="border-t border-line px-4 py-2.5">
+    <div className="border-t border-line py-2.5">
       <Picker
         buttonLabel={`Add someone to ${department.name}`}
         searchPlaceholder="Type a name…"
@@ -196,7 +196,7 @@ function MemberRow({
 
   return (
     <li className="border-b border-line/60 last:border-0">
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 py-3">
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg ${p.bg}`}
           aria-hidden="true"
@@ -207,22 +207,22 @@ function MemberRow({
           <p className="flex items-center gap-2 truncate text-sm font-semibold text-ink">
             <span className="truncate">{p.name}</span>
             {p.isSelf && (
-              <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-fg">
+              <span className="shrink-0 text-xs font-semibold text-muted-fg">
                 You
               </span>
             )}
             {p.lead && (
-              <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+              <span className="shrink-0 text-xs font-semibold text-brand">
                 Dep. lead
               </span>
             )}
             {p.outstanding > 0 && (
-              <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600">
+              <span className="shrink-0 text-xs font-semibold text-red-600">
                 {formatMoney(p.outstanding)}
               </span>
             )}
             {p.openTasks > 0 && (
-              <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+              <span className="shrink-0 text-xs font-semibold text-amber-700">
                 {p.openTasks} open {p.openTasks === 1 ? "task" : "tasks"}
               </span>
             )}
@@ -251,7 +251,7 @@ function MemberRow({
                 type="button"
                 onClick={() => toggle("assign")}
                 aria-expanded={panel === "assign"}
-                className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-brand transition hover:bg-brand-soft/60"
+                className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs font-medium text-brand transition hover:bg-brand-soft/60"
               >
                 Assign
               </button>
@@ -262,7 +262,7 @@ function MemberRow({
                   type="button"
                   onClick={() => toggle("fine")}
                   aria-expanded={panel === "fine"}
-                  className="shrink-0 rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50"
+                  className="shrink-0 rounded-full border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50"
                 >
                   Fine
                 </button>
@@ -270,7 +270,7 @@ function MemberRow({
                   type="button"
                   onClick={() => toggle("bonus")}
                   aria-expanded={panel === "bonus"}
-                  className="shrink-0 rounded-lg border border-green-200 px-2.5 py-1 text-xs font-medium text-green-700 transition hover:bg-green-50"
+                  className="shrink-0 rounded-full border border-green-200 px-2.5 py-1 text-xs font-medium text-green-700 transition hover:bg-green-50"
                 >
                   Bonus
                 </button>
@@ -285,7 +285,7 @@ function MemberRow({
                       disabled={removing}
                       onClick={() => run(() => deleteMemberAccount(p.id))}
                       title={`Permanently delete ${p.name}'s account and history`}
-                      className="whitespace-nowrap rounded-lg bg-red-500 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-red-600 disabled:opacity-50"
+                      className="whitespace-nowrap rounded-full bg-danger px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-danger-dark disabled:opacity-50"
                     >
                       {removing ? "Deleting…" : "Delete for good"}
                     </button>
@@ -298,7 +298,7 @@ function MemberRow({
                           onClick={() =>
                             run(() => removeDepartmentMember(p.id, department.id))
                           }
-                          className="whitespace-nowrap rounded-lg bg-red-500 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-red-600 disabled:opacity-50"
+                          className="whitespace-nowrap rounded-full bg-danger px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-danger-dark disabled:opacity-50"
                         >
                           {removing ? "Removing…" : "Remove"}
                         </button>
@@ -309,7 +309,7 @@ function MemberRow({
                           disabled={removing}
                           onClick={() => setConfirm("delete")}
                           title={`Delete ${p.name}'s account, not just their seat`}
-                          className="whitespace-nowrap rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                          className="whitespace-nowrap rounded-full border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                         >
                           Delete account
                         </button>
@@ -371,8 +371,8 @@ function BonusList({
   name: string;
 }) {
   return (
-    <div className="border-t border-line bg-green-50/40 px-4 pb-3">
-      <p className="pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+    <div className="border-t border-line pb-3">
+      <p className="pb-1 pt-2.5 text-xs font-semibold text-muted-fg">
         {`${name}’s bonuses so far`}
       </p>
       <ul className="flex flex-col">
@@ -387,7 +387,7 @@ function BonusList({
             <span className="min-w-0 flex-1 break-words text-xs text-ink">
               {b.note ?? <span className="text-muted-fg">No note</span>}
             </span>
-            <span className="shrink-0 text-[11px] text-muted-fg">
+            <span className="shrink-0 text-xs text-muted-fg">
               {b.dateLabel}
             </span>
             <BonusControls
@@ -435,7 +435,7 @@ function AssignForm({
   }
 
   return (
-    <div className="rise-in border-t border-line bg-canvas/50 px-4 py-3">
+    <div className="rise-in border-t border-line py-3">
       <p className="mb-2 text-xs font-semibold text-ink">
         Assign a goal to {member.name}{" "}
         <span className="font-normal text-muted-fg">
@@ -474,7 +474,7 @@ function AssignForm({
           type="button"
           disabled={isPending}
           onClick={submit}
-          className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+          className="shrink-0 whitespace-nowrap rounded-full bg-brand px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
         >
           {isPending ? "Assigning…" : "Assign goal"}
         </button>
@@ -528,9 +528,7 @@ function MoneyForm({
 
   return (
     <div
-      className={`rise-in border-t border-line px-4 py-3 ${
-        fine ? "bg-canvas/50" : "bg-green-50/40"
-      }`}
+      className="rise-in border-t border-line py-3"
     >
       <p className="mb-2 text-xs font-semibold text-ink">
         {fine ? "Fine" : "Bonus"} {member.name}{" "}
@@ -568,10 +566,10 @@ function MoneyForm({
           type="button"
           disabled={isPending}
           onClick={submit}
-          className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
+          className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
             fine
-              ? "bg-red-500 hover:bg-red-600"
-              : "bg-green-600 hover:bg-green-700"
+              ? "bg-danger hover:bg-danger-dark"
+              : "bg-green-600 hover:bg-green-600/85"
           }`}
         >
           {isPending ? "Adding…" : fine ? "Add fine" : "Add bonus"}

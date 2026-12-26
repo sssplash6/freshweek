@@ -97,7 +97,7 @@ export function AttendeePicker({
           <button
             type="submit"
             disabled={!draft.trim()}
-            className="shrink-0 rounded-lg border border-line px-3 py-1.5 text-sm font-semibold text-brand transition hover:bg-canvas disabled:opacity-50"
+            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-sm font-semibold text-brand transition hover:bg-canvas disabled:opacity-50"
           >
             Add guest
           </button>

@@ -28,8 +28,8 @@ export function AssignedTasksPanel({ tasks }: { tasks: AdminAssignedTask[] }) {
   const doneCount = tasks.filter((t) => t.done).length;
 
   return (
-    <div className="rounded-xl border border-line bg-surface">
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
+    <div className="panel-flush">
+      <div className="flex items-center justify-between gap-2 py-3">
         <p className="text-sm font-semibold text-ink">
           Assigned goals{" "}
           <span className="font-normal text-muted-fg">({tasks.length})</span>
@@ -42,7 +42,7 @@ export function AssignedTasksPanel({ tasks }: { tasks: AdminAssignedTask[] }) {
       </div>
 
       {tasks.length === 0 ? (
-        <p className="border-t border-line px-4 py-3 text-sm text-muted-fg">
+        <p className="border-t border-line py-3 text-sm text-muted-fg">
           Nothing assigned yet. Assign a goal from your dashboard&rsquo;s right
           sidebar.
         </p>
@@ -60,10 +60,10 @@ export function AssignedTasksPanel({ tasks }: { tasks: AdminAssignedTask[] }) {
 function TaskRow({ task: t }: { task: AdminAssignedTask }) {
   const [isPending, startTransition] = useTransition();
   return (
-    <li className="flex items-center gap-3 border-b border-line px-4 py-2.5 text-sm last:border-b-0">
+    <li className="flex items-center gap-3 border-b border-line py-2.5 text-sm last:border-b-0">
       <span
-        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-          t.done ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"
+        className={`shrink-0 text-xs font-semibold ${
+          t.done ? "text-green-700" : "text-amber-700"
         }`}
       >
         {t.done ? "Done" : "Pending"}
@@ -76,7 +76,7 @@ function TaskRow({ task: t }: { task: AdminAssignedTask }) {
           {t.note ? ` · ${t.note}` : ""}
         </span>
       </span>
-      <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted-fg">
+      <span className="shrink-0 text-xs font-medium text-muted-fg">
         {t.scopeLabel}
       </span>
       <EditAssignedTask

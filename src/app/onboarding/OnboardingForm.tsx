@@ -117,7 +117,7 @@ export function OnboardingForm({
             </span>
           </>
         ) : (
-          <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <p className="mt-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
             No departments exist yet — ask an admin to create yours on the
             Departments page, then come back here.
           </p>
@@ -158,7 +158,7 @@ export function OnboardingForm({
             </span>
           </>
         ) : (
-          <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <p className="mt-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
             Every animal is taken right now — you&rsquo;ll get one as soon as
             the roster grows. Carry on.
           </p>
@@ -167,7 +167,7 @@ export function OnboardingForm({
       </div>
 
       {state.error && (
-        <p className="rise-in rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+        <p className="rise-in rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">
           {state.error}
         </p>
       )}
@@ -175,7 +175,7 @@ export function OnboardingForm({
       <button
         type="submit"
         disabled={isPending || departments.length === 0 || selected.length === 0}
-        className="mt-2 rounded-lg bg-brand px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-2 rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isPending ? "Saving…" : "Continue to dashboard"}
       </button>

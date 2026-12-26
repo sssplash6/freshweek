@@ -134,7 +134,7 @@ export function AssignGoalButton({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+            className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
             onClick={() => !isPending && close()}
             role="dialog"
             aria-modal="true"
@@ -305,7 +305,7 @@ export function AssignGoalButton({
               onClick={queueTitle}
               disabled={title.trim().length === 0}
               aria-label="Add this goal and write another"
-              className="shrink-0 rounded-lg border border-line px-3 py-2 text-sm font-semibold text-brand transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
+              className="shrink-0 rounded-full border border-line px-3 py-2 text-sm font-semibold text-brand transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
             >
               Add
             </button>
@@ -347,7 +347,7 @@ export function AssignGoalButton({
             type="button"
             disabled={isPending || !canSubmit}
             onClick={submit}
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending
               ? "Assigning…"

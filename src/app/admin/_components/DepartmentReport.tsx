@@ -72,7 +72,7 @@ export function DepartmentReport({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-base font-bold text-ink">{d.name}</h2>
-              <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+              <span className="shrink-0 text-xs font-semibold text-brand">
                 {`${d.headcount} ${d.headcount === 1 ? "person" : "people"}`}
               </span>
             </div>
@@ -137,7 +137,7 @@ export function DepartmentReport({
 
       {/* ---- work delivered */}
       <Block title="Work">
-        <dl className="flex flex-col gap-1.5 text-[11px]">
+        <dl className="flex flex-col gap-1.5 text-xs">
           <Row label="Goals finished" value={`${d.goalsDone}/${d.goalsSet}`} />
           <Row
             label="Subtasks ticked"
@@ -171,7 +171,7 @@ export function DepartmentReport({
           <>
             {d.reporting.expected > 0 && (
               <>
-                <p className="text-[11px] text-muted-fg">Reports</p>
+                <p className="text-xs text-muted-fg">Reports</p>
                 <div className="mt-1.5">
                   <StackedBar
                     segments={[
@@ -185,7 +185,7 @@ export function DepartmentReport({
             )}
             {meetingsSeen > 0 && (
               <>
-                <p className="mt-3 text-[11px] text-muted-fg">Meetings</p>
+                <p className="mt-3 text-xs text-muted-fg">Meetings</p>
                 <div className="mt-1.5">
                   <StackedBar
                     segments={[
@@ -258,7 +258,7 @@ export function DepartmentReport({
               negativeLabel="Fines"
               format={formatMoney}
             />
-            <dl className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3 text-[11px]">
+            <dl className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3 text-xs">
               <Row
                 label="Net"
                 value={`${d.money.net >= 0 ? "+" : "−"}${formatMoney(Math.abs(d.money.net))}`}

@@ -72,8 +72,8 @@ function WishButton({
       rel="noreferrer"
       className={
         size === "md"
-          ? "mt-3 inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-brand-dark"
-          : "shrink-0 rounded-lg bg-brand px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-brand-dark"
+          ? "mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-brand-dark"
+          : "shrink-0 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-brand-dark"
       }
     >
       {size === "md" ? "🎉 Wish them" : "Wish"}
@@ -87,20 +87,20 @@ export function BirthdayBoard({ people }: { people: BirthdayPerson[] }) {
 
   return (
     <div>
-      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-fg">
+      <h2 className="text-sm font-semibold text-ink">
         {single ? "Birthday" : "Birthdays"}
       </h2>
 
-      <div className="relative mt-3 overflow-hidden rounded-xl border border-line bg-surface">
-        {/* A warm wash fading into the card, rather than a tinted slab: the
+      <div className="relative mt-3 panel-flush">
+        {/* A warm wash fading into the page, rather than a tinted slab: the
             festive part stays at the top where the cake is, and the text below
             keeps the plain surface it needs to stay readable in both themes.
-            It fades to `surface` (the card's own colour) rather than to
+            It fades to `page` (the colour behind it) rather than to
             transparent — a gradient interpolating to transparent picks up a
             grey haze on the way in some engines. */}
         <div
           aria-hidden="true"
-          className={`absolute inset-x-0 top-0 bg-gradient-to-b from-accent-soft to-surface ${
+          className={`absolute inset-x-0 top-0 bg-gradient-to-b from-accent-soft to-page ${
             single ? "h-28" : "h-16"
           }`}
         />
@@ -122,7 +122,7 @@ export function BirthdayBoard({ people }: { people: BirthdayPerson[] }) {
                 🎂
               </span>
             </div>
-            <p className="mt-3 text-[11px] font-semibold uppercase tracking-widest text-accent-ink">
+            <p className="mt-3 text-xs font-semibold text-accent-ink">
               Happy birthday
             </p>
             <p className="mt-1 break-words text-[15px] font-bold leading-snug text-ink">
@@ -139,7 +139,7 @@ export function BirthdayBoard({ people }: { people: BirthdayPerson[] }) {
           </div>
         ) : (
           <div className="relative px-3.5 pb-3 pt-4">
-            <p className="text-center text-[11px] font-semibold uppercase tracking-widest text-accent-ink">
+            <p className="text-center text-xs font-semibold text-accent-ink">
               {`${people.length} birthdays today`}
             </p>
             <ul className="mt-3 flex flex-col gap-1.5">

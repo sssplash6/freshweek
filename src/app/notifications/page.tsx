@@ -65,10 +65,10 @@ export default async function NotificationsPage() {
     .map(toRow);
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <header className="mb-6 flex items-start justify-between gap-4">
+    <div className="page-wrap">
+      <header className="mb-6 flex items-start justify-between gap-4 max-sm:flex-col">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Notifications</h1>
+          <h1 className="page-title">Notifications</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {truncated
               ? `Your latest ${NOTIFICATION_LIMIT} updates — fines, bonuses, assigned tasks and reports.`
@@ -82,19 +82,17 @@ export default async function NotificationsPage() {
       </header>
 
       {notifications.length === 0 ? (
-        <p className="px-1 text-sm text-muted-fg">
+        <p className="text-sm text-muted-fg">
           Nothing yet — updates will appear here as they happen.
         </p>
       ) : (
         <>
           <Section title="Last 48 hours" rows={recent} emptyHint="Nothing new." />
           {earlier.length > 0 && (
-            <div className="mt-8">
-              <Section title="Earlier" rows={earlier} emptyHint="" />
-            </div>
+            <Section title="Earlier" rows={earlier} emptyHint="" />
           )}
           {truncated && (
-            <p className="mt-4 px-1 text-xs text-muted-fg">
+            <p className="mt-4 text-xs text-muted-fg">
               {`Older updates beyond the most recent ${NOTIFICATION_LIMIT} aren\u2019t shown.`}
             </p>
           )}
@@ -114,12 +112,14 @@ function Section({
   emptyHint: string;
 }) {
   return (
-    <section>
-      <h2 className="mb-2 px-1 text-sm font-semibold text-ink">{title}</h2>
+    <section className="sec">
+      <div className="sec-head">
+        <h2>{title}</h2>
+      </div>
       {rows.length === 0 ? (
-        <p className="px-1 text-sm text-muted-fg">{emptyHint}</p>
+        <p className="text-sm text-muted-fg">{emptyHint}</p>
       ) : (
-        <ul className="rounded-xl border border-line bg-surface px-4 py-1">
+        <ul className="panel">
           {rows.map((r) => (
             <li
               key={r.id}

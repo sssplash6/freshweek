@@ -30,7 +30,7 @@ export function BonusNotice({
 }) {
   const [shown, setShown] = useState(false);
   return (
-    <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3">
+    <div className="border-t border-green-200 py-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-green-700">Bonuses</p>
         <div className="flex items-center gap-2">

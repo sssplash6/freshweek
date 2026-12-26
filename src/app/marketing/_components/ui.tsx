@@ -13,9 +13,9 @@ export type Member = { id: string; name: string; emoji: string; bg: string };
 export const inputCls =
   "w-full min-w-0 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none disabled:opacity-60";
 export const primaryBtn =
-  "ro:hidden inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50";
+  "ro:hidden inline-flex items-center justify-center gap-1.5 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50";
 export const secondaryBtn =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-brand transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-brand transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50";
 export const ghostBtn =
   "inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50";
 export const iconBtn =
@@ -57,7 +57,7 @@ export function MemberChip({ m, muted = false }: { m: Member; muted?: boolean })
       className={`inline-flex min-w-0 items-center gap-1.5 ${muted ? "text-muted-fg" : "text-ink"}`}
     >
       <span
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${m.bg}`}
+        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${m.bg}`}
         aria-hidden="true"
       >
         {m.emoji}
@@ -81,7 +81,7 @@ export function Field({
 }) {
   return (
     <label className={`flex min-w-0 flex-col gap-1 ${className}`}>
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+      <span className="text-xs font-semibold text-muted-fg">
         {label}
         {optional && <span className="font-normal normal-case tracking-normal"> · optional</span>}
       </span>
@@ -116,7 +116,7 @@ export function ProgramField({
 export function ProgramTag({ program }: { program: string | null }) {
   if (!program) return null;
   return (
-    <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-muted-fg">
+    <span className="shrink-0 text-xs font-medium text-muted-fg">
       {program}
     </span>
   );
@@ -165,7 +165,7 @@ export function ConfirmBar({
   onCancel: () => void;
 }) {
   return (
-    <div className="rise-in mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs">
+    <div className="rise-in mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-red-500/10 px-3 py-2 text-xs">
       <span className="min-w-0 flex-1">
         <span className="block font-medium text-red-600">{message}</span>
         {detail && <span className="block text-muted-fg">{detail}</span>}
@@ -175,7 +175,7 @@ export function ConfirmBar({
           type="button"
           disabled={pending}
           onClick={onConfirm}
-          className="rounded-lg bg-red-500 px-2.5 py-1 font-semibold text-white transition hover:bg-red-600 disabled:opacity-50"
+          className="rounded-full bg-danger px-2.5 py-1 font-semibold text-white transition hover:bg-danger-dark disabled:opacity-50"
         >
           {pending ? "Working…" : confirmLabel}
         </button>
@@ -204,9 +204,9 @@ export function PanelHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-3 flex items-start justify-between gap-3 px-1">
+    <div className="mb-3 flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-base font-semibold text-ink">{title}</h2>
+        <h2 className="sec-title">{title}</h2>
         <p className="mt-0.5 text-xs text-muted-fg">{hint}</p>
       </div>
       {children}
@@ -225,7 +225,7 @@ export function GroupLabel({
   const color =
     tone === "warn" ? "text-chart-warn" : tone === "bad" ? "text-chart-bad" : "text-muted-fg";
   return (
-    <h3 className={`mb-1.5 mt-4 px-1 text-[11px] font-semibold uppercase tracking-wide first:mt-0 ${color}`}>
+    <h3 className={`mb-1.5 mt-4 text-xs font-semibold first:mt-0 ${color}`}>
       {children}
     </h3>
   );
@@ -233,7 +233,7 @@ export function GroupLabel({
 
 export function RowList({ children }: { children: ReactNode }) {
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+    <ul className="divide-y divide-line panel-flush">
       {children}
     </ul>
   );
@@ -241,7 +241,7 @@ export function RowList({ children }: { children: ReactNode }) {
 
 export function EmptyState({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted-fg">
+    <div className="border-t border-line py-6 text-center text-sm text-muted-fg">
       {children}
     </div>
   );
@@ -321,7 +321,7 @@ export function Archive<T extends { id: string }>({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 rounded-lg px-1 py-1 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-fg transition hover:text-ink"
+        className="flex w-full items-center gap-2 rounded-lg px-1 py-1 text-left text-xs font-semibold text-muted-fg transition hover:text-ink"
       >
         <span
           className={`inline-block transition-transform ${open ? "rotate-90" : ""}`}
@@ -330,7 +330,7 @@ export function Archive<T extends { id: string }>({
           ›
         </span>
         {label}
-        <span className="rounded-full bg-canvas px-1.5 py-0.5 text-[10px] tabular-nums">
+        <span className="text-xs tabular-nums">
           {items.length}
         </span>
       </button>

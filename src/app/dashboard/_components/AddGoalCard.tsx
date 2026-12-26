@@ -67,7 +67,7 @@ export function AddGoalCard({
   }
 
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-surface/50 p-5">
+    <div className="border-t border-dashed border-line py-5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <div className="flex min-w-0 items-center gap-3 sm:flex-1">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-line text-xs font-bold text-muted-fg">
@@ -98,7 +98,7 @@ export function AddGoalCard({
             onClick={submit}
             disabled={isPending}
             aria-disabled={!ready || isPending}
-            className={`shrink-0 rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`shrink-0 rounded-full bg-brand px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50 ${
               ready ? "" : "cursor-not-allowed opacity-50"
             }`}
           >
@@ -123,7 +123,7 @@ export function AddGoalCard({
         </p>
       )}
       {priority != null && (
-        <p className="mt-2 pl-10 text-[11px] font-medium text-muted-fg">
+        <p className="mt-2 pl-10 text-xs font-medium text-muted-fg">
           Priority: {PRIORITY_LABEL[priority]}
         </p>
       )}

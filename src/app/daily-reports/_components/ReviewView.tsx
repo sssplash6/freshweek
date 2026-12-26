@@ -117,10 +117,10 @@ export async function ReviewView({
   const monthLabel = `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+    <div className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Daily reports</h1>
+          <h1 className="page-title">Daily reports</h1>
           <p className="mt-1 text-sm text-muted-fg">
             A few lines from each reporter every weekday, due by 5 AM the next
             morning. Pick a day to read that day&rsquo;s reports.
@@ -133,7 +133,7 @@ export async function ReviewView({
 
       <div className="gap-6 md:grid md:grid-cols-[340px_1fr] md:items-start">
         <aside className="md:sticky md:top-8">
-          <div className="rounded-xl border border-line bg-surface p-3">
+          <div className="panel">
             <div className="mb-2 flex items-center justify-between">
               <MonthArrow
                 to={prevMonth >= epochMonth ? `/daily-reports?m=${prevMonth}&d=${selectedYmd}` : null}
@@ -150,7 +150,7 @@ export async function ReviewView({
               {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
                 <span
                   key={d}
-                  className="text-[11px] font-semibold uppercase text-muted-fg"
+                  className="text-xs font-semibold uppercase text-muted-fg"
                 >
                   {d}
                 </span>
@@ -225,7 +225,7 @@ export async function ReviewView({
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-muted-fg">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-fg">
             <LegendDot className="bg-chart-good" label="Sent" />
             <LegendDot className="bg-chart-warn" label="Sent late" />
             <LegendDot className="bg-chart-bad" label="Not sent" />
@@ -237,8 +237,8 @@ export async function ReviewView({
         </aside>
 
         <section className="mt-6 md:mt-0">
-          <div className="mb-2 flex items-baseline justify-between px-1">
-            <h2 className="text-sm font-semibold text-ink">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="sec-title">
               {dayLabel(selectedYmd)}
               {selectedYmd === todayYmd && (
                 <span className="text-muted-fg"> · today</span>
@@ -251,7 +251,7 @@ export async function ReviewView({
             )}
           </div>
 
-          <div className="rounded-xl border border-line bg-surface">
+          <div className="panel-flush">
             {reporters.map((r, i) => {
               const report = byUserDay.get(`${r.id}:${selectedYmd}`) ?? null;
               const status = statusFor(r.id, selected);
@@ -285,7 +285,7 @@ export async function ReviewView({
               );
             })}
             {reporters.length === 0 && (
-              <p className="px-4 py-6 text-sm text-muted-fg">
+              <p className="py-6 text-sm text-muted-fg">
                 None of the reporters have signed in yet.
               </p>
             )}

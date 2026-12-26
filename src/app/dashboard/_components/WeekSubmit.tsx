@@ -37,7 +37,7 @@ export function WeekSubmit({
   if (locked) {
     return (
       <div
-        className={`${spacing} flex items-center gap-2.5 rounded-xl border border-brand/20 bg-brand-soft/40 px-4 py-2.5`}
+        className={`${spacing} flex items-center gap-2.5`}
       >
         <CheckCircleIcon className="h-4 w-4 shrink-0 text-brand" />
         <p className="min-w-0 flex-1 truncate text-sm text-ink">
@@ -50,7 +50,7 @@ export function WeekSubmit({
           type="button"
           disabled={isPending}
           onClick={() => startTransition(async () => void (await reopen()))}
-          className="shrink-0 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-sm font-medium text-ink transition hover:border-brand/40 hover:text-brand disabled:opacity-50"
+          className="shrink-0 whitespace-nowrap rounded-full border border-line bg-surface px-2.5 py-1 text-sm font-medium text-ink transition hover:border-brand/40 hover:text-brand disabled:opacity-50"
         >
           {isPending ? "Opening…" : "Edit goals"}
         </button>
@@ -63,7 +63,7 @@ export function WeekSubmit({
 
   return (
     <div
-      className={`${spacing} flex items-center gap-3 rounded-xl border border-dashed border-line bg-surface/50 px-4 py-3`}
+      className={`${spacing} flex items-center gap-3 border-t border-dashed border-line py-4`}
     >
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-ink">
@@ -80,7 +80,7 @@ export function WeekSubmit({
         disabled={!canSubmit}
         onClick={() => startTransition(async () => void (await submit()))}
         title={goalCount === 0 ? "Add a goal first" : undefined}
-        className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+        className="shrink-0 whitespace-nowrap rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isPending ? "Submitting…" : resubmitting ? "Re-submit" : "Submit goals"}
       </button>

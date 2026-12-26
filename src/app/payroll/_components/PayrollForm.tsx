@@ -354,9 +354,9 @@ export function PayrollForm({
   ];
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+    <section className="panel">
       {mode.kind === "refile" && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50/60 p-3">
+        <div className="mb-4 rounded-xl bg-red-50/60 p-3">
           <p className="text-sm font-semibold text-red-700">
             Declined — fix it and resend
           </p>
@@ -383,7 +383,7 @@ export function PayrollForm({
       {/* No countdown here on purpose: an edit is bounded by the review, not
           by a clock. It stops being possible the moment an admin acts. */}
       {mode.kind === "edit" && (
-        <div className="mb-4 rounded-lg border border-brand/30 bg-brand-soft p-3">
+        <div className="mb-4 rounded-xl bg-brand-soft p-3">
           <p className="text-sm font-semibold text-brand">
             In review — you can still change it
           </p>
@@ -395,7 +395,7 @@ export function PayrollForm({
       )}
 
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold text-ink">
+        <h2 className="sec-title">
           {mode.kind === "file"
             ? `File for ${periodLabel}`
             : mode.kind === "refile"
@@ -403,7 +403,7 @@ export function PayrollForm({
               : `Edit your ${periodLabel} request`}
         </h2>
         {mode.kind === "file" && (
-          <span className="shrink-0 text-[11px] text-muted-fg">
+          <span className="shrink-0 text-xs text-muted-fg">
             {closesLabel ? `Filing closes ${closesLabel}` : "Filing held open"}
           </span>
         )}
@@ -412,7 +412,7 @@ export function PayrollForm({
       {/* Base salary — one box, or one per department */}
       {split ? (
         <div className="mt-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+          <p className="text-xs font-semibold text-muted-fg">
             Base salary by department (USD)
           </p>
           <p className="mt-1 text-xs text-muted-fg">
@@ -433,7 +433,7 @@ export function PayrollForm({
                 {hours && d.id === hoursDept ? (
                   <span className="w-32 rounded-lg border border-line bg-canvas px-3 py-2 text-sm font-semibold tabular-nums text-ink">
                     {hours.salary.toLocaleString("en-US")}
-                    <span className="ml-1 text-[11px] font-normal text-muted-fg">hours</span>
+                    <span className="ml-1 text-xs font-normal text-muted-fg">hours</span>
                   </span>
                 ) : (
                 <input
@@ -484,7 +484,7 @@ export function PayrollForm({
         </div>
       ) : hours ? (
         <div className="mt-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+          <p className="text-xs font-semibold text-muted-fg">
             Base salary (USD)
           </p>
           <p className="mt-1.5 text-2xl font-bold tabular-nums text-ink">
@@ -508,7 +508,7 @@ export function PayrollForm({
         <div className="mt-4">
           <label
             htmlFor="payroll-base"
-            className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg"
+            className="text-xs font-semibold text-muted-fg"
           >
             Base salary (USD)
           </label>
@@ -545,7 +545,7 @@ export function PayrollForm({
 
       {/* Ledger snapshot preview */}
       <div className="mt-5">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <p className="mb-2 text-xs font-semibold text-muted-fg">
           From the ledger — snapshotted the moment you submit
         </p>
         <LedgerBreakdown {...snapshot} />
@@ -553,7 +553,7 @@ export function PayrollForm({
 
       {/* Expenses */}
       <div className="mt-5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <p className="text-xs font-semibold text-muted-fg">
           Miscellaneous expenses
         </p>
         {expenses.length > 0 && (
@@ -581,7 +581,7 @@ export function PayrollForm({
                     className="w-14 bg-transparent text-sm tabular-nums text-ink placeholder:text-muted-fg focus:outline-none"
                   />
                 </div>
-                <label className="cursor-pointer rounded-lg border border-line px-3 py-2 text-xs font-medium text-brand transition hover:bg-canvas">
+                <label className="cursor-pointer rounded-full border border-line px-3 py-2 text-xs font-medium text-brand transition hover:bg-canvas">
                   {e.file ? (
                     <span className="max-w-32 truncate align-middle">
                       {e.file.name}
@@ -647,7 +647,7 @@ export function PayrollForm({
       <div className="mt-5">
         <label
           htmlFor="payroll-method"
-          className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg"
+          className="text-xs font-semibold text-muted-fg"
         >
           Preferred payment method
         </label>
@@ -684,7 +684,7 @@ export function PayrollForm({
           <div className="rise-in mt-2 flex flex-wrap gap-2">
             {detailFields.map((f) => (
               <label key={f.key} className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-fg">
+                <span className="text-xs font-medium text-muted-fg">
                   {f.label}
                 </span>
                 {f.kind === "note" ? (
@@ -742,7 +742,7 @@ export function PayrollForm({
       </div>
 
       {/* The arithmetic, then the one button */}
-      <div className="mt-5 rounded-lg border border-line bg-canvas/60 p-3">
+      <div className="mt-5 border-t border-line pt-3">
         <dl className="flex flex-col gap-1">
           {mathRows.map((r) => (
             <div key={r.label} className="flex items-center justify-between text-sm">
@@ -782,7 +782,7 @@ export function PayrollForm({
           type="button"
           disabled={isPending}
           onClick={submit}
-          className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isPending
             ? "Submitting…"

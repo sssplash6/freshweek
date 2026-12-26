@@ -281,14 +281,14 @@ export default async function MarketingPage() {
   return (
     <div
       data-readonly={viewOnly ? "" : undefined}
-      className="mx-auto w-full max-w-6xl flex-1 px-4 py-8"
+      className="page-wrap"
     >
       <header className="mb-6 flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="text-xs font-semibold uppercase tracking-widest text-brand">
+          <div className="text-base text-muted-fg">
             Marketing
           </div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Content plan</h1>
+          <h1 className="page-title">Content plan</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {viewOnly
               ? "View only: the marketing team runs this plan."
@@ -319,9 +319,9 @@ export default async function MarketingPage() {
           <a
             key={t.label}
             href={t.href}
-            className="group rounded-xl border border-line bg-surface px-4 py-3 transition hover:border-brand/40 hover:bg-canvas"
+            className="group border-t border-line py-4 transition hover:border-brand"
           >
-            <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+            <span className="block text-xs font-semibold text-muted-fg">
               {t.label}
             </span>
             <span className={`mt-1 block text-2xl font-bold tabular-nums ${toneText[t.tone]}`}>

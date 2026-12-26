@@ -94,7 +94,7 @@ export function ReportEditor({
             type="button"
             onClick={send}
             disabled={disabled}
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending ? "Sending…" : sendLabel}
           </button>

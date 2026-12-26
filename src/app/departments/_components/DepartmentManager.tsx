@@ -148,7 +148,7 @@ export function DepartmentManager({
             className="w-full rounded-xl border border-line bg-surface py-2 pl-9 pr-3 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
           />
         </div>
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-fg">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-fg">
           <StatChip value={departments.length} label="departments" />
           <StatChip value={leadSeats} label="lead seats" />
           <StatChip value={seats} label="seats" />
@@ -164,13 +164,13 @@ export function DepartmentManager({
         </div>
       </div>
 
-      <div className="grid items-start gap-4 md:grid-cols-[19rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:grid-cols-[19rem_minmax(0,1fr)] md:gap-10">
         {/* The rail — every department at a glance. On phones it collapses to
             a horizontal strip of chips rather than eating the page. */}
         <aside
           ref={railRef}
           onKeyDown={onRailKeyDown}
-          className="rounded-2xl border border-line bg-surface shadow-sm md:sticky md:top-6"
+          className="panel-flush md:sticky md:top-6"
         >
           <NewDepartmentComposer onCreated={setPendingSelect} />
           <ul className="flex gap-1 overflow-x-auto p-2 md:max-h-[32rem] md:flex-col md:overflow-y-auto md:overflow-x-hidden">
@@ -211,7 +211,7 @@ export function DepartmentManager({
                     waiting to be placed
                   </span>
                 </span>
-                <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-bold tabular-nums text-accent-ink">
+                <span className="shrink-0 text-xs font-semibold tabular-nums text-accent-ink">
                   {unassigned.length}
                 </span>
               </button>
@@ -222,7 +222,7 @@ export function DepartmentManager({
         {/* The focused department — keyed so switching re-enters with rise-in. */}
         <section
           key={activeId}
-          className="rise-in flex min-h-80 flex-col rounded-2xl border border-line bg-surface shadow-sm"
+          className="rise-in flex min-h-80 flex-col panel-flush"
         >
           {activeId === UNASSIGNED ? (
             <UnassignedPanel people={unassigned} departments={departments} />
@@ -252,7 +252,7 @@ function AvatarStack({ people }: { people: Person[] }) {
   const shown = people.slice(0, 3);
   if (shown.length === 0) {
     return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-dashed border-line text-[10px] text-muted-fg">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-dashed border-line text-xs text-muted-fg">
         ·
       </span>
     );
@@ -314,7 +314,7 @@ function RailItem({
                 : "No lead yet"}
           </span>
         </span>
-        <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-fg">
+        <span className="shrink-0 text-xs font-semibold tabular-nums text-muted-fg">
           {d.people.length}
         </span>
       </button>
@@ -325,7 +325,7 @@ function RailItem({
 function MiniBadge() {
   return (
     <span
-      className="shrink-0 rounded-full bg-canvas px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-fg"
+      className="shrink-0 text-xs font-semibold text-muted-fg"
       title="Mini department — its head owes no meeting and no weekly submission, so no fines, and the first person to join a headless one leads it."
     >
       Mini
@@ -382,7 +382,7 @@ function NewDepartmentComposer({
               type="button"
               disabled={isPending || name.trim() === ""}
               onClick={submit}
-              className="shrink-0 rounded-lg bg-brand px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+              className="shrink-0 rounded-full bg-brand px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isPending ? "…" : "Add"}
             </button>
@@ -395,7 +395,7 @@ function NewDepartmentComposer({
               <XIcon className="h-3.5 w-3.5" />
             </button>
           </div>
-          {error && <p className="mt-1.5 px-1 text-xs text-red-600">{error}</p>}
+          {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
         </div>
       ) : (
         <button
@@ -459,7 +459,7 @@ function DepartmentPanel({
     <>
       {/* Header: name (click the pencil to rename in place), the meta line,
           and the three department verbs tucked into quiet controls. */}
-      <header className="shrink-0 border-b border-line px-5 py-4">
+      <header className="shrink-0 border-b border-line py-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {renaming ? (
             <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -508,7 +508,7 @@ function DepartmentPanel({
                   ? "Make it a full department — its lead takes on the Monday meeting and the weekly deadline."
                   : "Make it a mini department — its lead stops owing the Monday meeting and the weekly deadline."
               }
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+              className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition disabled:opacity-50 ${
                 d.mini
                   ? "border-line text-muted-fg hover:bg-canvas hover:text-ink"
                   : "border-line text-muted-fg hover:bg-canvas hover:text-ink"
@@ -540,7 +540,7 @@ function DepartmentPanel({
 
         {/* Inline delete confirm — no modal, the context stays visible. */}
         {confirmingDelete && (
-          <div className="rise-in mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs">
+          <div className="rise-in mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-red-500/10 px-3 py-2 text-xs">
             <span className="font-medium text-red-600">
               {d.people.length > 0
                 ? `Delete ${d.name}? ${d.people.length} ${d.people.length === 1 ? "seat goes" : "seats go"} away — the people keep their accounts and other departments.`
@@ -553,7 +553,7 @@ function DepartmentPanel({
                 onClick={() =>
                   startTransition(async () => void (await deleteDepartment(d.id)))
                 }
-                className="rounded-lg bg-red-500 px-2.5 py-1 font-semibold text-white transition hover:bg-red-600 disabled:opacity-50"
+                className="rounded-full bg-danger px-2.5 py-1 font-semibold text-white transition hover:bg-danger-dark disabled:opacity-50"
               >
                 {isPending ? "Deleting…" : "Delete"}
               </button>
@@ -587,7 +587,7 @@ function DepartmentPanel({
             ))}
           </ul>
         ) : (
-          <p className="m-5 rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted-fg">
+          <p className="m-5 border-t border-line py-6 text-center text-sm text-muted-fg">
             Nobody here yet — add people below, or let new joiners pick it at
             onboarding.
           </p>
@@ -595,7 +595,7 @@ function DepartmentPanel({
       </div>
 
       {addable.length > 0 && (
-        <footer className="shrink-0 border-t border-line px-5 py-3">
+        <footer className="shrink-0 border-t border-line py-3">
           <Picker
             buttonLabel={`Add someone to ${d.name}`}
             searchPlaceholder="Type a name…"
@@ -636,7 +636,7 @@ function MemberRow({
   }
 
   return (
-    <li className="group flex items-center gap-3 px-5 py-2 transition hover:bg-canvas">
+    <li className="group flex items-center gap-3 py-2 transition hover:row-wash">
       <span
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-base ${p.bg}`}
         aria-hidden="true"
@@ -654,7 +654,7 @@ function MemberRow({
             </span>
           )}
           {p.lead && (
-            <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+            <span className="shrink-0 text-xs font-semibold text-brand">
               {mini ? "Head" : "Dep. lead"}
             </span>
           )}
@@ -677,7 +677,7 @@ function MemberRow({
               ? "Member here: no expectations from this seat"
               : "Lead here: expected at Monday meetings and to submit weekly/monthly goals"
           }
-          className="whitespace-nowrap rounded-lg border border-line bg-surface px-2 py-1 text-[11px] font-semibold text-muted-fg transition hover:border-brand hover:text-brand disabled:opacity-50"
+          className="whitespace-nowrap rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-muted-fg transition hover:border-brand hover:text-brand disabled:opacity-50"
         >
           {p.lead ? "Make member" : "Make lead"}
         </button>
@@ -706,7 +706,7 @@ function UnassignedPanel({
 }) {
   return (
     <>
-      <header className="shrink-0 border-b border-line px-5 py-4">
+      <header className="shrink-0 border-b border-line py-4">
         <h2 className="text-base font-bold text-ink">No department</h2>
         <p className="mt-1 text-xs text-muted-fg">
           Mid-onboarding, or their departments were deleted — place them.
@@ -734,7 +734,7 @@ function UnassignedRow({
   const [isPending, startTransition] = useTransition();
 
   return (
-    <li className="group flex items-center gap-3 px-5 py-2 transition hover:bg-canvas">
+    <li className="group flex items-center gap-3 py-2 transition hover:row-wash">
       <span
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-base ${p.bg}`}
         aria-hidden="true"

@@ -101,13 +101,13 @@ export default async function GuidelinesPage() {
   const openToMe = ALL_GUIDES.filter((g) => canReadGuide(g, me)).length;
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+    <main className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-widest text-brand">
+          <div className="text-base text-muted-fg">
             Internal
           </div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Guidelines</h1>
+          <h1 className="page-title">Guidelines</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {`How we work, written down — ${ALL_GUIDES.length} guides, ${totalPages} pages. ${
               openToMe === ALL_GUIDES.length
@@ -128,7 +128,7 @@ export default async function GuidelinesPage() {
       {/* Jump strip: every guide in its own colour, one click away. */}
       <nav
         aria-label="Jump to a guide"
-        className="mb-8 flex flex-wrap gap-2 border-b border-line pb-5"
+        className="flex flex-wrap gap-2"
       >
         {ALL_GUIDES.map((g) => {
           const tone = TONE[g.tone];
@@ -148,11 +148,11 @@ export default async function GuidelinesPage() {
       </nav>
 
       {/* Everyone's guide, on its own and wider than the rest. */}
-      <section className="mb-10">
-        <h2 className="mb-1 text-sm font-semibold text-ink">Everyone</h2>
-        <p className="mb-3 text-xs text-muted-fg">
+      <section className="sec sec-wide">
+        <div className="sec-head"><h2>Everyone</h2>
+        <p className="mt-1 text-sm text-muted-fg">
           The one guide that applies to every person in every department.
-        </p>
+        </p></div>
         <GuideCard
           guide={FEATURED_GUIDE}
           size={sizes.get(FEATURED_GUIDE.slug)}
@@ -166,16 +166,16 @@ export default async function GuidelinesPage() {
           one-guide group instead of reserving a whole row and leaving the space
           beside its card empty. Groups with more than one guide still span the
           full width and lay their cards out two across. */}
-      <div className="mb-10 grid gap-x-4 gap-y-10 lg:grid-cols-2">
+      <div className="mb-10 grid gap-x-10 lg:grid-cols-2">
         {GUIDE_GROUPS.map((group) => {
           const wide = group.guides.length > 1;
           return (
-            <section key={group.title} className={wide ? "lg:col-span-2" : ""}>
-              <h2 className="mb-1 text-sm font-semibold text-ink">
-                {group.title}
-              </h2>
-              <p className="mb-3 text-xs text-muted-fg">{group.blurb}</p>
-              <div className={`grid gap-4 ${wide ? "lg:grid-cols-2" : ""}`}>
+            <section key={group.title} className={`sec sec-wide ${wide ? "lg:col-span-2" : ""}`}>
+              <div className="sec-head">
+                <h2>{group.title}</h2>
+                <p className="mt-1 text-sm text-muted-fg">{group.blurb}</p>
+              </div>
+              <div className={`grid gap-x-10 gap-y-8 ${wide ? "lg:grid-cols-2" : ""}`}>
                 {group.guides.map((g) => (
                   <GuideCard
                     key={g.slug}
@@ -224,7 +224,7 @@ function GuideCard({
   return (
     <article
       id={g.slug}
-      className="flex scroll-mt-6 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm"
+      className="flex scroll-mt-6 flex-col panel-flush"
     >
       {/* Banner */}
       <div className={`relative overflow-hidden ${tone.wash} px-5 pb-4 pt-5`}>
@@ -242,14 +242,14 @@ function GuideCard({
         <div className="relative pr-14">
           <div className="flex items-start justify-between gap-3">
             <p
-              className={`text-[11px] font-bold uppercase tracking-widest ${tone.ink}`}
+              className={`text-xs font-bold ${tone.ink}`}
             >
               {g.kicker}
             </p>
             <div className="flex shrink-0 items-center gap-1.5">
               {deptLabel && (
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[10px] font-bold tracking-wide ${tone.ink}`}
+                  className={`inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-bold tracking-wide ${tone.ink}`}
                   title={`Only the ${deptLabel} department can open this guide`}
                 >
                   {locked && <LockIcon className="h-2.5 w-2.5" />}
@@ -257,7 +257,7 @@ function GuideCard({
                 </span>
               )}
               {g.version && (
-                <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[10px] font-bold tracking-wide text-muted-fg">
+                <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-bold tracking-wide text-muted-fg">
                   {g.version}
                 </span>
               )}
@@ -272,7 +272,7 @@ function GuideCard({
             {g.title}
           </h3>
           <p className="mt-1.5 max-w-2xl text-sm text-ink/80">{g.purpose}</p>
-          <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-muted-fg">
+          <div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-muted-fg">
             <span className={`h-1.5 w-1.5 rounded-full ${tone.rule}`} />
             {[`${g.pages} pages`, g.dated, size].filter(Boolean).join(" · ")}
           </div>
@@ -281,7 +281,7 @@ function GuideCard({
 
       {/* What's inside */}
       <div className="flex flex-1 flex-col px-5 py-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <p className="text-xs font-semibold text-muted-fg">
           Inside
         </p>
         {/* Two columns on the featured card, but flowing DOWN each column so the
@@ -303,7 +303,7 @@ function GuideCard({
           {g.sections.map((s, i) => (
             <li key={s} className="flex items-baseline gap-2.5 text-sm">
               <span
-                className={`w-3.5 shrink-0 text-right text-[11px] font-bold tabular-nums ${tone.ink}`}
+                className={`w-3.5 shrink-0 text-right text-xs font-bold tabular-nums ${tone.ink}`}
               >
                 {i + 1}
               </span>
@@ -337,18 +337,18 @@ function GuideCard({
               href={guideHref(g)}
               target="_blank"
               rel="noreferrer"
-              className="rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-dark"
+              className="rounded-full bg-brand px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-dark"
             >
               Read guide
             </a>
             <a
               href={guideHref(g, true)}
               download
-              className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-canvas"
+              className="rounded-full border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-canvas"
             >
               Download
             </a>
-            <span className="ml-auto text-[11px] font-medium uppercase tracking-wide text-muted-fg">
+            <span className="ml-auto text-xs font-medium text-muted-fg">
               PDF
             </span>
           </>
@@ -367,7 +367,7 @@ function Meta({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-fg">
+      <dt className="text-xs font-semibold text-muted-fg">
         {label}
       </dt>
       <dd className="mt-0.5 text-sm font-medium text-ink">{person.name}</dd>

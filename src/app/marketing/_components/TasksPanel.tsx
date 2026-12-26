@@ -367,7 +367,7 @@ export function TaskItem({
       </div>
 
       {mode === "edit" && (
-        <div className="mt-3 rounded-lg border border-line bg-canvas p-3">
+        <div className="mt-3 rounded-xl bg-canvas p-4">
           <TaskForm
             members={members}
             initial={task}
@@ -461,7 +461,7 @@ export function TasksPanel({
       </PanelHeader>
 
       {composing && (
-        <div className="mb-4 rounded-xl border border-line bg-surface p-4 shadow-sm">
+        <div className="mb-4 panel">
           <TaskForm
             members={members}
             submitLabel="Hand it over"

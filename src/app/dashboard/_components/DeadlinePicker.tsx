@@ -97,7 +97,7 @@ export function DeadlinePicker({
           }`}
         >
           {/* Typed date + time */}
-          <label className="block text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+          <label className="block text-xs font-semibold text-muted-fg">
             Deadline
           </label>
           <div className="mt-1 flex gap-2">
@@ -150,7 +150,7 @@ export function DeadlinePicker({
             {WEEKDAYS.map((w, i) => (
               <div
                 key={i}
-                className="text-[10px] font-semibold uppercase text-muted-fg"
+                className="text-xs font-semibold uppercase text-muted-fg"
               >
                 {w}
               </div>

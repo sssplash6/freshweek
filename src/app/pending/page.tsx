@@ -37,15 +37,15 @@ export default async function PendingPage() {
   const requested = me?.requestedDepartment ?? null;
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-canvas px-6 py-10">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8 text-center shadow-sm">
-        <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-brand">
+    <main className="flex flex-1 items-center justify-center bg-page px-6 py-10">
+      <div className="w-full max-w-sm p-2 text-center">
+        <div className="mb-3 text-base text-muted-fg">
           freshman.academy
         </div>
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-2xl">
           ⏳
         </div>
-        <h1 className="text-2xl font-bold text-ink">Almost in</h1>
+        <h1 className="page-title">Almost in</h1>
         <p className="mt-2 text-sm text-muted-fg">
           {`Your account (${session.user.email ?? "no email"}) isn't on the ${COMPANY_EMAIL_DOMAIN} domain, so a department lead approves it before you're in.`}
           {requested

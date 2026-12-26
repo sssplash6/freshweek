@@ -150,7 +150,7 @@ export function FinanceEditModal({
 
   return (
     <div
-      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={`Revise ${name}'s request`}
@@ -174,7 +174,7 @@ export function FinanceEditModal({
                 <span className="text-xs font-medium text-ink">
                   {`Base salary — ${p.departmentName}`}
                   {p.carriesLedger && (
-                    <span className="block text-[11px] font-normal text-muted-fg">
+                    <span className="block text-xs font-normal text-muted-fg">
                       carries the bonuses, fines and expenses
                     </span>
                   )}
@@ -189,7 +189,7 @@ export function FinanceEditModal({
                     }
                     className="w-32 rounded-lg border border-line px-2.5 py-1 text-right text-sm tabular-nums text-ink focus:border-brand focus:outline-none"
                   />
-                  <span className="text-[11px] text-muted-fg">{PENALTY_CURRENCY}</span>
+                  <span className="text-xs text-muted-fg">{PENALTY_CURRENCY}</span>
                 </span>
               </label>
             ))}
@@ -205,7 +205,7 @@ export function FinanceEditModal({
                 onChange={(e) => setBaseSalary(e.target.value)}
                 className="w-32 rounded-lg border border-line px-2.5 py-1 text-right text-sm tabular-nums text-ink focus:border-brand focus:outline-none"
               />
-              <span className="text-[11px] text-muted-fg">{PENALTY_CURRENCY}</span>
+              <span className="text-xs text-muted-fg">{PENALTY_CURRENCY}</span>
             </span>
           </label>
         )}
@@ -267,7 +267,7 @@ export function FinanceEditModal({
                 className="min-w-0 flex-1 rounded-lg border border-line px-2.5 py-1 text-sm text-ink focus:border-brand focus:outline-none"
               />
               {e.hasReceipt && (
-                <span className="shrink-0 text-[11px] text-muted-fg" title="Has a receipt">
+                <span className="shrink-0 text-xs text-muted-fg" title="Has a receipt">
                   📎
                 </span>
               )}
@@ -300,7 +300,7 @@ export function FinanceEditModal({
                 { id: null, label: "", amount: "0.00", hasReceipt: false },
               ])
             }
-            className="self-start rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-brand transition hover:bg-brand-soft/60"
+            className="self-start rounded-full border border-line px-2.5 py-1 text-xs font-medium text-brand transition hover:bg-brand-soft/60"
           >
             + Add a line
           </button>
@@ -321,7 +321,7 @@ export function FinanceEditModal({
             {formatMoney(netPreview)}
           </span>
         </div>
-        <p className="mt-1 text-right text-[11px] text-muted-fg">
+        <p className="mt-1 text-right text-xs text-muted-fg">
           {`expenses ${formatCents(expensesTotalCents)}`}
         </p>
 
@@ -341,7 +341,7 @@ export function FinanceEditModal({
             type="button"
             disabled={isPending}
             onClick={onClose}
-            className="rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-canvas"
+            className="rounded-full border border-line px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-canvas"
           >
             Cancel
           </button>
@@ -349,7 +349,7 @@ export function FinanceEditModal({
             type="button"
             disabled={isPending || netPreview < 0 || reason.trim().length === 0}
             onClick={save}
-            className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending ? "Saving…" : "Save revision"}
           </button>
@@ -370,10 +370,10 @@ function Section({
 }) {
   return (
     <div className="mt-4 flex flex-col gap-1.5">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+      <p className="text-xs font-semibold text-muted-fg">
         {title}
       </p>
-      <p className="text-[11px] leading-snug text-muted-fg">{hint}</p>
+      <p className="text-xs leading-snug text-muted-fg">{hint}</p>
       {children}
     </div>
   );
@@ -396,7 +396,7 @@ function LineRow({
       <span className="min-w-0 flex-1 truncate text-xs text-ink" title={label}>
         {label}
       </span>
-      <span className="shrink-0 text-[11px] text-muted-fg">
+      <span className="shrink-0 text-xs text-muted-fg">
         {`of ${formatMoney(max)}`}
       </span>
       <input

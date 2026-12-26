@@ -20,7 +20,7 @@ export function DailyReportPrompt({
   return (
     <Link
       href="/daily-reports"
-      className="group flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 transition hover:bg-canvas"
+      className="group flex items-center gap-3 py-1 transition hover:row-wash"
     >
       <span
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"

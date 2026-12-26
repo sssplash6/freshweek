@@ -200,12 +200,12 @@ function DayAgenda({
   return (
     <aside
       aria-label={dateLabel}
-      className="overflow-hidden rounded-xl border border-line bg-surface"
+      className="panel-flush"
     >
-      <h3 className="flex items-baseline gap-2 border-b border-line px-4 py-2.5">
+      <h3 className="flex items-baseline gap-2 border-b border-line py-2.5">
         <span className="text-sm font-semibold text-ink">{dateLabel}</span>
         {ymd === todayYmd && (
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-brand">
+          <span className="text-xs font-semibold text-muted-fg">
             Today
           </span>
         )}
@@ -216,7 +216,7 @@ function DayAgenda({
         )}
       </h3>
       {items.length === 0 ? (
-        <p className="px-4 py-5 text-center text-sm text-muted-fg">
+        <p className="py-5 text-center text-sm text-muted-fg">
           Nothing on this day.
         </p>
       ) : (
@@ -262,7 +262,7 @@ function DayAgenda({
         </ul>
       )}
       {composing === null ? (
-        <div className="ro:hidden flex flex-wrap items-center gap-1.5 border-t border-line bg-canvas/50 px-3 py-2">
+        <div className="ro:hidden flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2">
           {(Object.keys(ADD_LABEL) as CalItem["kind"][]).map((kind) => (
             <button
               key={kind}
@@ -276,8 +276,8 @@ function DayAgenda({
           ))}
         </div>
       ) : (
-        <div className="border-t border-line bg-canvas/50 px-4 py-3">
-          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <div className="border-t border-line py-3">
+          <p className="mb-2.5 text-xs font-semibold text-muted-fg">
             {ADD_LABEL[composing]} · {dateLabel}
           </p>
           {composing === "shoot" && (
@@ -376,7 +376,7 @@ export function CalendarPanel({
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div>
-          <div className="mb-2 flex items-center gap-1 px-1">
+          <div className="mb-2 flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => setMonth((m) => shiftMonth(m, -1))}
@@ -412,7 +412,7 @@ export function CalendarPanel({
               {(Object.keys(DOT_CLS) as CalItem["kind"][]).map((k) => (
                 <span
                   key={k}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-fg"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-fg"
                 >
                   <span className={`h-2 w-2 rounded-full ${DOT_CLS[k]}`} />
                   {KIND_LABEL[k]}
@@ -457,7 +457,7 @@ export function CalendarPanel({
               {WEEKDAYS.map((d) => (
                 <div
                   key={d}
-                  className="bg-surface px-1.5 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-fg"
+                  className="bg-surface px-1.5 py-1.5 text-center text-xs font-semibold text-muted-fg"
                 >
                   {d}
                 </div>
@@ -493,7 +493,7 @@ export function CalendarPanel({
                       }}
                       aria-label={`${dayLabel(ymd)} — ${items.length === 0 ? "nothing planned" : `${items.length} items`}`}
                       aria-pressed={isSelected}
-                      className={`flex h-6 min-w-6 items-center justify-center self-start rounded-full px-1 text-[11px] font-semibold tabular-nums ${
+                      className={`flex h-6 min-w-6 items-center justify-center self-start rounded-full px-1 text-xs font-semibold tabular-nums ${
                         isToday
                           ? "bg-brand text-white"
                           : isSelected
@@ -514,7 +514,7 @@ export function CalendarPanel({
                           select(ymd, `${item.kind}-${item.row.id}`);
                         }}
                         title={chipText(item)}
-                        className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium leading-4 transition hover:brightness-95 ${chipCls(item)}`}
+                        className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-xs font-medium leading-4 transition hover:brightness-95 ${chipCls(item)}`}
                       >
                         {chipText(item)}
                       </button>
@@ -526,7 +526,7 @@ export function CalendarPanel({
                           e.stopPropagation();
                           select(ymd);
                         }}
-                        className="px-1.5 text-left text-[11px] font-medium text-muted-fg transition hover:text-ink"
+                        className="px-1.5 text-left text-xs font-medium text-muted-fg transition hover:text-ink"
                       >
                         +{items.length - MAX_CHIPS} more
                       </button>

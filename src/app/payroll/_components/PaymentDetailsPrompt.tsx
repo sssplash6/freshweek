@@ -134,7 +134,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+            className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
             onClick={() => !isPending && close()}
             role="dialog"
             aria-modal="true"
@@ -155,7 +155,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
               <div className="mt-4 flex flex-col gap-3">
                 {fields.map((f) => (
                   <label key={f.key} className="flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-muted-fg">
+                    <span className="text-xs font-medium text-muted-fg">
                       {f.label}
                     </span>
                     {f.kind === "note" ? (
@@ -210,7 +210,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
                   type="button"
                   disabled={isPending}
                   onClick={submit}
-                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+                  className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
                 >
                   {isPending ? "Sending…" : "Send to finance"}
                 </button>

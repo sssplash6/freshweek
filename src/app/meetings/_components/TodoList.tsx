@@ -91,13 +91,13 @@ export function TodoList({
   return (
     <section>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-fg">To-dos</h2>
+        <h2 className="text-sm font-semibold text-muted-fg">To-dos</h2>
         {canDelegate && ready.length > 1 && (
           <button
             type="button"
             onClick={delegateAll}
             disabled={pending}
-            className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
+            className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
           >
             Assign all {ready.length}
           </button>
@@ -108,13 +108,13 @@ export function TodoList({
         <p className="text-sm text-muted-fg">No to-dos came out of this meeting.</p>
       )}
 
-      <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+      <ul className="divide-y divide-line panel-flush">
         {todos.map((t) => {
           if (t.delegated || !canEdit) {
             const owner = t.delegated?.name ?? nameOf(t.suggestedUserId) ?? t.ownerName;
             const due = t.delegated?.dueLabel ?? t.due;
             return (
-              <li key={t.id} className="flex items-start gap-3 px-4 py-3">
+              <li key={t.id} className="flex items-start gap-3 py-3">
                 {t.delegated ? (
                   <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0 text-brand" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-label="Delegated">
                     <path d="M5 12l5 5L20 7" />
@@ -194,7 +194,7 @@ export function TodoList({
                     type="button"
                     onClick={() => delegate(t.id)}
                     disabled={pending || !mayAssign.has(c.userId ?? "")}
-                    className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+                    className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
                   >
                     Assign
                   </button>

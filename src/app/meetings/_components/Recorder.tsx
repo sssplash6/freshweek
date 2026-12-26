@@ -356,11 +356,11 @@ export function Recorder({
   const unsentMs = Math.max(0, elapsed - uploadedMs);
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-6 text-center">
+    <div className="panel text-center">
       {live || phase === "ending" ? (
         <>
           <p
-            className={`inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${
+            className={`inline-flex items-center gap-2 text-xs font-semibold ${
               phase === "recording" ? "text-red-600" : "text-muted-fg"
             }`}
           >
@@ -381,7 +381,7 @@ export function Recorder({
               style={{ width: `${Math.round(level * 100)}%` }}
             />
           </div>
-          <p className="mt-1 text-[11px] text-muted-fg">
+          <p className="mt-1 text-xs text-muted-fg">
             {phase === "recording" ? "Microphone level" : " "}
           </p>
 
@@ -397,7 +397,7 @@ export function Recorder({
                 <button
                   type="button"
                   onClick={pause}
-                  className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
+                  className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
                 >
                   Pause
                 </button>
@@ -405,7 +405,7 @@ export function Recorder({
                 <button
                   type="button"
                   onClick={resume}
-                  className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
+                  className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
                 >
                   Resume
                 </button>
@@ -413,7 +413,7 @@ export function Recorder({
               <button
                 type="button"
                 onClick={end}
-                className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
               >
                 End meeting and write notes
               </button>
@@ -441,14 +441,14 @@ export function Recorder({
                   type="button"
                   onClick={start}
                   disabled={phase === "starting"}
-                  className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink transition hover:bg-canvas disabled:opacity-50"
+                  className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink transition hover:bg-canvas disabled:opacity-50"
                 >
                   Continue recording
                 </button>
                 <button
                   type="button"
                   onClick={end}
-                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
+                  className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
                 >
                   End meeting and write notes
                 </button>

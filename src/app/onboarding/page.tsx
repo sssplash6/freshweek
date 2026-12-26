@@ -65,13 +65,13 @@ export default async function OnboardingPage() {
       : null);
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-canvas px-6 py-10">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8 shadow-sm">
+    <main className="flex flex-1 items-center justify-center bg-page px-6 py-10">
+      <div className="w-full max-w-sm p-2">
         <div className="text-center">
-          <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-brand">
+          <div className="mb-3 text-base text-muted-fg">
             freshman.academy
           </div>
-          <h1 className="text-2xl font-bold text-ink">Finish your profile</h1>
+          <h1 className="page-title">Finish your profile</h1>
           <p className="mt-2 text-sm text-muted-fg">
             A few details before you start. This is a one-time setup.
           </p>

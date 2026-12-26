@@ -227,10 +227,10 @@ export default async function PayrollStatsPage({
   ];
 
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
+    <div className="page-wrap">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Payroll stats</h1>
+          <h1 className="page-title">Payroll stats</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {label}
             {dept ? ` · ${dept}` : " · all departments"} — filed requests only;
@@ -270,9 +270,9 @@ export default async function PayrollStatsPage({
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+      <div className="grid gap-x-10 sm:grid-cols-3">
+        <div className="panel">
+          <p className="text-xs font-semibold text-muted-fg">
             Filed
           </p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-ink">
@@ -288,8 +288,8 @@ export default async function PayrollStatsPage({
               : `${outstanding.length} outstanding (deferred included) — they file next cycle.`}
           </p>
         </div>
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <div className="panel">
+          <p className="text-xs font-semibold text-muted-fg">
             Total payroll
           </p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-ink">
@@ -299,8 +299,8 @@ export default async function PayrollStatsPage({
             {delta(current.net, prev?.net ?? null)}
           </p>
         </div>
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <div className="panel">
+          <p className="text-xs font-semibold text-muted-fg">
             The split
           </p>
           <dl className="mt-2 flex flex-col gap-1">
@@ -312,7 +312,7 @@ export default async function PayrollStatsPage({
                     {formatMoney(r.cur)}
                   </span>
                   {r.prev != null && r.cur !== r.prev && (
-                    <span className="ml-1 tabular-nums text-[10px] text-muted-fg">
+                    <span className="ml-1 tabular-nums text-xs text-muted-fg">
                       {r.cur > r.prev ? "▲" : "▼"}
                       {formatMoney(Math.abs(r.cur - r.prev))}
                     </span>
@@ -324,11 +324,11 @@ export default async function PayrollStatsPage({
         </div>
       </div>
 
-      <section className="mt-6 rounded-xl border border-line bg-surface p-4">
-        <h2 className="text-sm font-semibold text-ink">Payroll, last 12 months</h2>
-        <p className="mb-2 mt-0.5 text-xs text-muted-fg">
+      <section className="sec">
+        <div className="sec-head"><h2>Payroll, last 12 months</h2>
+        <p className="mt-1 text-sm text-muted-fg">
           Net totals of filed requests{dept ? ` · ${dept}` : ""}.
-        </p>
+        </p></div>
         <ColumnChart
           points={window.map((x) => ({
             label: monthLabel(x),
@@ -339,13 +339,13 @@ export default async function PayrollStatsPage({
         />
       </section>
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        <section className="rounded-xl border border-line bg-surface p-4">
-          <h2 className="text-sm font-semibold text-ink">Departments — {label}</h2>
-          <p className="mb-3 mt-0.5 text-xs text-muted-fg">
+      <div className="grid gap-x-10 lg:grid-cols-2">
+        <section className="sec sec-wide">
+          <div className="sec-head"><h2>Departments — {label}</h2>
+          <p className="mt-1 text-sm text-muted-fg">
             Net payroll per department. People with seats in several
             departments count in each, so bars can overlap.
-          </p>
+          </p></div>
           {deptSums.size === 0 ? (
             <p className="text-xs text-muted-fg">Nothing filed this month yet.</p>
           ) : (
@@ -362,13 +362,13 @@ export default async function PayrollStatsPage({
           )}
         </section>
 
-        <section className="rounded-xl border border-line bg-surface p-4">
-          <h2 className="text-sm font-semibold text-ink">
+        <section className="sec sec-wide">
+          <div className="sec-head"><h2>
             Preferred payment methods — {label}
           </h2>
-          <p className="mb-3 mt-0.5 text-xs text-muted-fg">
+          <p className="mt-1 text-sm text-muted-fg">
             How the filed requests want to be paid{dept ? ` · ${dept}` : ""}.
-          </p>
+          </p></div>
           {selectedSubs.length === 0 ? (
             <p className="text-xs text-muted-fg">Nothing filed this month yet.</p>
           ) : (
@@ -388,12 +388,12 @@ export default async function PayrollStatsPage({
         </section>
       </div>
 
-      <section className="mt-3 rounded-xl border border-line bg-surface p-4">
-        <h2 className="text-sm font-semibold text-ink">Bonuses vs fines</h2>
-        <p className="mb-2 mt-0.5 text-xs text-muted-fg">
+      <section className="sec">
+        <div className="sec-head"><h2>Bonuses vs fines</h2>
+        <p className="mt-1 text-sm text-muted-fg">
           What each month&rsquo;s filings added in bonuses against what they
           deducted in fines{dept ? ` · ${dept}` : ""}.
-        </p>
+        </p></div>
         <PairColumnChart
           points={window.map((x) => {
             const s = byPeriod.get(x.id) ?? ZERO;
