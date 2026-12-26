@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
@@ -856,14 +855,6 @@ export default async function DashboardPage({
           </h1>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-          {(viewerIsLead || viewerIsAdmin) && (
-            <Link
-              href={viewerIsLead ? "/department" : "/departments"}
-              className="hidden items-center whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-brand transition hover:bg-canvas hover:ring-2 hover:ring-brand-soft sm:inline-flex"
-            >
-              {viewerIsLead ? "My Department" : "Departments"}
-            </Link>
-          )}
           <WeekProgress percent={overall} label={isMonth ? "Month" : "Week"} />
           <div className="flex items-center gap-2">
             <SignupRequestsButton
