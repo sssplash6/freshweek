@@ -207,7 +207,7 @@ export function ReportView({
               <button
                 type="button"
                 onClick={() => setConfirm("delete")}
-                className="rounded-lg px-3 py-2 text-sm font-semibold text-red-600 transition hover:text-red-700"
+                className="rounded-lg px-3 py-2 text-sm font-semibold text-red-700 transition hover:text-red-800"
               >
                 Delete
               </button>
