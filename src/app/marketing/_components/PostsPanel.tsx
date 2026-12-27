@@ -326,7 +326,7 @@ export function PostItem({
   const done = () => setMode("view");
 
   return (
-    <li id={id} className={`px-4 py-2${highlighted ? " bg-brand-soft/40" : ""}`}>
+    <li id={id} className={`py-2.5${highlighted ? " -mx-2 rounded-lg bg-brand-soft/40 px-2" : ""}`}>
       <div className="flex items-start gap-3">
         <RowClock clock={clock} dayLabel={post.dayLabel} timeLabel={post.timeLabel} />
         <div className="min-w-0 flex-1">
@@ -512,7 +512,7 @@ export function PostsPanel({
   const empty = overdue.length === 0 && scheduled.length === 0;
 
   return (
-    <section id="posts" className="scroll-mt-6">
+    <section id="posts" className="card scroll-mt-4">
       <PanelHeader title="Posting calendar" hint="What goes out, on which channels, and when.">
         {!composing && (
           <button

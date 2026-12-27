@@ -339,7 +339,7 @@ export default async function TeamPayrollPage({
           the net of each request — salary plus compensations and expenses,
           less any fines — because that is the number finance will actually
           pay, and the two parts a lead has a say in are broken out beside it. */}
-      <section className="mb-4 grid grid-cols-3 gap-3">
+      <section className="figures mb-4 grid grid-cols-3 gap-3">
         <Figure
           label="Requested"
           value={formatMoney(requestedTotal)}
@@ -393,7 +393,7 @@ export default async function TeamPayrollPage({
               <SelectAllTick />
             </div>
           )}
-          <ul className="flex flex-col">
+          <ul className="card flex flex-col py-1!">
             {rows.map((r) => {
               const { s } = r;
               const canSettle = settleable(r);

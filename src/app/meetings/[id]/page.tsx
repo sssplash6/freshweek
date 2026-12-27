@@ -172,7 +172,7 @@ export default async function MeetingPage({
       )}
 
       {m.status === "READY" && m.file && !report && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <PdfNotes
             meetingId={id}
             title={title}
@@ -193,7 +193,7 @@ export default async function MeetingPage({
       )}
 
       {m.status === "READY" && report && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <ReportView
             key={m.updatedAt.toISOString()}
             meetingId={id}
@@ -217,7 +217,7 @@ export default async function MeetingPage({
       )}
 
       {transcript && m.status !== "RECORDING" && (
-        <details className="mt-5 panel-flush">
+        <details className="mt-4 panel-flush">
           <summary className="cursor-pointer select-none py-2 text-sm font-semibold text-ink">
             {uploaded ? "Uploaded notes" : "Transcript"}
             <span className="ml-2 text-xs font-normal text-muted-fg">

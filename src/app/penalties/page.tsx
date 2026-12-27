@@ -23,18 +23,14 @@ import { REASONS } from "./reasons";
 const POLICY: {
   title: string;
   scope: string;
-  edge: string;
-  heading: string;
-  chip: string;
+  dot: string;
   rows: { label: string; amount: string; emphasis?: boolean }[];
   note: string | null;
 }[] = [
   {
     title: "Absences",
     scope: "Only department leaders",
-    edge: "border-t-red-400",
-    heading: "text-red-700",
-    chip: "text-red-700",
+    dot: "bg-red-500",
     rows: [
       { label: "1st absence", amount: "$40" },
       { label: "2nd absence in a row", amount: "$60" },
@@ -46,9 +42,7 @@ const POLICY: {
   {
     title: "Late attendance",
     scope: "Only department leaders",
-    edge: "border-t-orange-400",
-    heading: "text-orange-700",
-    chip: "text-orange-700",
+    dot: "bg-orange-400",
     rows: [
       { label: "Up to 10 minutes", amount: "$20" },
       { label: "10 to 20 minutes", amount: "$30" },
@@ -59,9 +53,7 @@ const POLICY: {
   {
     title: "Weekly goals & reports",
     scope: "Only department leaders",
-    edge: "border-t-brand",
-    heading: "text-brand",
-    chip: "text-brand",
+    dot: "bg-brand",
     rows: [
       { label: "Late submission", amount: "$20" },
       { label: "Non-submission", amount: "$40" },
@@ -71,9 +63,7 @@ const POLICY: {
   {
     title: "Communication",
     scope: "All team members",
-    edge: "border-t-violet-400",
-    heading: "text-violet-700",
-    chip: "text-violet-700",
+    dot: "bg-violet-500",
     rows: [
       { label: "No response within 2 business days (Mon–Fri)", amount: "$10" },
     ],
@@ -301,10 +291,13 @@ export default async function PenaltiesPage() {
           {POLICY.map((p) => (
             <div
               key={p.title}
-              className={`border-t-2 pt-3 ${p.edge}`}
+              className="border-t border-line pt-3 max-sm:first:border-t-0 max-sm:first:pt-0 sm:border-t-0 sm:pt-0"
             >
               <div className="flex items-baseline justify-between gap-x-3 xl:flex-col">
-                <h3 className={`text-sm font-bold ${p.heading}`}>{p.title}</h3>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${p.dot}`} aria-hidden="true" />
+                  {p.title}
+                </h3>
                 <span className="shrink-0 text-xs font-semibold text-muted-fg">
                   {p.scope}
                 </span>
@@ -323,7 +316,7 @@ export default async function PenaltiesPage() {
                       {r.label}
                     </span>
                     <span
-                      className={`shrink-0 text-xs font-semibold tabular-nums ${p.chip}`}
+                      className="shrink-0 text-xs font-semibold tabular-nums text-ink"
                     >
                       {r.amount}
                     </span>

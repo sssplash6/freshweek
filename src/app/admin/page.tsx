@@ -957,7 +957,7 @@ function StatStrip({
   stats: { label: string; value: string | number }[];
 }) {
   return (
-    <section className="flex flex-wrap gap-x-10 gap-y-4 border-t border-line pt-4">
+    <section className="card mt-4 flex flex-wrap gap-x-10 gap-y-4">
       {stats.map((s) => (
         <div key={s.label}>
           <div className="text-xl font-semibold tabular-nums text-ink">

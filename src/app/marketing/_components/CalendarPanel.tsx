@@ -200,7 +200,7 @@ function DayAgenda({
   return (
     <aside
       aria-label={dateLabel}
-      className="panel-flush"
+      className="max-lg:border-t max-lg:border-line max-lg:pt-1 lg:border-l lg:border-line lg:pl-5"
     >
       <h3 className="flex items-baseline gap-2 border-b border-line py-2.5">
         <span className="text-sm font-semibold text-ink">{dateLabel}</span>
@@ -262,7 +262,7 @@ function DayAgenda({
         </ul>
       )}
       {composing === null ? (
-        <div className="ro:hidden flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2">
+        <div className="ro:hidden flex flex-wrap items-center gap-1.5 border-t border-line py-3">
           {(Object.keys(ADD_LABEL) as CalItem["kind"][]).map((kind) => (
             <button
               key={kind}
@@ -368,13 +368,13 @@ export function CalendarPanel({
   const onThisMonth = month === todayYmd.slice(0, 7);
 
   return (
-    <section id="calendar" className="scroll-mt-6">
+    <section id="calendar" className="card scroll-mt-4">
       <PanelHeader
         title="Calendar"
         hint="The whole department's month at a glance: shoots, posts and task deadlines together. Pick one or more programs to see only their work."
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-1">
             <button

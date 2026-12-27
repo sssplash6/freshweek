@@ -370,11 +370,7 @@ export default async function DepartmentPanelPage() {
       {teamPayroll && (
         <Link
           href="/payroll/team"
-          className={`mb-4 flex flex-wrap items-center gap-3 border-t py-2.5 transition ${
-            teamPayroll.waiting > 0
-              ? "border-amber-200 hover:row-wash"
-              : "border-line hover:row-wash"
-          }`}
+          className="card mb-4 flex flex-wrap items-center gap-3 transition hover:border-brand/40"
         >
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-ink">

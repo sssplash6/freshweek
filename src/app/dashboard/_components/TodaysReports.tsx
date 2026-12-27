@@ -31,10 +31,10 @@ export function TodaysReports({ rows }: { rows: TodaysReportRow[] }) {
     );
 
   return (
-    <section>
+    <section className="card">
       <Link
         href="/daily-reports?view=review"
-        className="group inline-flex items-center gap-1 text-sm font-semibold text-ink transition hover:text-brand"
+        className="group inline-flex items-center gap-1 sec-title transition hover:text-brand"
       >
         Today&rsquo;s reports
         <ChevronIcon
@@ -42,7 +42,7 @@ export function TodaysReports({ rows }: { rows: TodaysReportRow[] }) {
           aria-hidden="true"
         />
       </Link>
-      <div className="mt-3 panel">
+      <div className="mt-1">
         {rows.map((r) => {
           const expandable = r.content != null && r.content.length > 0;
           const isOpen = open.includes(r.id);
@@ -87,7 +87,7 @@ export function TodaysReports({ rows }: { rows: TodaysReportRow[] }) {
           return (
             <div
               key={r.id}
-              className="border-t border-line py-2.5 first:border-t-0"
+              className="border-t border-line py-2.5 first:border-t-0 last:pb-0"
             >
               {expandable ? (
                 <button

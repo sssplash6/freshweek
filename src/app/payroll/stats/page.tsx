@@ -270,7 +270,7 @@ export default async function PayrollStatsPage({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 sm:gap-x-10">
+      <div className="figures grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 sm:gap-x-10">
         <div className="panel">
           <p className="text-xs font-semibold text-muted-fg">
             Filed
@@ -324,7 +324,7 @@ export default async function PayrollStatsPage({
         </div>
       </div>
 
-      <div className="grid gap-x-10 lg:grid-cols-2">
+      <div className="grid gap-x-4 lg:grid-cols-2">
       <section className="sec">
         <div className="sec-head"><h2>Payroll, last 12 months</h2>
         <p className="mt-1 text-sm text-muted-fg">

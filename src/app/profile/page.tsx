@@ -79,7 +79,7 @@ export default async function ProfilePage() {
         </div>
         <BackLink href="/dashboard" label="My dashboard" />
       </header>
-      <div className="grid items-start gap-x-10 gap-y-4 xl:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <div className="panel">
           <ProfileForm
             defaults={{

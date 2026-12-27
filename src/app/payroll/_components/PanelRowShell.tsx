@@ -104,6 +104,7 @@ export function PanelRowShell({
               {summary.statusLabel}
             </span>
           )}
+          <span className="flex shrink-0 items-center gap-3">
           <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">
             {summary.netLabel}
           </span>
@@ -112,6 +113,7 @@ export function PanelRowShell({
             aria-hidden="true"
           >
             ▾
+          </span>
           </span>
           </span>
         </button>

@@ -76,7 +76,7 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
 
       <TeamStrip report={active} />
 
-      <div className="mt-4 grid gap-x-10 lg:grid-cols-2">
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <Panel title={range === "all" ? "Completion by week" : "Completion by person"}>
           {range === "all" ? (
             active.trend.length > 0 ? (
@@ -118,15 +118,15 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
         </Panel>
       </div>
 
-      <section className="mt-5">
-        <h3 className="mb-2 px-3 text-sm font-semibold text-ink">
+      <section className="card mt-4">
+        <h3 className="sec-title mb-2">
           People ({active.employees.length})
         </h3>
 
         {active.employees.length === 0 ? (
           <Empty>No users yet.</Empty>
         ) : (
-          <div className="panel-flush">
+          <div className="panel-flush -mx-3">
             <div
               className={`${ROW} border-b border-line px-3 py-2 text-xs font-semibold text-muted-fg`}
               aria-hidden="true"
@@ -211,7 +211,7 @@ function TeamStrip({ report }: { report: RangeReport }) {
     },
   ];
   return (
-    <section className="mt-4 flex flex-wrap gap-x-8 gap-y-4 border-t border-line pt-4">
+    <section className="card mt-4 flex flex-wrap gap-x-8 gap-y-4">
       {stats.map((s) => (
         <div key={s.label}>
           <div
@@ -408,7 +408,7 @@ function Panel({
 }) {
   return (
     <section className="panel">
-      <h3 className="mb-3 text-sm font-semibold text-ink">{title}</h3>
+      <h3 className="sec-title mb-3">{title}</h3>
       {children}
     </section>
   );

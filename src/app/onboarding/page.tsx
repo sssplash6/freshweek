@@ -65,7 +65,7 @@ export default async function OnboardingPage() {
       : null);
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-page px-6 py-10">
+    <main className="flex flex-1 items-center justify-center bg-surface px-6 py-10">
       <div className="w-full max-w-sm p-2">
         <div className="text-center">
           <div className="mb-3 text-base text-muted-fg">

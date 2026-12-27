@@ -5,12 +5,12 @@
 /* ro: inside a read-only view (an element carrying data-readonly). */
 @custom-variant ro (&:where([data-readonly], [data-readonly] *));
 
-/* Brand palette: blue for actions, orange for progress, grey neutrals, on a
-   plain white page. */
+/* Brand palette: blue for actions, orange for progress, grey neutrals: white
+   blocks on a pale page. */
 @theme {
-  --color-page: #ffffff; /* the page itself */
-  --color-canvas: #f3f5f8; /* pale tint on it: hovers, wells, table footers */
-  --color-surface: #ffffff; /* what floats or takes typing: menus, pop-ups, fields */
+  --color-page: #f3f5f8; /* the page behind the blocks */
+  --color-canvas: #f3f5f8; /* the same tint inside a block: hovers, wells, table footers */
+  --color-surface: #ffffff; /* blocks, the menu, pop-ups, fields */
   --color-line: #e3e6eb; /* hairlines / tracks */
 
   --color-brand: #124b84; /* deep blue */
@@ -136,9 +136,9 @@ body:has([data-sitenav]) {
   color-scheme: dark;
 
   /* Neutral charcoal, no blue in it, so the colours on it stay bright. */
-  --color-page: #1e1e20;
-  --color-canvas: #2b2b2e;
-  --color-surface: #28282b;
+  --color-page: #161618;
+  --color-canvas: #2c2c30;
+  --color-surface: #212124;
   --color-line: #3a3a3e;
   --color-logo: #f4f4f6;
   --color-scrim: rgb(0 0 0 / 0.55);
@@ -278,9 +278,8 @@ body {
   }
 }
 
-/* The page furniture. One look everywhere: a wide white page, a large title,
-   and sections divided by a hairline instead of boxed, with the section's
-   heading standing beside its rows once there is room. */
+/* The page furniture. One look everywhere: a pale page with a large title on it,
+   and one white block per section below. */
 @utility page-wrap {
   margin-inline: auto;
   width: 100%;
@@ -328,14 +327,41 @@ body {
     font-size: 2rem;
   }
 }
-/* What used to be a card: its own content under a hairline. */
+/* A block: the one container in the app. A page is a stack (or columns) of
+   these, 1rem apart. Lines are only for the rows inside one. */
+@utility card {
+  border: 1px solid var(--color-line);
+  border-radius: 0.875rem;
+  background-color: var(--color-surface);
+  padding: 1rem;
+  @media (width >= 40rem) {
+    padding: 1.125rem 1.25rem;
+  }
+  & > :is(.panel, .panel-flush):first-child {
+    border-top-width: 0;
+  }
+}
+/* A block on its own, or a part of the block it sits in: blocks never nest, so
+   inside one this is only a hairline above its content. */
 @utility panel {
-  border-top: 1px solid var(--color-line);
-  padding-block: 0.875rem;
+  @apply card;
+  :where(.card, .sec, .panel, .panel-flush, .modal-in) & {
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background-color: transparent;
+    padding: 0.875rem 0;
+  }
 }
 /* The same around rows or a table that bring their own spacing. */
 @utility panel-flush {
-  border-top: 1px solid var(--color-line);
+  @apply card;
+  padding-block: 0.375rem;
+  :where(.card, .sec, .panel, .panel-flush, .modal-in) & {
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background-color: transparent;
+    padding: 0;
+  }
   & :is(th, td):first-child {
     padding-left: 0;
   }
@@ -343,39 +369,45 @@ body {
     padding-right: 0;
   }
 }
+/* A row of figures: one block, its cells side by side without lines. */
+@utility figures {
+  @apply card;
+  & > .panel {
+    border-width: 0;
+    padding: 0;
+  }
+}
 /* The tint under a row that is pointed at or open. It reaches a little past
    the row, so the row's words can sit on the page edge. */
 @utility row-wash {
-  --wash: color-mix(in srgb, var(--color-canvas) 75%, var(--color-page));
+  --wash: color-mix(in srgb, var(--color-canvas) 75%, var(--color-surface));
   background-color: var(--wash);
   box-shadow:
     -0.75rem 0 0 var(--wash),
     0.75rem 0 0 var(--wash);
 }
-/* A section: a line, its heading, then its content at the full width. The
-   heading stays on top: beside the content it left a tall gap under every short
-   form and an empty strip beside every long list. */
+/* A section: a block with a heading. */
 @utility sec {
-  margin-top: 1.25rem;
-  border-top: 1px solid var(--color-line);
-  padding-top: 1rem;
+  @apply card;
+  margin-top: 1rem;
   & > .sec-head {
-    margin-bottom: 0.625rem;
+    margin-bottom: 0.75rem;
   }
   & > .sec-head + :is(.panel, .panel-flush) {
-    border-top: 0;
+    border-top-width: 0;
     padding-top: 0;
   }
   & > .panel:last-child {
     padding-bottom: 0;
   }
 }
+/* The one heading size inside pages. */
 @utility sec-title {
   color: var(--color-ink);
-  font-size: 1.25rem;
-  line-height: 1.625rem;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.014em;
 }
 @utility sec-head {
   & > h2 {

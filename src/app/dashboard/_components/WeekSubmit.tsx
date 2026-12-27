@@ -32,12 +32,12 @@ export function WeekSubmit({
   const [isPending, startTransition] = useTransition();
   const submit = scope === "month" ? submitMonth : submitWeek;
   const reopen = scope === "month" ? reopenMonth : reopenWeek;
-  const spacing = placement === "bottom" ? "mt-5" : "mb-5";
+  const spacing = placement === "bottom" ? "border-t pt-4" : "pb-4";
 
   if (locked) {
     return (
       <div
-        className={`${spacing} flex items-center gap-2.5`}
+        className={`${spacing} flex items-center gap-2.5 border-line`}
       >
         <CheckCircleIcon className="h-4 w-4 shrink-0 text-brand" />
         <p className="min-w-0 flex-1 truncate text-sm text-ink">
@@ -63,7 +63,7 @@ export function WeekSubmit({
 
   return (
     <div
-      className={`${spacing} flex items-center gap-3 border-t border-dashed border-line py-2.5`}
+      className={`${spacing} flex items-center gap-3 border-line`}
     >
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-ink">

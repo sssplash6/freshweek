@@ -88,9 +88,9 @@ export function LeadRoster({
         return (
           <section
             key={d.id}
-            className="panel-flush"
+            className="card"
           >
-            <div className="flex items-baseline gap-2 border-b border-line py-2">
+            <div className="flex items-baseline gap-2 border-b border-line pb-2.5">
               <h2 className="sec-title">{d.name}</h2>
               <span className="text-xs font-semibold tabular-nums text-muted-fg">
                 {d.people.length}

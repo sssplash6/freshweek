@@ -2,9 +2,9 @@
 // shape in its own colour (tokens --color-sym-*, brighter in dark), with the
 // detail cut out in the page colour so it reads on a white or a dark page.
 
-const CUT = { fill: "var(--color-page)" };
+const CUT = { fill: "var(--color-surface)" };
 const LINE = {
-  stroke: "var(--color-page)",
+  stroke: "var(--color-surface)",
   fill: "none",
   strokeWidth: 2.2,
   strokeLinecap: "round",

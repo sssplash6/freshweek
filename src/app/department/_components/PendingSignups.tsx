@@ -29,8 +29,8 @@ export function PendingSignups({
 }) {
   if (signups.length === 0) return null;
   return (
-    <section className="border-t border-amber-200">
-      <div className="flex items-baseline gap-2 border-b border-line py-2">
+    <section className="card">
+      <div className="flex items-baseline gap-2 border-b border-line pb-2.5">
         <h2 className="sec-title">Waiting for approval</h2>
         <span className="text-xs font-semibold tabular-nums text-amber-800">
           {signups.length}
@@ -93,7 +93,7 @@ function SignupRow({
         {error && <p className="text-xs text-red-600">{error}</p>}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:pl-12">
         <button
           type="button"
           disabled={isPending}

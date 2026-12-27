@@ -164,16 +164,16 @@ export function DepartmentManager({
         </div>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:grid-cols-[19rem_minmax(0,1fr)] md:gap-10">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:grid-cols-[19rem_minmax(0,1fr)]">
         {/* The rail — every department at a glance. On phones it collapses to
             a horizontal strip of chips rather than eating the page. */}
         <aside
           ref={railRef}
           onKeyDown={onRailKeyDown}
-          className="panel-flush md:sticky md:top-6"
+          className="card p-2! md:sticky md:top-4"
         >
           <NewDepartmentComposer onCreated={setPendingSelect} />
-          <ul className="flex gap-1 overflow-x-auto p-2 md:max-h-[32rem] md:flex-col md:overflow-y-auto md:overflow-x-hidden">
+          <ul className="flex gap-1 overflow-x-auto py-2 md:max-h-[32rem] md:flex-col md:overflow-y-auto md:overflow-x-hidden">
             {visible.map((d) => (
               <RailItem
                 key={d.id}
@@ -189,7 +189,7 @@ export function DepartmentManager({
             )}
           </ul>
           {unassigned.length > 0 && (
-            <div className="border-t border-line p-2">
+            <div className="border-t border-line pt-2">
               <button
                 type="button"
                 data-rail-id={UNASSIGNED}
@@ -222,7 +222,7 @@ export function DepartmentManager({
         {/* The focused department — keyed so switching re-enters with rise-in. */}
         <section
           key={activeId}
-          className="rise-in flex min-h-80 flex-col panel-flush"
+          className="rise-in card flex min-h-80 flex-col"
         >
           {activeId === UNASSIGNED ? (
             <UnassignedPanel people={unassigned} departments={departments} />
@@ -361,7 +361,7 @@ function NewDepartmentComposer({
   }
 
   return (
-    <div className="border-b border-line p-2">
+    <div className="border-b border-line pb-2">
       {open ? (
         <div className="rise-in">
           <div className="flex items-center gap-1.5">
@@ -459,7 +459,7 @@ function DepartmentPanel({
     <>
       {/* Header: name (click the pencil to rename in place), the meta line,
           and the three department verbs tucked into quiet controls. */}
-      <header className="shrink-0 border-b border-line py-2.5">
+      <header className="shrink-0 border-b border-line pb-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {renaming ? (
             <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -595,7 +595,7 @@ function DepartmentPanel({
       </div>
 
       {addable.length > 0 && (
-        <footer className="shrink-0 border-t border-line py-2">
+        <footer className="shrink-0 border-t border-line pt-3">
           <Picker
             buttonLabel={`Add someone to ${d.name}`}
             searchPlaceholder="Type a name…"
@@ -706,7 +706,7 @@ function UnassignedPanel({
 }) {
   return (
     <>
-      <header className="shrink-0 border-b border-line py-2.5">
+      <header className="shrink-0 border-b border-line pb-2.5">
         <h2 className="text-base font-bold text-ink">No department</h2>
         <p className="mt-1 text-xs text-muted-fg">
           Mid-onboarding, or their departments were deleted — place them.

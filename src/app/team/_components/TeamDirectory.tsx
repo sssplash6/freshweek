@@ -237,7 +237,7 @@ export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
                 <tr className="border-b border-line text-xs font-medium text-muted-fg">
                   <th
                     scope="col"
-                    className="sticky left-0 bg-page px-4 py-2 shadow-[inset_-1px_0_0_0_var(--color-line)]"
+                    className="sticky left-0 bg-surface px-4 py-2 shadow-[inset_-1px_0_0_0_var(--color-line)]"
                   >
                     Person
                   </th>
@@ -282,7 +282,7 @@ export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
                         here never shows up. */}
                     <th
                       scope="row"
-                      className="sticky left-0 bg-page px-4 py-2 font-normal shadow-[inset_-1px_0_0_0_var(--color-line)] transition group-hover:bg-canvas"
+                      className="sticky left-0 bg-surface px-4 py-2 font-normal shadow-[inset_-1px_0_0_0_var(--color-line)] transition group-hover:bg-canvas"
                     >
                       <span className="flex items-center gap-2.5">
                         <span

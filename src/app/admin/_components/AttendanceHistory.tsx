@@ -77,7 +77,7 @@ export function AttendanceHistory({
             <table className="border-separate border-spacing-x-1 border-spacing-y-1 text-sm">
               <thead>
                 <tr>
-                  <th className="sticky left-0 bg-page" />
+                  <th className="sticky left-0 bg-surface" />
                   {orderedColumns.map((c, i) => (
                     <th
                       key={i}
@@ -91,7 +91,7 @@ export function AttendanceHistory({
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="sticky left-0 bg-page pr-3">
+                    <td className="sticky left-0 bg-surface pr-3">
                       <span className="flex items-center gap-2">
                         <span
                           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm ${r.bg}`}

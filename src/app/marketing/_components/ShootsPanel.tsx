@@ -304,7 +304,7 @@ export function ShootItem({
   const done = () => setMode("view");
 
   return (
-    <li id={id} className={`px-4 py-2${highlighted ? " bg-brand-soft/40" : ""}`}>
+    <li id={id} className={`py-2.5${highlighted ? " -mx-2 rounded-lg bg-brand-soft/40 px-2" : ""}`}>
       <div className="flex items-start gap-3">
         <RowClock clock={clock} dayLabel={shoot.dayLabel} timeLabel={shoot.timeLabel} />
         <div className="min-w-0 flex-1">
@@ -460,7 +460,7 @@ export function ShootsPanel({
   const empty = awaiting.length === 0 && upcoming.length === 0;
 
   return (
-    <section id="shoots" className="scroll-mt-6">
+    <section id="shoots" className="card scroll-mt-4">
       <PanelHeader
         title="Production calendar"
         hint="What gets filmed, when, where and by whom."

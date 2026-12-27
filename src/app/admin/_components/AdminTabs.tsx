@@ -16,13 +16,13 @@ export function AdminTabs({ tab }: { tab: AdminTab }) {
     { key: "perf", label: "Performance", href: "/admin?tab=perf" },
   ];
   return (
-    <nav className="mb-4 flex gap-6 border-b border-line">
+    <nav className="mb-4 flex gap-6 overflow-x-auto border-b border-line max-sm:gap-4">
       {TABS.map((t) => (
         <Link
           key={t.key}
           href={t.href}
           aria-current={tab === t.key ? "page" : undefined}
-          className={`-mb-px border-b-2 pb-2 text-sm font-semibold transition ${
+          className={`whitespace-nowrap border-b-2 pb-2 text-sm font-semibold transition ${
             tab === t.key
               ? "border-brand text-ink"
               : "border-transparent text-muted-fg hover:text-ink"

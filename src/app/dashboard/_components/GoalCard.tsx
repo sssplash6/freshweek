@@ -274,7 +274,7 @@ export function GoalCard({
 
   return (
     <article
-      className={`border-t pb-3 pt-4 transition-colors ${
+      className={`border-t py-4 transition-colors first:border-t-0 first:pt-0 last:pb-0 ${
         completed ? "border-brand" : "border-line"
       }`}
     >
@@ -689,7 +689,7 @@ function SubtaskRow({
   const isTemp = s.id.startsWith("temp-");
 
   return (
-    <li className="group flex items-start gap-3 rounded-lg px-1 py-1.5 hover:bg-canvas">
+    <li className="group flex items-start gap-4.5 rounded-lg py-1.5 pl-1.5 pr-1 hover:bg-canvas">
       <input
         type="checkbox"
         checked={s.isDone}

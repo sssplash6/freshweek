@@ -13,7 +13,7 @@ export default async function SignInPage({
   const { error } = await searchParams;
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-page px-6">
+    <main className="flex flex-1 items-center justify-center bg-surface px-6">
       <div className="w-full max-w-sm p-2">
         <div className="mb-8 text-center">
           <div className="mb-3 text-base text-muted-fg">

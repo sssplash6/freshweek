@@ -89,9 +89,9 @@ export function TodoList({
   const nameOf = (id: string | null) => people.find((p) => p.id === id)?.name ?? null;
 
   return (
-    <section>
+    <section className="card">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-muted-fg">To-dos</h2>
+        <h2 className="sec-title">To-dos</h2>
         {canDelegate && ready.length > 1 && (
           <button
             type="button"
@@ -150,7 +150,7 @@ export function TodoList({
           const c = pick(t.id);
           const chosen = nameOf(c.userId);
           return (
-            <li key={t.id} className="px-4 py-2">
+            <li key={t.id} className="-mx-1 py-2.5">
               <div className="flex items-start gap-2">
                 <input
                   value={c.title}
@@ -208,7 +208,7 @@ export function TodoList({
         })}
 
         {canEdit && (
-          <li className="px-4 py-2">
+          <li className="-mx-1 py-2.5">
             <form
               className="flex items-center gap-2"
               onSubmit={(e) => {

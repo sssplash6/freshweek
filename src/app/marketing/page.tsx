@@ -313,15 +313,15 @@ export default async function MarketingPage() {
 
       <nav
         aria-label="Content plan at a glance"
-        className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4"
+        className="card mb-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4"
       >
         {tiles.map((t) => (
           <a
             key={t.label}
             href={t.href}
-            className="group border-t border-line py-2.5 transition hover:border-brand"
+            className="group"
           >
-            <span className="block text-xs font-semibold text-muted-fg">
+            <span className="block text-xs font-semibold text-muted-fg transition group-hover:text-brand">
               {t.label}
             </span>
             <span className={`mt-1 block text-2xl font-bold tabular-nums ${toneText[t.tone]}`}>
@@ -338,7 +338,7 @@ export default async function MarketingPage() {
         ))}
       </nav>
 
-      <div className="mb-6">
+      <div className="mb-4">
         <CalendarPanel
           shoots={shootRows}
           posts={postRows}
@@ -349,7 +349,7 @@ export default async function MarketingPage() {
         />
       </div>
 
-      <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-8">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <ShootsPanel
           awaiting={awaitingShoots}
           upcoming={upcomingShoots}
@@ -366,7 +366,7 @@ export default async function MarketingPage() {
         />
       </div>
 
-      <div className="mt-6">
+      <div className="mt-4">
         <TasksPanel
           open={openTasks}
           done={doneTasks}

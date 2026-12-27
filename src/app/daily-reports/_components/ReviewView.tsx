@@ -131,9 +131,9 @@ export async function ReviewView({
         </div>
       </header>
 
-      <div className="gap-6 md:grid md:grid-cols-[340px_1fr] md:items-start">
-        <aside className="md:sticky md:top-8">
-          <div className="panel">
+      <div className="gap-4 md:grid md:grid-cols-[340px_1fr] md:items-start">
+        <aside className="card md:sticky md:top-4">
+          <div>
             <div className="mb-2 flex items-center justify-between">
               <MonthArrow
                 to={prevMonth >= epochMonth ? `/daily-reports?m=${prevMonth}&d=${selectedYmd}` : null}
@@ -225,7 +225,7 @@ export async function ReviewView({
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-fg">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 border-t border-line pt-3 gap-y-1 text-xs text-muted-fg">
             <LegendDot className="bg-chart-good" label="Sent" />
             <LegendDot className="bg-chart-warn" label="Sent late" />
             <LegendDot className="bg-chart-bad" label="Not sent" />
@@ -236,7 +236,7 @@ export async function ReviewView({
           </div>
         </aside>
 
-        <section className="mt-4 md:mt-0">
+        <section className="card mt-4 md:mt-0">
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="sec-title">
               {dayLabel(selectedYmd)}

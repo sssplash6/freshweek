@@ -221,6 +221,7 @@ export function ReportView({
         </p>
       )}
 
+      <div className="card space-y-4 empty:hidden">
       {report.summary && (
         <section>
           <SectionTitle>Summary</SectionTitle>
@@ -250,6 +251,7 @@ export function ReportView({
           </section>
         ) : null,
       )}
+      </div>
     </div>
   );
 }
@@ -280,7 +282,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mb-2 text-sm font-semibold text-muted-fg">{children}</h2>
+    <h2 className="sec-title mb-1">{children}</h2>
   );
 }
 

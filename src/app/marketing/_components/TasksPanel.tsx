@@ -266,7 +266,7 @@ export function TaskItem({
   const done = () => setMode("view");
 
   return (
-    <li id={id} className={`px-4 py-2${highlighted ? " bg-brand-soft/40" : ""}`}>
+    <li id={id} className={`py-2.5${highlighted ? " -mx-2 rounded-lg bg-brand-soft/40 px-2" : ""}`}>
       <div className="flex items-start gap-3">
         {task.canMove ? (
           <button
@@ -440,7 +440,7 @@ export function TasksPanel({
   ];
 
   return (
-    <section id="tasks" className="scroll-mt-6">
+    <section id="tasks" className="card scroll-mt-4">
       <PanelHeader
         title="Team tasks"
         hint="Work you hand each other. Separate from your weekly goals — it doesn’t count toward them."

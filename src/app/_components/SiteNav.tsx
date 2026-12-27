@@ -78,7 +78,7 @@ export function SiteNav({ user }: { user: NavUser | null }) {
       </a>
 
       {/* Computer: the strip */}
-      <aside className="sticky top-0 z-30 hidden h-dvh w-(--nav-w) shrink-0 flex-col items-center border-r border-line bg-page pb-3 pt-4 lg:flex">
+      <aside className="sticky top-0 z-30 hidden h-dvh w-(--nav-w) shrink-0 flex-col items-center border-r border-line bg-surface pb-3 pt-4 lg:flex">
         <Link
           href="/dashboard"
           className="flex flex-col items-center gap-1 text-sm font-bold leading-4 tracking-tight text-logo"
@@ -101,7 +101,7 @@ export function SiteNav({ user }: { user: NavUser | null }) {
       </aside>
 
       {/* Phone and tablet: a bar on top, tabs at the bottom */}
-      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between border-b border-line bg-page pl-4 pr-2 lg:hidden">
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between border-b border-line bg-surface pl-4 pr-2 lg:hidden">
         <Link
           href="/dashboard"
           className="flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight text-logo"
@@ -113,7 +113,7 @@ export function SiteNav({ user }: { user: NavUser | null }) {
       </header>
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-page px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {tabs.map((l) => (
           <NavItem key={l.href} link={l} active={isActive(l.href)} className="my-1 min-h-13 flex-1" />
@@ -164,7 +164,7 @@ export function SiteNav({ user }: { user: NavUser | null }) {
 
 const ITEM =
   "flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-center text-[0.75rem] leading-4 tracking-tight whitespace-nowrap transition";
-const ACTIVE = "bg-[color-mix(in_srgb,var(--c)_14%,var(--color-page))] font-medium text-ink";
+const ACTIVE = "bg-[color-mix(in_srgb,var(--c)_14%,var(--color-surface))] font-medium text-ink";
 const IDLE = "text-muted-fg hover:bg-canvas hover:text-ink";
 
 function NavItem({ link: l, active, className }: { link: NavLink; active: boolean; className: string }) {

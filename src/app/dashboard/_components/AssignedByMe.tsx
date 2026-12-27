@@ -70,7 +70,7 @@ export function AssignedByMe({ items }: { items: AssignedByMeItem[] }) {
   return (
     <div className="panel">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-sm font-semibold text-ink">Assigned by you</p>
+        <h2 className="sec-title">Assigned by you</h2>
         {pendingTotal > 0 && (
           <span className="text-xs font-medium text-muted-fg">
             {pendingTotal} pending
@@ -85,7 +85,7 @@ export function AssignedByMe({ items }: { items: AssignedByMeItem[] }) {
           return (
             <div
               key={g.recipient}
-              className="border-t border-line py-2.5 first:border-t-0 first:pt-2"
+              className="border-t border-line py-2.5 first:border-t-0 last:pb-0"
             >
               <button
                 type="button"

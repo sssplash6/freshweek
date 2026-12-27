@@ -71,8 +71,8 @@ export function WeekArchive({
   }
 
   return (
-    <div>
-      <h2 className="text-sm font-semibold text-ink">
+    <div className="card">
+      <h2 className="sec-title">
         Archive
       </h2>
 
@@ -81,9 +81,9 @@ export function WeekArchive({
           No past {periodNoun}s yet.
         </p>
       ) : (
-        <ul className="mt-3 flex flex-col">
+        <ul className="mt-1 flex flex-col">
           {weeks.slice(0, limit).map((week) => (
-            <li key={week.id}>
+            <li key={week.id} className="border-t border-line first:border-t-0">
               <WeekRow
                 week={week}
                 periodNoun={periodNoun}
@@ -139,7 +139,7 @@ function WeekRow({
 }) {
   const assigned = week.assignedTasks ?? [];
   return (
-    <div className="panel-flush">
+    <div>
       <div className="flex items-center">
         <button
           type="button"
@@ -161,7 +161,7 @@ function WeekRow({
             onClick={onEdit}
             aria-label={`Edit week ${week.label}`}
             title="Edit this week"
-            className="mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-fg transition hover:bg-brand-soft hover:text-brand"
+            className="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-fg transition hover:bg-brand-soft hover:text-brand"
           >
             <PenIcon className="h-3.5 w-3.5" />
           </button>

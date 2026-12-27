@@ -86,21 +86,21 @@ export function BirthdayBoard({ people }: { people: BirthdayPerson[] }) {
   const single = people.length === 1;
 
   return (
-    <div>
-      <h2 className="text-sm font-semibold text-ink">
+    <div className="card">
+      <h2 className="sec-title">
         {single ? "Birthday" : "Birthdays"}
       </h2>
 
-      <div className="relative mt-3 panel-flush">
+      <div className="relative mt-3 overflow-hidden rounded-lg">
         {/* A warm wash fading into the page, rather than a tinted slab: the
             festive part stays at the top where the cake is, and the text below
             keeps the plain surface it needs to stay readable in both themes.
-            It fades to `page` (the colour behind it) rather than to
+            It fades to `surface` (the colour behind it) rather than to
             transparent — a gradient interpolating to transparent picks up a
             grey haze on the way in some engines. */}
         <div
           aria-hidden="true"
-          className={`absolute inset-x-0 top-0 bg-gradient-to-b from-accent-soft to-page ${
+          className={`absolute inset-x-0 top-0 bg-gradient-to-b from-accent-soft to-surface ${
             single ? "h-28" : "h-16"
           }`}
         />
