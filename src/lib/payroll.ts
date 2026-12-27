@@ -1472,7 +1472,8 @@ export async function reconcilePayrollReminders(now = new Date()): Promise<void>
             // One text for both kinds of pay: who is hourly is Freshlog's to
             // say, and a reminder must not wait on Freshlog to go out.
             `If you're paid by the hour, your salary comes from the sessions ` +
-            `you logged in Freshlog, so check them before you file. ` +
+            `you logged in Freshlog, so check them there before you file: ` +
+            `https://www.freshlog.net\n\n` +
             `Otherwise you type your salary. Add any expenses.\n\n` +
             `The window closes ${formatTashkent(period.filingClosesAt)}.\n\n` +
             `File it here: ${appUrl()}/payroll\n\n— FreshWeek`,
