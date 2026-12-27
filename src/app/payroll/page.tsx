@@ -462,10 +462,16 @@ export default async function PayrollPage() {
           hours: hoursViewOf(current),
         }
       : null;
-  // An hours salary can't be typed, so the line under the title must not ask
-  // for one: not above the hours form, its blocked notice, or a request that
-  // was filed by the hour.
-  const paidByHours = Boolean(hoursPreview || hoursBlocked || current?.hoursPay);
+  // The line under the title. An hours salary can't be typed, so it must not
+  // ask for one above the hours form or a request filed by the hour. When
+  // filing is blocked, or there is neither a form nor a request (Freshlog
+  // hasn't been asked), it covers both kinds of pay.
+  const intro =
+    hoursPreview || current?.hoursPay
+      ? "One pay request per calendar month. Your Freshlog hours, bonuses and fines are pulled in automatically, you add expenses."
+      : hoursBlocked || (!snapshot && !current)
+        ? "One pay request per calendar month. Bonuses and fines are pulled in automatically. If you're paid by the hour, your salary comes from your Freshlog hours; otherwise you type it."
+        : "One pay request per calendar month — your bonuses and fines are pulled in automatically, you add salary and expenses.";
   // The filer may ask for a change to an hours salary while the request is
   // on the desk of whoever decides it (lib/hoursAdjust.ts openForAdjustment)
   // and nothing is already waiting.
@@ -486,11 +492,7 @@ export default async function PayrollPage() {
       <header className="page-head">
         <div>
           <h1 className="page-title">Payroll</h1>
-          <p className="mt-1 text-sm text-muted-fg">
-            {paidByHours
-              ? "One pay request per calendar month. Your Freshlog hours, bonuses and fines are pulled in automatically, you add expenses."
-              : "One pay request per calendar month — your bonuses and fines are pulled in automatically, you add salary and expenses."}
-          </p>
+          <p className="mt-1 text-sm text-muted-fg">{intro}</p>
         </div>
         <BackLink href="/dashboard" label="Dashboard" />
       </header>

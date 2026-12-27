@@ -46,7 +46,8 @@ it("sends hourly and typed-salary people one reminder text, true for both, witho
     expect(text).toContain(
       `Hi ${name},\n\n` +
         "Filing for December 2026 opened this morning. Your bonuses and fines are pulled in automatically.\n\n" +
-        "If you're paid by the hour, your salary comes from the sessions you logged in Freshlog, so check them before you file. Otherwise you type your salary. Add any expenses.\n\n" +
+        "If you're paid by the hour, your salary comes from the sessions you logged in Freshlog, so check them there before you file: https://www.freshlog.net\n\n" +
+        "Otherwise you type your salary. Add any expenses.\n\n" +
         "The window closes ",
     );
   }
