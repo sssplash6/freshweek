@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon, PlusIcon, XIcon } from "@/app/dashboard/_components/icons";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "@/lib/useModalFocus";
@@ -182,7 +183,7 @@ export function AssignGoalButton({
                       className="inline-flex items-center gap-1.5 rounded-full border border-brand bg-brand px-2.5 py-1 text-xs font-medium text-white transition hover:bg-brand-dark"
                     >
                       {person.name}
-                      <span aria-hidden="true">✕</span>
+                      <XIcon className="h-3 w-3" />
                     </button>
                   );
                 })}
@@ -272,7 +273,7 @@ export function AssignGoalButton({
                     aria-label={`Remove “${t}”`}
                     className="shrink-0 rounded px-1 text-muted-fg transition hover:text-ink"
                   >
-                    ✕
+                    <XIcon className="h-4 w-4" />
                   </button>
                 </li>
               ))}
@@ -402,26 +403,8 @@ function PersonRow({
         {label}
       </span>
       {on && (
-        <span className="shrink-0 font-bold text-brand" aria-hidden="true">
-          ✓
-        </span>
+        <CheckIcon className="h-3.5 w-3.5 shrink-0 text-brand" />
       )}
     </button>
-  );
-}
-
-function PlusIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.5}
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M12 5v14M5 12h14" />
-    </svg>
   );
 }

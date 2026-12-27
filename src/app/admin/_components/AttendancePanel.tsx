@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useState, useTransition } from "react";
 import {
   ATTENDANCE_LABEL,
@@ -52,12 +53,7 @@ export function AttendancePanel({
             </span>
           )}
         </span>
-        <span
-          className={`shrink-0 text-muted-fg transition group-hover:text-ink ${open ? "rotate-180" : ""}`}
-          aria-hidden="true"
-        >
-          ▾
-        </span>
+        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition group-hover:text-ink ${open ? "-rotate-90" : "rotate-90"}`} />
       </button>
       {open && (
         <ul className="rise-in flex flex-col border-t border-line">

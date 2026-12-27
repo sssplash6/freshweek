@@ -8,7 +8,7 @@ import {
   PRIORITY_TEXT,
   type Priority,
 } from "@/lib/priority";
-import { FlagIcon } from "./icons";
+import { CheckIcon, FlagIcon } from "./icons";
 import { CONTROL_PILL } from "./controlPill";
 import { useDismissible } from "@/lib/useDismissible";
 
@@ -51,7 +51,7 @@ export function PriorityPicker({
           value ? PRIORITY_TEXT[value] : "text-muted-fg hover:bg-canvas hover:text-ink"
         } ${invalid ? "ring-1 ring-red-400" : ""}`}
       >
-        <FlagIcon className="h-3.5 w-3.5" filled={value != null} />
+        <FlagIcon className="h-3.5 w-3.5" />
         {value ? PRIORITY_LABEL[value] : "Priority"}
       </button>
 
@@ -70,7 +70,7 @@ export function PriorityPicker({
             >
               <span className={`h-2.5 w-2.5 rounded-full ${PRIORITY_BG[p]}`} />
               <span className="flex-1">{PRIORITY_LABEL[p]}</span>
-              {value === p && <span className="text-xs text-brand">✓</span>}
+              {value === p && <CheckIcon className="h-3.5 w-3.5 text-brand" />}
             </button>
           ))}
           <button
@@ -80,7 +80,7 @@ export function PriorityPicker({
           >
             <span className="h-2.5 w-2.5 rounded-full border border-line" />
             <span className="flex-1">None</span>
-            {value == null && <span className="text-xs text-brand">✓</span>}
+            {value == null && <CheckIcon className="h-3.5 w-3.5 text-brand" />}
           </button>
         </div>
       )}

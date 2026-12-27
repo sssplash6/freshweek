@@ -1,5 +1,6 @@
+import { NavSymbol } from "@/app/_components/navSymbols";
 import Link from "next/link";
-import { PenIcon, ChevronIcon } from "./icons";
+import { ChevronIcon } from "./icons";
 
 /**
  * The reporter's way into /daily-reports from the dashboard (which hides the
@@ -22,12 +23,7 @@ export function DailyReportPrompt({
       href="/daily-reports"
       className="card group flex items-center gap-3 transition hover:border-brand/40"
     >
-      <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
-        aria-hidden="true"
-      >
-        <PenIcon className="h-4 w-4" />
-      </span>
+      <NavSymbol name="daily" hue="orange" />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-ink">
           Daily report

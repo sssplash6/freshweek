@@ -1,5 +1,6 @@
 "use client";
 
+import { XIcon } from "@/app/dashboard/_components/icons";
 import { useEffect, useState } from "react";
 
 const TOAST_MS = 6000;
@@ -62,7 +63,7 @@ export function Toaster() {
             aria-label="Dismiss"
             className="shrink-0 rounded px-1 text-muted-fg transition hover:text-ink"
           >
-            ✕
+            <XIcon className="h-4 w-4" />
           </button>
         </div>
       ))}

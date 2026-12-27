@@ -7,7 +7,11 @@ import {
   formatMoney,
   PENALTY_CURRENCY,
 } from "@/lib/penalties";
-import { TrashIcon } from "../../dashboard/_components/icons";
+import {
+  CheckIcon,
+  ChevronIcon,
+  TrashIcon,
+} from "../../dashboard/_components/icons";
 import { BonusControls } from "@/app/_components/BonusControls";
 import {
   addBonus,
@@ -350,14 +354,9 @@ function UserRow({
         </div>
 
         {canExpand && (
-          <span
-            className={`shrink-0 text-muted-fg transition group-hover:text-ink ${
+          <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition group-hover:text-ink ${
               open ? "rotate-90" : ""
-            }`}
-            aria-hidden="true"
-          >
-            ›
-          </span>
+            }`} />
         )}
       </button>
 
@@ -466,7 +465,7 @@ function UserRow({
                             }`}
                             aria-hidden="true"
                           >
-                            ✓
+                            <CheckIcon className="h-2.5 w-2.5" />
                           </span>
                           <span
                             className={`min-w-0 break-words ${

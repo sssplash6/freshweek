@@ -1,3 +1,4 @@
+import { NavSymbol } from "@/app/_components/navSymbols";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -42,8 +43,8 @@ export default async function PendingPage() {
         <div className="mb-3 text-base text-muted-fg">
           freshman.academy
         </div>
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-2xl">
-          ⏳
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50">
+          <NavSymbol name="waiting" hue="orange" />
         </div>
         <h1 className="page-title">Almost in</h1>
         <p className="mt-2 text-sm text-muted-fg">

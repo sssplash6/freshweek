@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useState } from "react";
 import { type AttendanceStatus } from "@/lib/penalties";
 
@@ -63,12 +64,7 @@ export function AttendanceHistory({
             last {columns.length} {columns.length === 1 ? "meeting" : "meetings"}
           </span>
         </span>
-        <span
-          className={`shrink-0 text-muted-fg transition group-hover:text-ink ${open ? "rotate-180" : ""}`}
-          aria-hidden="true"
-        >
-          ▾
-        </span>
+        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition group-hover:text-ink ${open ? "-rotate-90" : "rotate-90"}`} />
       </button>
 
       {open && (

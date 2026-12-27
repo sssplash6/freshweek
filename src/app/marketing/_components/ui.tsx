@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import type { ActionResult } from "@/lib/actionResult";
 import { PROGRAMS } from "@/lib/marketing";
-import { XIcon } from "../../dashboard/_components/icons";
+import { ChevronIcon, XIcon } from "../../dashboard/_components/icons";
 
 // The content plan's shared pieces — one set of field, button and row styles
 // for all three panels, so a shoot, a post and a task read as one tool.
@@ -323,12 +323,7 @@ export function Archive<T extends { id: string }>({
         aria-expanded={open}
         className="flex w-full items-center gap-2 rounded-lg px-1 py-1 text-left text-xs font-semibold text-muted-fg transition hover:text-ink"
       >
-        <span
-          className={`inline-block transition-transform ${open ? "rotate-90" : ""}`}
-          aria-hidden="true"
-        >
-          ›
-        </span>
+        <ChevronIcon className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-90" : ""}`} />
         {label}
         <span className="text-xs tabular-nums">
           {items.length}

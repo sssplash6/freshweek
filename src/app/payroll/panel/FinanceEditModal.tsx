@@ -1,5 +1,6 @@
 "use client";
 
+import { PlusIcon, XIcon } from "@/app/dashboard/_components/icons";
 import { useState, useTransition } from "react";
 import {
   computeNet,
@@ -288,7 +289,7 @@ export function FinanceEditModal({
                 aria-label={`Remove ${e.label || "expense"}`}
                 className="shrink-0 rounded px-1.5 py-1 text-xs text-muted-fg transition hover:text-red-500"
               >
-                ✕
+                <XIcon className="h-4 w-4" />
               </button>
             </div>
           ))}
@@ -300,9 +301,10 @@ export function FinanceEditModal({
                 { id: null, label: "", amount: "0.00", hasReceipt: false },
               ])
             }
-            className="self-start rounded-full border border-line px-2.5 py-1 text-xs font-medium text-brand transition hover:bg-brand-soft/60"
+            className="inline-flex items-center gap-1 self-start rounded-full border border-line px-2.5 py-1 text-xs font-medium text-brand transition hover:bg-brand-soft/60"
           >
-            + Add a line
+            <PlusIcon className="h-3 w-3" />
+            Add a line
           </button>
         </Section>
 

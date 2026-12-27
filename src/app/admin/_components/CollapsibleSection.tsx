@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useState } from "react";
 
 /**
@@ -27,14 +28,9 @@ export function CollapsibleSection({
         aria-expanded={open}
         className="group flex w-full items-center gap-2 py-2 text-left transition hover:row-wash"
       >
-        <span
-          className={`shrink-0 text-muted-fg transition group-hover:text-ink ${
+        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition group-hover:text-ink ${
             open ? "rotate-90" : ""
-          }`}
-          aria-hidden="true"
-        >
-          ›
-        </span>
+          }`} />
         <span className="text-sm font-semibold text-ink">{title}</span>
         <span className="text-xs font-semibold tabular-nums text-muted-fg">
           {count}

@@ -2,6 +2,7 @@
 // label/value row, an empty line, a signed delta and a tone chip. Kept in one
 // place so the person card and the department card stay visually identical.
 
+import { XIcon } from "@/app/dashboard/_components/icons";
 import { Swatch, type Tone } from "./charts";
 
 export type BandTone = "good" | "warn" | "bad";
@@ -130,17 +131,7 @@ export function CardShell({
             aria-label="Close"
             className="-mr-1 -mt-1 shrink-0 rounded-lg p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink"
           >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <XIcon className="h-4 w-4" />
           </button>
         </header>
         <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-5 sm:grid-cols-2">

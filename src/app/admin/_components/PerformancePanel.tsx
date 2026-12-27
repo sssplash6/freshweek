@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useState } from "react";
 import { resolveAvatar } from "@/lib/avatar";
 import { formatMoney } from "@/lib/penalties";
@@ -270,17 +271,7 @@ function DepartmentRow({
       className={`${ROW} w-full border-t border-line bg-canvas px-3 py-2 text-left transition hover:bg-brand-soft`}
     >
       <span className="flex justify-center text-muted-fg" aria-hidden="true">
-        <svg
-          viewBox="0 0 16 16"
-          className="h-3 w-3"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M6 4l4 4-4 4" />
-        </svg>
+        <ChevronIcon className="h-3 w-3" />
       </span>
       <span className="flex min-w-0 items-center gap-2">
         <span className="truncate text-xs font-bold text-ink">

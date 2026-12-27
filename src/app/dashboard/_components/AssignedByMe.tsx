@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useState } from "react";
 import { EditAssignedTask } from "./EditAssignedTask";
 
@@ -111,7 +112,7 @@ export function AssignedByMe({ items }: { items: AssignedByMeItem[] }) {
                     ? `${g.pending.length} pending`
                     : "all done"}
                 </span>
-                <Chevron open={isOpen} />
+                <ChevronIcon className={`h-3 w-3 shrink-0 transition-transform ${isOpen ? "rotate-90" : ""}`} />
               </button>
 
               {isOpen && (
@@ -137,7 +138,7 @@ export function AssignedByMe({ items }: { items: AssignedByMeItem[] }) {
                             : "mt-1"
                         }`}
                       >
-                        <Chevron open={doneOpen} />
+                        <ChevronIcon className={`h-3 w-3 shrink-0 transition-transform ${doneOpen ? "rotate-90" : ""}`} />
                         {`Completed (${g.done.length})`}
                       </button>
                       {doneOpen && (
@@ -198,24 +199,5 @@ function TaskRow({ task: t }: { task: AssignedByMeItem }) {
       </div>
       {meta && <p className="mt-0.5 text-xs text-muted-fg">{meta}</p>}
     </li>
-  );
-}
-
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className={`h-3 w-3 shrink-0 transition-transform ${
-        open ? "rotate-90" : ""
-      }`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M6 4l4 4-4 4" />
-    </svg>
   );
 }

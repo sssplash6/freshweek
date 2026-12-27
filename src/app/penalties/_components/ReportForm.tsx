@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useRef, useState, useTransition } from "react";
 import { reportColleagues } from "../actions";
 import { useDismissible } from "@/lib/useDismissible";
@@ -113,12 +114,7 @@ export function ReportForm({
                   : `${chosen.length} colleagues`}
               </span>
             )}
-            <span
-              className={`text-muted-fg transition-transform ${open ? "rotate-180" : ""}`}
-              aria-hidden="true"
-            >
-              ▾
-            </span>
+            <ChevronIcon className={`h-3.5 w-3.5 text-muted-fg transition-transform ${open ? "-rotate-90" : "rotate-90"}`} />
           </button>
 
           {/* Real checkboxes rather than a hand-rolled listbox. The roles that

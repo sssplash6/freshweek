@@ -1,3 +1,4 @@
+import { NavSymbol } from "@/app/_components/navSymbols";
 import Link from "next/link";
 
 /**
@@ -38,23 +39,9 @@ export function SignupRequestsButton({
       href={href}
       title={summary}
       aria-label={summary}
-      className="relative flex h-10 w-10 items-center justify-center rounded-full border border-accent/40 bg-accent-soft text-accent-ink transition hover:ring-2 hover:ring-accent/30"
+      className="relative flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface transition hover:ring-2 hover:ring-brand-soft"
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-5 w-5"
-        aria-hidden="true"
-      >
-        {/* Door, with someone stepping through it. */}
-        <path d="M15 3h4a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-4" />
-        <path d="M10 17l5-5-5-5" />
-        <path d="M15 12H3" />
-      </svg>
+      <NavSymbol name="signup" hue="orange" className="h-5 w-5" />
       <span
         className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white"
         aria-hidden="true"

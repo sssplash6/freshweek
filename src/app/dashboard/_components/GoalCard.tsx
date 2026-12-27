@@ -334,7 +334,7 @@ export function GoalCard({
                   className={`${CONTROL_PILL} ${PRIORITY_TEXT[priority]}`}
                   title={`Priority: ${PRIORITY_LABEL[priority]}`}
                 >
-                  <FlagIcon className="h-3.5 w-3.5" filled />
+                  <FlagIcon className="h-3.5 w-3.5" />
                   {PRIORITY_LABEL[priority]}
                 </span>
               )}

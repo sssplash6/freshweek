@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useState, type ReactNode } from "react";
 import { PanelFlags, type PanelFlag } from "./PanelFlags";
 
@@ -108,12 +109,7 @@ export function PanelRowShell({
           <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">
             {summary.netLabel}
           </span>
-          <span
-            className={`shrink-0 text-muted-fg transition-transform ${open ? "rotate-180" : ""}`}
-            aria-hidden="true"
-          >
-            ▾
-          </span>
+          <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition-transform ${open ? "-rotate-90" : "rotate-90"}`} />
           </span>
           </span>
         </button>

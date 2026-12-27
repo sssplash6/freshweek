@@ -1,3 +1,4 @@
+import { NavSymbol } from "@/app/_components/navSymbols";
 import Link from "next/link";
 import { BackLink } from "@/app/_components/BackLink";
 
@@ -18,8 +19,8 @@ export function PayrollComingSoon({ panelLink = false }: { panelLink?: boolean }
         <div className="mb-3 text-base text-muted-fg">
           Payroll
         </div>
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-2xl">
-          🧾
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft">
+          <NavSymbol name="payroll" hue="green" />
         </div>
         <h1 className="page-title">Coming soon</h1>
         <p className="mt-2 text-sm text-muted-fg">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { Fragment, useState } from "react";
 import { formatMoney } from "@/lib/penalties";
 import { REASONS } from "../reasons";
@@ -118,14 +119,9 @@ export function PenaltyMatrix({
                         )}
                       </span>
                       {canExpand && (
-                        <span
-                          className={`shrink-0 text-muted-fg transition group-hover:text-ink ${
+                        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition group-hover:text-ink ${
                             open ? "rotate-90" : ""
-                          }`}
-                          aria-hidden="true"
-                        >
-                          ›
-                        </span>
+                          }`} />
                       )}
                     </button>
                   </td>

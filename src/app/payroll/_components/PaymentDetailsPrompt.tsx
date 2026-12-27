@@ -1,5 +1,6 @@
 "use client";
 
+import { NavSymbol } from "@/app/_components/navSymbols";
 import { useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "@/lib/useModalFocus";
@@ -110,9 +111,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
       onClick={() => setReopened(true)}
       className="rise-in mb-4 flex w-full items-center gap-3 rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-3 text-left transition hover:bg-orange-50"
     >
-      <span className="text-lg" aria-hidden="true">
-        💳
-      </span>
+      <NavSymbol name="payroll" hue="green" />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-orange-800">
           {`Finance needs your ${PAYROLL_METHOD_LABEL[pending.method]} details`}

@@ -1,5 +1,6 @@
 "use client";
 
+import { XIcon } from "@/app/dashboard/_components/icons";
 import { useState } from "react";
 import { Picker } from "@/app/_components/Picker";
 import { isEmail } from "@/lib/meetingNotes";
@@ -127,9 +128,7 @@ function Chip({
         aria-label={`Remove ${label}`}
         className="flex h-5 w-5 items-center justify-center rounded-full text-muted-fg transition hover:bg-line hover:text-ink"
       >
-        <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
+        <XIcon className="h-3 w-3" />
       </button>
     </li>
   );

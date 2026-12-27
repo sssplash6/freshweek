@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon, XIcon } from "@/app/dashboard/_components/icons";
 import { useState, useTransition } from "react";
 import { Picker } from "@/app/_components/Picker";
 import {
@@ -116,9 +117,7 @@ export function TodoList({
             return (
               <li key={t.id} className="flex items-start gap-3 py-2">
                 {t.delegated ? (
-                  <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0 text-brand" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-label="Delegated">
-                    <path d="M5 12l5 5L20 7" />
-                  </svg>
+                  <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
                 ) : (
                   <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-fg" aria-hidden="true" />
                 )}
@@ -140,7 +139,7 @@ export function TodoList({
                     title="Remove from the notes (the assigned task stays)"
                     className="shrink-0 rounded p-1 text-muted-fg transition hover:text-red-600"
                   >
-                    <XIcon />
+                    <XIcon className="h-4 w-4" />
                   </button>
                 )}
               </li>
@@ -165,7 +164,7 @@ export function TodoList({
                   aria-label="Delete to-do"
                   className="shrink-0 rounded p-1 text-muted-fg transition hover:text-red-600"
                 >
-                  <XIcon />
+                  <XIcon className="h-4 w-4" />
                 </button>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 pl-1">
@@ -244,13 +243,5 @@ export function TodoList({
         </p>
       )}
     </section>
-  );
-}
-
-function XIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { END_OF_DAY, formatStamp } from "@/lib/dates";
-import { CalendarIcon } from "./icons";
+import { CalendarIcon, ChevronIcon } from "./icons";
 import { CONTROL_PILL } from "./controlPill";
 import { useDismissible } from "@/lib/useDismissible";
 
@@ -124,10 +124,10 @@ export function DeadlinePicker({
                   v.m === 0 ? { y: v.y - 1, m: 11 } : { y: v.y, m: v.m - 1 },
                 )
               }
-              className="flex h-6 w-6 items-center justify-center rounded text-muted-fg hover:bg-canvas"
+              className="flex h-6 w-6 items-center justify-center rounded-full text-muted-fg transition hover:bg-canvas"
               aria-label="Previous month"
             >
-              ‹
+              <ChevronIcon className="h-3.5 w-3.5 rotate-180" />
             </button>
             <span className="text-sm font-bold text-ink">
               {MONTHS[view.m]} {view.y}
@@ -139,10 +139,10 @@ export function DeadlinePicker({
                   v.m === 11 ? { y: v.y + 1, m: 0 } : { y: v.y, m: v.m + 1 },
                 )
               }
-              className="flex h-6 w-6 items-center justify-center rounded text-muted-fg hover:bg-canvas"
+              className="flex h-6 w-6 items-center justify-center rounded-full text-muted-fg transition hover:bg-canvas"
               aria-label="Next month"
             >
-              ›
+              <ChevronIcon className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -150,7 +150,7 @@ export function DeadlinePicker({
             {WEEKDAYS.map((w, i) => (
               <div
                 key={i}
-                className="text-xs font-semibold uppercase text-muted-fg"
+                className="text-xs font-semibold text-muted-fg"
               >
                 {w}
               </div>

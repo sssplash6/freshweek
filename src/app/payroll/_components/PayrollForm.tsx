@@ -21,7 +21,7 @@ import {
   type PaymentFieldKey,
   type PayrollMethod,
 } from "@/lib/payrollTypes";
-import { TrashIcon } from "@/app/dashboard/_components/icons";
+import { PlusIcon, TrashIcon } from "@/app/dashboard/_components/icons";
 import { LedgerBreakdown, type LedgerLineView } from "./LedgerBreakdown";
 import { HoursBreakdown, type HoursView } from "./HoursBreakdown";
 import { ResubmitCountdown } from "./ResubmitCountdown";
@@ -630,9 +630,10 @@ export function PayrollForm({
                 },
               ])
             }
-            className="mt-2 rounded-lg border border-dashed border-line px-3 py-2 text-xs font-semibold text-brand transition hover:border-brand/40 hover:bg-canvas"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-brand transition hover:border-brand/40 hover:bg-canvas"
           >
-            + Add an expense
+            <PlusIcon className="h-3.5 w-3.5" />
+            Add an expense
           </button>
         ) : (
           // At the cap the button used to just vanish, which reads as the form

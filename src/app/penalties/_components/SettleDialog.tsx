@@ -1,5 +1,6 @@
 "use client";
 
+import { XIcon } from "@/app/dashboard/_components/icons";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "@/lib/useModalFocus";
@@ -131,7 +132,7 @@ export function SettleDialog({
             aria-label="Close"
             className="shrink-0 rounded-lg px-2 py-1 text-muted-fg transition hover:bg-canvas hover:text-ink"
           >
-            ✕
+            <XIcon className="h-4 w-4" />
           </button>
         </div>
 

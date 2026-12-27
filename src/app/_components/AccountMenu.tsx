@@ -4,6 +4,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ChevronIcon, PencilIcon } from "@/app/dashboard/_components/icons";
 import { resolveAvatar } from "@/lib/avatar";
+import { NavSymbol } from "./navSymbols";
 import { ThemeToggle } from "./ThemeToggle";
 
 export type NavAccount = {
@@ -53,7 +54,7 @@ export function AccountMenu({ account }: { account: NavAccount }) {
     <div
       id={MENU_ID}
       popover="auto"
-      className="pop-in fixed inset-auto right-2 top-15 w-64 rounded-xl border border-line bg-surface p-1 text-ink shadow-lg lg:bottom-3 lg:left-[calc(var(--nav-w)+0.5rem)] lg:right-auto lg:top-auto lg:[--pop-origin:bottom_left]"
+      className="pop-in fixed inset-auto right-2 top-15 w-64 rounded-2xl border border-line bg-surface p-1.5 text-ink shadow-lg lg:bottom-3 lg:left-[calc(var(--nav-w)+0.5rem)] lg:right-auto lg:top-auto lg:[--pop-origin:bottom_left]"
     >
       <div className="flex items-start gap-2 px-3 py-2">
         <div className="min-w-0 flex-1">
@@ -65,7 +66,7 @@ export function AccountMenu({ account }: { account: NavAccount }) {
           onClick={(e) => e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover()}
           aria-label="Edit profile"
           title="Edit profile"
-          className="-mr-1 shrink-0 rounded-lg p-1.5 text-muted-fg transition hover:bg-canvas hover:text-brand"
+          className="-mr-1 shrink-0 rounded-full p-1.5 text-muted-fg transition hover:bg-canvas hover:text-brand"
         >
           <PencilIcon className="h-4 w-4" />
         </Link>
@@ -74,7 +75,7 @@ export function AccountMenu({ account }: { account: NavAccount }) {
       <div className="my-1 border-t border-line" />
 
       <div className="px-3 py-2">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <p className="mb-2 text-xs font-medium text-muted-fg">
           Appearance
         </p>
         <ThemeToggle />
@@ -85,8 +86,9 @@ export function AccountMenu({ account }: { account: NavAccount }) {
       <button
         type="button"
         onClick={() => signOut({ redirectTo: "/signin" })}
-        className="w-full rounded-lg px-3 py-2 text-left text-sm text-ink transition hover:bg-canvas"
+        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink transition hover:bg-canvas"
       >
+        <NavSymbol name="signout" hue="grey" className="h-5 w-5" />
         Sign out
       </button>
     </div>
