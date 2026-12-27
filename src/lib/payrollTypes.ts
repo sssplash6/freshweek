@@ -59,23 +59,31 @@ export function payrollOpenToEmails(): string[] {
 }
 
 /**
- * ONE period held open by hand, for everyone, with no closing date — the
+ * ONE period held open by hand, for everyone, past its closing date — the
  * standing exception to the four-day filing window.
  *
  * Filing normally runs the last three days of a month plus the 1st of the next
  * (see periodBoundsFor), and a month that shuts is shut: whoever missed it
  * files in the next cycle instead. Naming a period here suspends that for that
- * month alone, until someone sets this back to `null`:
+ * month alone, until the NEXT month's filing window opens or someone sets
+ * this back to `null`, whichever comes first. A hold on November ends by
+ * itself at 00:00 Tashkent on Dec 29, so a forgotten edit here can't stop
+ * December. Until it ends:
  *
  *   • that month is the current cycle, whatever the calendar says, so /payroll
  *     keeps offering its form instead of moving on to the next month;
  *   • its filing window reads OPEN for every account, not just the rollout
  *     testers PAYROLL_OPEN_TO lets in early;
- *   • nothing in it lapses — a declined request has NO resubmit deadline while
- *     the month it belongs to has no closing date;
- *   • closing it again is this one edit, and the ordinary rules resume: the
- *     stored window is untouched the whole time, so the month reverts to the
- *     cutoff it was created with rather than to whatever the code now computes.
+ *   • nothing in it lapses — a declined request is stored with NO resubmit
+ *     deadline, and can be resent until the hold ends;
+ *   • closing it sooner is this one edit. Either way the ordinary rules
+ *     resume: the stored window is untouched the whole time, so the month
+ *     reverts to the cutoff it was created with rather than to whatever the
+ *     code now computes.
+ *
+ * Never test this constant directly: it may name a month whose hold is over.
+ * heldOpenMonth in lib/payroll.ts says what is held at a given moment, and
+ * every reader goes through it.
  *
  * It is deliberately a single period and not a list. This exists to be undone,
  * and a list is how one forgotten entry becomes a month that never closes.
@@ -122,18 +130,6 @@ export function payrollFilingsAllowed(
       x.month === period.month,
   );
   return entry ? Math.max(1, entry.filings) : 1;
-}
-
-/** Whether this period is the one being held open. */
-export function isHeldOpenPeriod(period: {
-  year: number;
-  month: number;
-}): boolean {
-  return (
-    PAYROLL_HELD_OPEN !== null &&
-    period.year === PAYROLL_HELD_OPEN.year &&
-    period.month === PAYROLL_HELD_OPEN.month
-  );
 }
 
 /**

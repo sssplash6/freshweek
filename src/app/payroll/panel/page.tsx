@@ -18,6 +18,7 @@ import {
   expireLapsedSubmissions,
   filingWindowState,
   formatTashkent,
+  heldOpenUntil,
   isFinance,
   reconcilePayrollReminders,
 } from "@/lib/payroll";
@@ -26,7 +27,6 @@ import {
   paymentDetailLines,
   paymentSummary,
   payrollPeriodLabel,
-  isHeldOpenPeriod,
   isPayrollOpenFor,
   PAYROLL_METHOD_LABEL,
   PAYROLL_STATUS_BADGE,
@@ -267,7 +267,7 @@ export default async function PayrollPanelPage({
   // so the raw comparison would report it closed and start naming people who
   // "did not file" while they still can.
   const periodClosed = filingWindowState(selected, now) === "CLOSED";
-  const heldOpen = isHeldOpenPeriod(selected);
+  const heldUntil = heldOpenUntil(selected, now);
 
   /** Every link on the page: pick a month, or a view, and keep the other. */
   const hrefFor = (key: string, to: PanelView) =>
@@ -435,8 +435,8 @@ export default async function PayrollPanelPage({
     {
       label: "Not filed",
       value: String(unfiled.length),
-      hint: heldOpen
-        ? "Filing held open — no cutoff"
+      hint: heldUntil
+        ? `Filing held open until ${formatTashkent(heldUntil)}`
         : `Filing ${periodClosed ? "closed" : "closes"} ${formatTashkent(selected.filingClosesAt)}`,
       tone: "muted",
     },
@@ -512,11 +512,10 @@ export default async function PayrollPanelPage({
         ? `${s.lastSubmittedAt ? `Filed ${formatDateTimeTz(s.lastSubmittedAt)} · ` : ""}waiting on their department lead`
         : s.status === "DECLINED" && s.resubmitDeadline
         ? `Resubmit by ${formatTashkent(s.resubmitDeadline)}${s.graceDayUsed ? " · grace day" : ""}`
-        : // Declined inside a held-open month, so it carries no deadline —
-          // saying when it was filed instead would hide that it is waiting on
-          // the filer, with nothing counting down.
-          s.status === "DECLINED" && heldOpen
-          ? "Resubmit — no deadline while the month is held open"
+        : // Declined inside a held-open month, so it carries no deadline of
+          // its own — the end of the hold is what the filer has to meet.
+          s.status === "DECLINED" && heldUntil
+          ? `Resubmit by ${formatTashkent(heldUntil)} · month held open until then`
           : s.status === "PROCESSED" && s.processedAt
           ? `Paid ${formatDateTimeTz(s.processedAt)}`
           : s.status === "APPROVED_BY_ADMIN" && handedOver
@@ -727,8 +726,8 @@ export default async function PayrollPanelPage({
    */
   const boardSummary: PanelBoardSummary = {
     periodLabel: label,
-    notFiledHint: heldOpen
-      ? "Filing held open — no cutoff"
+    notFiledHint: heldUntil
+      ? `Filing held open until ${formatTashkent(heldUntil)}`
       : `Filing ${periodClosed ? "closed" : "closes"} ${formatTashkent(selected.filingClosesAt)}`,
     unfiled: unfiled.map((e) => ({
       id: e.id,

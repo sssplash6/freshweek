@@ -9,7 +9,6 @@ vi.mock("@/lib/email", () => ({
 vi.mock("@/lib/payrollTypes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/payrollTypes")>()),
   PAYROLL_HELD_OPEN: null,
-  isHeldOpenPeriod: () => false,
 }));
 
 import { prisma } from "@/lib/prisma";

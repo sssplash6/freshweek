@@ -68,6 +68,7 @@ export type PrefillExpense = {
 export function PayrollForm({
   periodLabel,
   closesLabel,
+  heldUntilLabel,
   snapshot,
   prefill,
   mode,
@@ -75,8 +76,10 @@ export function PayrollForm({
   hours,
 }: {
   periodLabel: string;
-  /** When filing shuts, or null while the period is held open with no cutoff. */
-  closesLabel: string | null;
+  /** When filing ordinarily shuts for this period. */
+  closesLabel: string;
+  /** When the hold on this period ends, or null when it isn't held open. */
+  heldUntilLabel: string | null;
   snapshot: {
     bonuses: LedgerLineView[];
     fines: LedgerLineView[];
@@ -107,7 +110,7 @@ export function PayrollForm({
     | { kind: "file" }
     | {
         kind: "refile";
-        /** Null while the period is held open: no cutoff, so no clock. */
+        /** Null while the period is held open: the hold's end is the bound. */
         deadlineIso: string | null;
         deadlineLabel: string | null;
         note: string | null;
@@ -370,10 +373,9 @@ export function PayrollForm({
                 deadlineLabel={mode.deadlineLabel}
               />
             ) : (
-              // Nothing to count down to — the month has no cutoff yet, and a
-              // ticking clock would invent one.
+              // No deadline of its own: it can be resent until the hold ends.
               <p className="text-xs text-red-700">
-                {`No deadline — ${periodLabel} is being held open, so resend it whenever you're ready.`}
+                {`Resubmit by ${heldUntilLabel ?? closesLabel}${heldUntilLabel ? ` — ${periodLabel} is being held open until then` : ""}.`}
               </p>
             )}
           </div>
@@ -403,8 +405,10 @@ export function PayrollForm({
               : `Edit your ${periodLabel} request`}
         </h2>
         {mode.kind === "file" && (
-          <span className="shrink-0 text-xs text-muted-fg">
-            {closesLabel ? `Filing closes ${closesLabel}` : "Filing held open"}
+          <span className="text-right text-xs text-muted-fg">
+            {heldUntilLabel
+              ? `Held open until ${heldUntilLabel}`
+              : `Filing closes ${closesLabel}`}
           </span>
         )}
       </div>

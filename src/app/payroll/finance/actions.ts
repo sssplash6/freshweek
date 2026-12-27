@@ -194,12 +194,11 @@ export async function declineSubmission(
   const now = new Date();
   const window = resubmitWindowFor(now, sub.period);
   const label = payrollPeriodLabel(sub.period.year, sub.period.month);
-  // A held-open month hands back no deadline (resubmitWindowFor), so the two
-  // messages below say what actually bounds the refile — the month closing —
-  // rather than naming a date nobody has set yet.
-  const byWhen = window.deadline
-    ? `by ${formatTashkent(window.deadline)}`
-    : `whenever you like — ${label} is being held open, so there's no deadline until it closes`;
+  // A held-open month stores no deadline (resubmitWindowFor), so the two
+  // messages below name what actually bounds the refile: the end of the hold.
+  const byWhen = `by ${formatTashkent(window.refileBy)}${
+    window.deadline ? "" : ` — ${label} is being held open until then`
+  }`;
 
   await prisma.$transaction(async (tx) => {
     await applyTransition(tx, {

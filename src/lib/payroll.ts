@@ -25,7 +25,6 @@ import {
   validatePaymentDetails,
   PAYROLL_CLOSED,
   PAYROLL_HELD_OPEN,
-  isHeldOpenPeriod,
   isPayrollOpenFor,
   isPayrollRolloutTester,
   payrollOpenToEmails,
@@ -377,11 +376,39 @@ export function periodBoundsForMonth(
 }
 
 /**
+ * The month held open by hand at `now`, or null. The one place that decides
+ * whether PAYROLL_HELD_OPEN is still in force: a hold ends by itself the
+ * moment the next month's filing window opens, so two months are never open
+ * at once and a hold nobody lifted can't keep the next month from starting.
+ * `endsAt` is that moment, for the pages and messages that name it.
+ */
+export function heldOpenMonth(
+  now: Date,
+): { year: number; month: number; endsAt: Date } | null {
+  if (!PAYROLL_HELD_OPEN) return null;
+  const { year, month } = PAYROLL_HELD_OPEN;
+  // Month 13 normalizes to the next January, as in periodBoundsFor.
+  const endsAt = periodBoundsForMonth(year, month + 1).filingOpensAt;
+  return now < endsAt ? { year, month, endsAt } : null;
+}
+
+/** When the hold on this period ends, or null if it isn't held at `now`. */
+export function heldOpenUntil(
+  period: { year: number; month: number },
+  now: Date,
+): Date | null {
+  const held = heldOpenMonth(now);
+  return held && period.year === held.year && period.month === held.month
+    ? held.endsAt
+    : null;
+}
+
+/**
  * The PayrollPeriod row governing `now`, created on first touch. Rows only
  * exist from the feature's launch month onward, so closed-period surfaces
  * ("did not file", stats history) never reach back before payroll existed.
  *
- * A held-open period (PAYROLL_HELD_OPEN) displaces the calendar one for as
+ * A held-open period (heldOpenMonth) displaces the calendar one for as
  * long as it is held: while August is being kept open there is no sense in
  * which September is the cycle people file against, and pointing "current" at
  * the calendar month would leave the held-open form unreachable — the very
@@ -389,8 +416,9 @@ export function periodBoundsForMonth(
  * stored window intact, so lifting the hold restores the original cutoff.
  */
 export async function ensureCurrentPeriod(db: Db = prisma, now = new Date()) {
-  const b = PAYROLL_HELD_OPEN
-    ? periodBoundsForMonth(PAYROLL_HELD_OPEN.year, PAYROLL_HELD_OPEN.month)
+  const held = heldOpenMonth(now);
+  const b = held
+    ? periodBoundsForMonth(held.year, held.month)
     : periodBoundsFor(now);
   return db.payrollPeriod.upsert({
     where: { year_month: { year: b.year, month: b.month } },
@@ -419,8 +447,8 @@ export function filingWindowState(
   now: Date,
 ): FilingWindowState {
   // The standing exception, and the only one that applies to everybody: a
-  // held-open month has no cutoff, so it can't be past one.
-  if (isHeldOpenPeriod(period)) return "OPEN";
+  // held-open month is open until its hold ends, whatever its stored cutoff.
+  if (heldOpenUntil(period, now)) return "OPEN";
   if (now < period.filingOpensAt) return "BEFORE";
   if (now > period.filingClosesAt) return "CLOSED";
   return "OPEN";
@@ -574,16 +602,16 @@ export async function applyTransition(
  * would be judged against the wrong date — the exact hours a late-night
  * decline is most likely to land in.
  *
- * A HELD-OPEN period returns no deadline at all. The deadline is the month's
- * cutoff and a held-open month has none, so there is nothing to hand back:
- * `null` says "not yet", and it is the honest answer rather than a date. The
+ * A HELD-OPEN period returns no deadline to store: `null`, because the hold
+ * can still be lifted sooner by hand. `refileBy` is the date to tell people,
+ * the end of the hold there and the deadline itself everywhere else. The
  * alternative — handing back the stored cutoff, which is already in the past —
  * would decline a request straight into a lapsed window, and a request that
  * cannot be refiled is exactly what holding the month open was meant to
  * prevent. What bounds the refile instead is the filing window itself, tested
- * in submitPayroll, so lifting the hold closes these windows with the month.
+ * in submitPayroll, so the hold ending closes these windows with the month.
  *
- * The result therefore only ever takes two values, cutoff or cutoff + 24h, and
+ * An ordinary deadline therefore only ever takes two values, cutoff or cutoff + 24h, and
  * as time passes it moves from the first to the second and never back. That is
  * what makes re-declines safe: a second decline can neither push the deadline
  * further out once the grace day is spent, nor claw back a deadline it already
@@ -595,8 +623,9 @@ export async function applyTransition(
 export function resubmitWindowFor(
   now: Date,
   period: { year: number; month: number; filingClosesAt: Date },
-): { deadline: Date | null; usesGraceDay: boolean } {
-  if (isHeldOpenPeriod(period)) return { deadline: null, usesGraceDay: false };
+): { deadline: Date | null; refileBy: Date; usesGraceDay: boolean } {
+  const heldUntil = heldOpenUntil(period, now);
+  if (heldUntil) return { deadline: null, refileBy: heldUntil, usesGraceDay: false };
   const { filingClosesAt } = period;
   // >= and not ===: nothing expires a SUBMITTED request, so an admin can
   // decline days after the cutoff. Such a decline belongs with the last-day
@@ -606,7 +635,11 @@ export function resubmitWindowFor(
   // Copied, not aliased — the caller's `filingClosesAt` is a live Prisma row
   // field and this value is written straight onto another row.
   const deadline = new Date(filingClosesAt.getTime() + (onLastDay ? DAY_MS : 0));
-  return { deadline, usesGraceDay: deadline.getTime() > filingClosesAt.getTime() };
+  return {
+    deadline,
+    refileBy: deadline,
+    usesGraceDay: deadline.getTime() > filingClosesAt.getTime(),
+  };
 }
 
 /**
@@ -622,7 +655,7 @@ export function resubmitWindowFor(
  *   • a deadline that has passed — the ordinary case;
  *   • no deadline at all, on a period whose filing has since closed. That is
  *     how a request declined while a month was held open is settled once the
- *     hold is lifted: it lapses with the month, not silently on the stale
+ *     hold ends: it lapses with the month, not silently on the stale
  *     cutoff the row still carries. It also finally settles legacy declines
  *     written before resubmitDeadline existed, which could not be refiled
  *     either and were sitting DECLINED for good — blocking the filer from
@@ -638,6 +671,7 @@ export async function expireLapsedSubmissions(now = new Date()): Promise<void> {
   // Same reasoning per-account during a restricted rollout: someone outside
   // the allowlist can't reach the form, so their window must not tick down.
   const allowed = payrollOpenToEmails();
+  const held = heldOpenMonth(now);
   const lapsed = await prisma.payrollSubmission.findMany({
     where: {
       status: "DECLINED",
@@ -645,15 +679,8 @@ export async function expireLapsedSubmissions(now = new Date()): Promise<void> {
         { resubmitDeadline: { lt: now } },
         { resubmitDeadline: null, period: { filingClosesAt: { lt: now } } },
       ],
-      ...(PAYROLL_HELD_OPEN
-        ? {
-            NOT: {
-              period: {
-                year: PAYROLL_HELD_OPEN.year,
-                month: PAYROLL_HELD_OPEN.month,
-              },
-            },
-          }
+      ...(held
+        ? { NOT: { period: { year: held.year, month: held.month } } }
         : {}),
       ...(allowed.length > 0
         ? { user: { email: { in: allowed, mode: "insensitive" as const } } }

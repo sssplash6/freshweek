@@ -235,11 +235,11 @@ export async function sendBackAsLead(
 
   const now = new Date();
   const window = resubmitWindowFor(now, sub.period);
-  // A held-open month hands back no deadline, so say what actually bounds the
-  // refile rather than naming a date nobody has set (see resubmitWindowFor).
-  const byWhen = window.deadline
-    ? `by ${formatTashkent(window.deadline)}`
-    : `whenever you like — ${label} is being held open, so there's no deadline until it closes`;
+  // A held-open month stores no deadline, so what bounds the refile is the end
+  // of the hold — name that date instead (see resubmitWindowFor).
+  const byWhen = `by ${formatTashkent(window.refileBy)}${
+    window.deadline ? "" : ` — ${label} is being held open until then`
+  }`;
 
   await prisma.$transaction(async (tx) => {
     await applyTransition(tx, {

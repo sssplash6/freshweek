@@ -60,7 +60,7 @@ export function PanelSummary({ stats }: { stats: PanelStat[] }) {
               {s.value}
             </span>
             {s.hint && (
-              <span className="mt-1.5 block truncate text-xs text-muted-fg">
+              <span className="mt-1.5 block text-xs text-muted-fg">
                 {s.hint}
               </span>
             )}

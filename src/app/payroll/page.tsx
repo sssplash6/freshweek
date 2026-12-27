@@ -16,6 +16,7 @@ import {
   filingWindowState,
   filingWindowStateFor,
   formatTashkent,
+  heldOpenUntil,
   inFlightSubmission,
   pullLedgerSnapshot,
   reconcilePayrollReminders,
@@ -28,7 +29,6 @@ import {
   payrollMonthName,
   parsePaymentDetails,
   payrollPeriodLabel,
-  isHeldOpenPeriod,
   isPayrollOpenFor,
   isPayrollRolloutTester,
   payrollFilingsAllowed,
@@ -118,10 +118,11 @@ export default async function PayrollPage() {
   // worth showing.
   const filingWindow = filingWindowStateFor(me.email, period, now);
   const filingOpen = filingWindow === "OPEN";
-  // Held open by hand (PAYROLL_HELD_OPEN): the month has no cutoff until
-  // someone lifts it, so every "closes …" on this page has no date to name.
-  const heldOpen = isHeldOpenPeriod(period);
-  const closesLabel = heldOpen ? null : formatTashkent(period.filingClosesAt);
+  // Held open by hand (PAYROLL_HELD_OPEN): the month closes when the hold
+  // ends, not on its stored cutoff, so that is the date this page names.
+  const heldUntil = heldOpenUntil(period, now);
+  const heldUntilLabel = heldUntil && formatTashkent(heldUntil);
+  const closesLabel = formatTashkent(period.filingClosesAt);
   // A rollout tester is inside the window by definition (see
   // filingWindowStateFor). Say so where it would otherwise look like the
   // window simply isn't working — filing on the 25th when the card elsewhere
@@ -531,15 +532,14 @@ export default async function PayrollPage() {
       )}
 
       {/* The month is past its cutoff and the form is still here. Say why, or
-          it reads as the window having failed — and say that it ends when
-          someone decides, since there is no date to plan around. */}
-      {heldOpen && (
+          it reads as the window having failed — and say when it ends. */}
+      {heldUntilLabel && (
         <div className="mb-5 panel">
           <p className="text-sm font-semibold text-ink">
             {`${label} is being held open`}
           </p>
           <p className="mt-1 text-sm text-muted-fg">
-            {`Filing for ${label} normally runs ${formatTashkent(period.filingOpensAt)} to ${formatTashkent(period.filingClosesAt)}. It's open to everyone as an exception, with no new deadline. File whenever you're ready, and you'll be told before it closes.`}
+            {`Filing for ${label} normally runs ${formatTashkent(period.filingOpensAt)} to ${formatTashkent(period.filingClosesAt)}. It's open to everyone as an exception until ${nextMonthName}'s filing opens on ${heldUntilLabel}.`}
           </p>
         </div>
       )}
@@ -574,6 +574,7 @@ export default async function PayrollPage() {
         <PayrollForm
           periodLabel={label}
           closesLabel={closesLabel}
+          heldUntilLabel={heldUntilLabel}
           snapshot={snapshot}
           prefill={{
             baseSalary: current.baseSalary,
@@ -630,6 +631,7 @@ export default async function PayrollPage() {
             <PayrollForm
               periodLabel={label}
               closesLabel={closesLabel}
+              heldUntilLabel={heldUntilLabel}
               snapshot={snapshot}
               prefill={{
                 baseSalary: current.baseSalary,
@@ -672,6 +674,7 @@ export default async function PayrollPage() {
         <PayrollForm
           periodLabel={nextRequest ? `${label} (${nextRequest} request)` : label}
           closesLabel={closesLabel}
+          heldUntilLabel={heldUntilLabel}
           snapshot={snapshot}
           // Last time's salary is what the paid request already covered, so a
           // further request starts with only the payment details filled in.
