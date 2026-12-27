@@ -462,6 +462,10 @@ export default async function PayrollPage() {
           hours: hoursViewOf(current),
         }
       : null;
+  // An hours salary can't be typed, so the line under the title must not ask
+  // for one: not above the hours form, its blocked notice, or a request that
+  // was filed by the hour.
+  const paidByHours = Boolean(hoursPreview || hoursBlocked || current?.hoursPay);
   // The filer may ask for a change to an hours salary while the request is
   // on the desk of whoever decides it (lib/hoursAdjust.ts openForAdjustment)
   // and nothing is already waiting.
@@ -483,8 +487,9 @@ export default async function PayrollPage() {
         <div>
           <h1 className="page-title">Payroll</h1>
           <p className="mt-1 text-sm text-muted-fg">
-            One pay request per calendar month — your bonuses and fines are
-            pulled in automatically, you add salary and expenses.
+            {paidByHours
+              ? "One pay request per calendar month. Your Freshlog hours, bonuses and fines are pulled in automatically, you add expenses."
+              : "One pay request per calendar month — your bonuses and fines are pulled in automatically, you add salary and expenses."}
           </p>
         </div>
         <BackLink href="/dashboard" label="Dashboard" />
