@@ -1,3 +1,5 @@
+import { BackLink } from "@/app/_components/BackLink";
+import { NavSymbol } from "@/app/_components/navSymbols";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -678,41 +680,10 @@ export default async function AdminPage({
             href="/departments"
             className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas hover:text-brand"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4"
-              aria-hidden="true"
-            >
-              <path d="M3 21h18" />
-              <path d="M5 21V7l7-4v18" />
-              <path d="M19 21V11l-7-4" />
-            </svg>
+            <NavSymbol name="department" hue="pink" className="h-4.5 w-4.5" />
             Departments
           </Link>
-          <Link
-            href="/dashboard"
-            className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas hover:text-brand"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4 transition-transform duration-200 ease-out group-hover:-translate-x-0.5"
-              aria-hidden="true"
-            >
-              <path d="M11 5 4 12l7 7" />
-              <path d="M4 12h16" />
-            </svg>
-            My dashboard
-          </Link>
+          <BackLink href="/dashboard" label="My dashboard" />
         </div>
       </header>
 
