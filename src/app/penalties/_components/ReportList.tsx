@@ -1,5 +1,6 @@
 "use client";
 
+import { initials } from "@/lib/avatar";
 import { useState, useTransition } from "react";
 import { setReportStatus } from "../actions";
 import type { ColleagueReportStatus } from "@/generated/prisma/enums";
@@ -59,7 +60,7 @@ export function ReportList({
     );
   }
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col gap-4">
       {reports.map((r) => (
         <ReportCard key={r.id} report={r} canManage={canManage} />
       ))}
@@ -71,7 +72,9 @@ function Chip({ person }: { person: ReportPerson }) {
   return (
     <span className="flex items-center gap-1.5 rounded-full border border-line py-0.5 pl-0.5 pr-2 text-xs font-medium text-ink">
       <span
-        className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${person.bg}`}
+        className={`flex h-5 w-5 items-center justify-center rounded-full ${
+          person.id ? "text-xs" : "text-[9px] font-semibold text-muted-fg"
+        } ${person.bg}`}
         aria-hidden="true"
       >
         {person.emoji}
@@ -122,9 +125,15 @@ function ReportCard({
           {r.legacySubjects.map((name) => (
             <span
               key={name}
-              className="rounded-full border border-dashed border-line px-2 py-0.5 text-xs font-medium text-muted-fg"
+              className="flex items-center gap-1.5 rounded-full border border-line py-0.5 pl-0.5 pr-2 text-xs font-medium text-muted-fg"
               title="Filed before reports were recorded — no matching account"
             >
+              <span
+                className="flex h-5 w-5 items-center justify-center rounded-full bg-canvas text-[9px] font-semibold"
+                aria-hidden="true"
+              >
+                {initials(name)}
+              </span>
               {name}
             </span>
           ))}
@@ -181,7 +190,7 @@ function ReportCard({
                 type="button"
                 disabled={isPending}
                 onClick={() => setClosing(null)}
-                className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-line"
+                className="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-canvas"
               >
                 Cancel
               </button>

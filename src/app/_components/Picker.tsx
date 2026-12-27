@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnScreen } from "@/lib/useDismissible";
 import { useEffect, useRef, useState } from "react";
 import { PlusIcon } from "../dashboard/_components/icons";
 
@@ -59,13 +60,13 @@ export function Picker({
           setOpen((v) => !v);
           setQ("");
         }}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line px-2.5 py-1.5 text-xs font-semibold text-muted-fg transition hover:border-brand hover:text-brand disabled:opacity-50"
+        className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-muted-fg transition hover:border-brand hover:text-brand disabled:opacity-50"
       >
         <PlusIcon className="h-3.5 w-3.5" />
         {buttonLabel}
       </button>
       {open && (
-        <div
+        <div ref={keepOnScreen}
           className={`pop-in absolute z-20 w-64 rounded-xl border border-line bg-surface p-2 shadow-lg ${
             side === "up" ? "bottom-full mb-1.5" : "top-full mt-1.5"
           } ${align === "right" ? "right-0" : "left-0"}`}

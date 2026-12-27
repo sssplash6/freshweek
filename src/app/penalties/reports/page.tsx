@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/admin";
-import { resolveAvatar } from "@/lib/avatar";
+import { initials, resolveAvatar } from "@/lib/avatar";
 import { formatDateTimeTz } from "@/lib/dates";
 import { BackLink } from "@/app/_components/BackLink";
 import { ReportList, type ReportView } from "../_components/ReportList";
@@ -103,7 +103,7 @@ export default async function ColleagueReportsPage({
       : {
           id: "",
           name: r.legacyReporter ?? "A former colleague",
-          emoji: "👤",
+          emoji: initials(r.legacyReporter ?? "Former colleague"),
           bg: "bg-canvas",
         },
     subjects: r.subjects.map((s) => person(s.user)),
@@ -142,14 +142,14 @@ export default async function ColleagueReportsPage({
                 aria-current={on ? "page" : undefined}
                 className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                   on
-                    ? "border-brand bg-brand text-white"
+                    ? "border-brand bg-brand-soft text-brand"
                     : "border-line text-muted-fg hover:bg-canvas hover:text-ink"
                 }`}
               >
                 {f.label}
                 {f.status === "OPEN" && openCount > 0 && (
                   <span
-                    className={`ml-1.5 tabular-nums ${on ? "text-white" : "text-muted-fg"}`}
+                    className={`ml-1.5 tabular-nums ${on ? "text-brand" : "text-muted-fg"}`}
                   >
                     {openCount}
                   </span>

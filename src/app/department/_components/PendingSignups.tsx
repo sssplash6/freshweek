@@ -108,7 +108,7 @@ function SignupRow({
               type="button"
               disabled={isPending}
               onClick={() => run(() => rejectSignup(s.id))}
-              className="whitespace-nowrap rounded bg-danger px-2 py-1 font-medium text-white transition hover:bg-danger-dark disabled:opacity-50"
+              className="whitespace-nowrap rounded-full bg-danger px-2.5 py-1 font-medium text-white transition hover:bg-danger-dark disabled:opacity-50"
             >
               {isPending ? "Removing…" : "Remove account"}
             </button>
@@ -116,7 +116,7 @@ function SignupRow({
               type="button"
               disabled={isPending}
               onClick={() => setConfirming(false)}
-              className="rounded px-2 py-1 text-muted-fg transition hover:bg-canvas"
+              className="rounded-full px-2 py-1 text-muted-fg transition hover:bg-canvas"
             >
               Cancel
             </button>

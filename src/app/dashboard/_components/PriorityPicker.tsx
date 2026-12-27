@@ -10,7 +10,7 @@ import {
 } from "@/lib/priority";
 import { CheckIcon, FlagIcon } from "./icons";
 import { CONTROL_PILL } from "./controlPill";
-import { useDismissible } from "@/lib/useDismissible";
+import { keepOnScreen, useDismissible } from "@/lib/useDismissible";
 
 /**
  * A goal's priority flag: a flag icon (tinted by the current priority, or muted
@@ -56,8 +56,8 @@ export function PriorityPicker({
       </button>
 
       {open && (
-        <div
-          className={`pop-in absolute z-20 mt-1 w-40 rounded-xl border border-line bg-surface p-1 shadow-lg ${
+        <div ref={keepOnScreen}
+          className={`pop-in absolute z-45 mt-1 w-40 rounded-xl border border-line bg-surface p-1 shadow-lg ${
             align === "left" ? "left-0" : "right-0"
           }`}
         >

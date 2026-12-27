@@ -60,7 +60,7 @@ export function DayReportRow({
             )}
           </>
         ) : row.status === "missed" ? (
-          <span className="font-medium text-chart-bad">Not sent</span>
+          <span className="font-medium text-red-700">Not sent</span>
         ) : row.status === "pending" ? (
           <span className="text-muted-fg">Not sent yet</span>
         ) : (

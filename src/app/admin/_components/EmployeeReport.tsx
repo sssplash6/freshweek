@@ -37,12 +37,12 @@ const ATTENDANCE_MARK: Record<string, { ch: string; tone: Tone; label: string }>
 };
 
 const MARK_BG: Record<Tone, string> = {
-  good: "bg-chart-good",
-  warn: "bg-chart-warn",
-  bad: "bg-chart-bad",
-  mute: "bg-chart-mute",
-  accent: "bg-accent",
-  brand: "bg-brand",
+  good: "bg-green-50 text-green-800",
+  warn: "bg-orange-50 text-orange-700",
+  bad: "bg-red-50 text-red-700",
+  mute: "bg-canvas text-muted-fg",
+  accent: "bg-accent-soft text-accent-ink",
+  brand: "bg-brand-soft text-brand",
 };
 
 /**
@@ -336,7 +336,7 @@ export function EmployeeReport({
                     <li
                       key={`${m.label}-${i}`}
                       title={`${m.label} · ${mark.label}`}
-                      className={`flex h-5 w-5 items-center justify-center rounded text-xs font-bold text-white ${
+                      className={`flex h-5 w-5 items-center justify-center rounded text-xs font-bold ${
                         MARK_BG[mark.tone]
                       }`}
                     >

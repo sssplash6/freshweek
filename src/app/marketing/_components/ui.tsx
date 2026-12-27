@@ -17,12 +17,12 @@ export const primaryBtn =
 export const secondaryBtn =
   "inline-flex items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-brand transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50";
 export const ghostBtn =
-  "inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50";
+  "inline-flex items-center justify-center rounded-full px-2.5 py-1.5 text-xs font-semibold text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50";
 export const iconBtn =
-  "rounded-lg p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50";
+  "rounded-full p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50";
 export const dangerIconBtn = `ro:hidden ${iconBtn} hover:bg-red-500/10 hover:text-red-600`;
 export const addBtn =
-  "ro:hidden inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-dashed border-line px-2.5 py-1.5 text-xs font-semibold text-muted-fg transition hover:border-brand hover:text-brand";
+  "ro:hidden inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-muted-fg transition hover:border-brand hover:text-brand";
 export const linkCls = "font-medium text-brand hover:underline";
 
 /**
@@ -184,7 +184,7 @@ export function ConfirmBar({
           onClick={onCancel}
           aria-label="Keep it"
           title="Keep it"
-          className="rounded-lg p-1 text-muted-fg transition hover:text-ink"
+          className="rounded-full p-1 text-muted-fg transition hover:text-ink"
         >
           <XIcon className="h-3.5 w-3.5" />
         </button>
@@ -223,7 +223,7 @@ export function GroupLabel({
   tone?: "muted" | "warn" | "bad";
 }) {
   const color =
-    tone === "warn" ? "text-amber-700" : tone === "bad" ? "text-chart-bad" : "text-muted-fg";
+    tone === "warn" ? "text-amber-700" : tone === "bad" ? "text-red-700" : "text-muted-fg";
   return (
     <h3 className={`mb-1.5 mt-4 text-xs font-semibold first:mt-0 ${color}`}>
       {children}

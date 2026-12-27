@@ -137,7 +137,7 @@ export function TodoList({
                     onClick={() => run(() => deleteMeetingTodo(t.id))}
                     aria-label="Remove from the notes"
                     title="Remove from the notes (the assigned task stays)"
-                    className="shrink-0 rounded p-1 text-muted-fg transition hover:text-red-600"
+                    className="shrink-0 rounded-full p-1 text-muted-fg transition hover:text-red-600"
                   >
                     <XIcon className="h-4 w-4" />
                   </button>
@@ -162,7 +162,7 @@ export function TodoList({
                   type="button"
                   onClick={() => run(() => deleteMeetingTodo(t.id))}
                   aria-label="Delete to-do"
-                  className="shrink-0 rounded p-1 text-muted-fg transition hover:text-red-600"
+                  className="shrink-0 rounded-full p-1 text-muted-fg transition hover:text-red-600"
                 >
                   <XIcon className="h-4 w-4" />
                 </button>

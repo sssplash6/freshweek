@@ -124,7 +124,7 @@ export function BonusControls({
             setError(null);
             setEditing(false);
           }}
-          className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-muted-fg transition hover:bg-line"
+          className="shrink-0 rounded-full px-2 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>
@@ -140,7 +140,7 @@ export function BonusControls({
           type="button"
           disabled={isPending}
           onClick={remove}
-          className="rounded bg-danger px-2 py-1 font-medium text-white transition hover:bg-danger-dark disabled:opacity-50"
+          className="rounded-full bg-danger px-2.5 py-1 font-medium text-white transition hover:bg-danger-dark disabled:opacity-50"
         >
           {isPending ? "Removing…" : "Remove"}
         </button>
@@ -148,7 +148,7 @@ export function BonusControls({
           type="button"
           disabled={isPending}
           onClick={() => setConfirming(false)}
-          className="rounded px-2 py-1 text-muted-fg transition hover:bg-canvas"
+          className="rounded-full px-2 py-1 text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>

@@ -3,7 +3,7 @@
 import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useRef, useState, useTransition } from "react";
 import { reportColleagues } from "../actions";
-import { useDismissible } from "@/lib/useDismissible";
+import { keepOnScreen, useDismissible } from "@/lib/useDismissible";
 
 export type Colleague = {
   id: string;
@@ -124,7 +124,7 @@ export function ReportForm({
               the first place. A checkbox group is what this control actually
               is, and the browser handles the keyboard for free. */}
           {open && (
-            <ul
+            <ul ref={keepOnScreen}
               role="group"
               aria-label="Colleagues to report"
               className="pop-in absolute right-0 z-10 mt-2 max-h-72 w-64 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg"

@@ -75,7 +75,7 @@ export function ReportEditor({
       <div className="mt-2.5 flex items-center justify-between gap-3">
         <p className="min-w-0 text-xs">
           {error ? (
-            <span className="font-medium text-chart-bad">{error}</span>
+            <span className="font-medium text-red-700">{error}</span>
           ) : left < 500 ? (
             <span className="tabular-nums text-muted-fg">{left} left</span>
           ) : null}
@@ -85,7 +85,7 @@ export function ReportEditor({
             <button
               type="button"
               onClick={onCancel}
-              className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-fg transition hover:text-ink"
+              className="rounded-full px-3 py-2 text-sm font-semibold text-muted-fg transition hover:text-ink"
             >
               Cancel
             </button>

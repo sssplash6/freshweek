@@ -177,7 +177,7 @@ function ReceiptLines({
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
-                className="rounded-lg border border-line px-2 py-0.5 text-xs font-semibold text-muted-fg transition hover:bg-line"
+                className="rounded-full border border-line px-2 py-0.5 text-xs font-semibold text-muted-fg transition hover:bg-canvas"
               >
                 Cancel
               </button>
@@ -188,7 +188,7 @@ function ReceiptLines({
                   setConfirming(false);
                   startTransition(() => void undoSettlement(receipt.batchId));
                 }}
-                className="rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+                className="rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
               >
                 {`Undo ${formatMoney(receipt.amount)}`}
               </button>
@@ -199,7 +199,7 @@ function ReceiptLines({
               disabled={isPending}
               onClick={() => setConfirming(true)}
               title="Undo this settlement — the fines it paid go back to outstanding"
-              className="shrink-0 rounded-lg border border-line px-2 py-0.5 text-xs font-semibold text-muted-fg transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+              className="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs font-semibold text-muted-fg transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
             >
               Undo
             </button>

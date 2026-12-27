@@ -40,7 +40,7 @@ export function ReporterHistory({ rows }: { rows: HistoryRow[] }) {
               </span>
               <span
                 className={`min-w-0 flex-1 truncate text-sm ${
-                  r.missed ? "text-chart-bad" : "text-muted-fg"
+                  r.missed ? "text-red-700" : "text-muted-fg"
                 }`}
               >
                 {r.content

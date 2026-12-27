@@ -51,7 +51,7 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
     <div className="mt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex rounded-lg border border-line bg-surface p-0.5"
+          className="inline-flex gap-1 rounded-full border border-line bg-surface p-1"
           role="tablist"
           aria-label="Performance range"
         >
@@ -62,9 +62,9 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
               role="tab"
               aria-selected={range === r.key}
               onClick={() => setRange(r.key)}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                 range === r.key
-                  ? "bg-brand text-white"
+                  ? "bg-brand-soft text-brand"
                   : "text-muted-fg hover:text-ink"
               }`}
             >
@@ -242,9 +242,9 @@ function ScoreChip({ score }: { score: number | null }) {
   }
   const tone = scoreBand(score).tone;
   const cls = {
-    good: "bg-chart-good/12 text-chart-good",
-    warn: "bg-chart-warn/12 text-amber-700",
-    bad: "bg-chart-bad/12 text-chart-bad",
+    good: "bg-chart-good/12 text-green-800",
+    warn: "bg-chart-warn/12 text-amber-800",
+    bad: "bg-chart-bad/12 text-red-700",
   }[tone];
   return (
     <span

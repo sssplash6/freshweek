@@ -239,7 +239,7 @@ function ProgressBar({ percent }: { percent: number }) {
 }
 
 const DUE_TEXT: Record<TaskDue, string> = {
-  overdue: "font-semibold text-chart-bad",
+  overdue: "font-semibold text-red-700",
   today: "font-semibold text-amber-700",
   later: "text-muted-fg",
   none: "text-muted-fg",
@@ -280,7 +280,7 @@ export function TaskItem({
             className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition disabled:opacity-50 ${
               task.done
                 ? "border-chart-good bg-chart-good text-white"
-                : "border-muted-fg text-transparent hover:border-chart-good hover:text-chart-good"
+                : "border-muted-fg text-transparent hover:border-chart-good hover:text-green-700"
             }`}
           >
             <CheckIcon className="h-3 w-3" />
@@ -366,7 +366,7 @@ export function TaskItem({
       </div>
 
       {mode === "edit" && (
-        <div className="mt-3 rounded-xl bg-canvas p-4">
+        <div className="mt-3 border-t border-line pt-3">
           <TaskForm
             members={members}
             initial={task}
@@ -485,7 +485,7 @@ export function TasksPanel({
       <div
         role="group"
         aria-label="Show tasks"
-        className="mb-2 inline-flex rounded-lg border border-line bg-surface p-0.5"
+        className="mb-2 inline-flex gap-1 rounded-full border border-line bg-surface p-1"
       >
         {tabs.map((t) => (
           <button
@@ -493,7 +493,7 @@ export function TasksPanel({
             type="button"
             aria-pressed={filter === t.id}
             onClick={() => setFilter(t.id)}
-            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+            className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${
               filter === t.id ? "bg-brand-soft text-brand" : "text-muted-fg hover:text-ink"
             }`}
           >

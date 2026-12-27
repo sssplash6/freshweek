@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { END_OF_DAY, formatStamp } from "@/lib/dates";
 import { CalendarIcon, ChevronIcon } from "./icons";
 import { CONTROL_PILL } from "./controlPill";
-import { useDismissible } from "@/lib/useDismissible";
+import { keepOnScreen, useDismissible } from "@/lib/useDismissible";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const MONTHS = [
@@ -91,8 +91,8 @@ export function DeadlinePicker({
       </button>
 
       {open && (
-        <div
-          className={`pop-in absolute z-20 mt-1 w-64 rounded-xl border border-line bg-surface p-3 shadow-lg ${
+        <div ref={keepOnScreen}
+          className={`pop-in absolute z-45 mt-1 w-64 rounded-xl border border-line bg-surface p-3 shadow-lg ${
             align === "left" ? "left-0" : "right-0"
           }`}
         >
@@ -178,7 +178,7 @@ export function DeadlinePicker({
                 onChange(null);
                 setOpen(false);
               }}
-              className="mt-3 w-full rounded-lg px-2 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50"
+              className="mt-3 w-full rounded-full px-2 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50"
             >
               Clear deadline
             </button>

@@ -65,7 +65,7 @@ export default async function PendingPage() {
         >
           <button
             type="submit"
-            className="w-full rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-canvas"
+            className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-canvas"
           >
             Sign out
           </button>

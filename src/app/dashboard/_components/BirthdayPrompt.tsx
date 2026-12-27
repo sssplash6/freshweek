@@ -105,7 +105,7 @@ export function BirthdayPrompt({ maxYmd }: { maxYmd: string }) {
           Add it so the team knows when to celebrate.
         </span>
       </span>
-      <span className="shrink-0 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white">
+      <span className="shrink-0 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white">
         Add it
       </span>
     </button>
@@ -161,7 +161,7 @@ export function BirthdayPrompt({ maxYmd }: { maxYmd: string }) {
                   type="button"
                   disabled={isPending}
                   onClick={close}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-muted-fg transition hover:bg-line"
+                  className="rounded-full px-3 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
                 >
                   Not now
                 </button>

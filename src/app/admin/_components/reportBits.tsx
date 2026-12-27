@@ -8,15 +8,15 @@ import { Swatch, type Tone } from "./charts";
 export type BandTone = "good" | "warn" | "bad";
 
 export const TONE_TEXT: Record<BandTone, string> = {
-  good: "text-chart-good",
+  good: "text-green-700",
   warn: "text-amber-700",
-  bad: "text-chart-bad",
+  bad: "text-red-700",
 };
 
 const TONE_CHIP: Record<BandTone, string> = {
-  good: "text-chart-good",
+  good: "text-green-700",
   warn: "text-amber-700",
-  bad: "text-chart-bad",
+  bad: "text-red-700",
 };
 
 export function Block({
@@ -90,7 +90,7 @@ export function Delta({ value, suffix }: { value: number; suffix: string }) {
   return (
     <span
       className={`text-[11px] font-semibold tabular-nums ${
-        flat ? "text-muted-fg" : value > 0 ? "text-chart-good" : "text-chart-bad"
+        flat ? "text-muted-fg" : value > 0 ? "text-green-700" : "text-red-700"
       }`}
     >
       {flat ? "±0" : `${value > 0 ? "+" : "−"}${Math.abs(value)}`}
@@ -129,12 +129,12 @@ export function CardShell({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-1 -mt-1 shrink-0 rounded-lg p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink"
+            className="-mr-1 -mt-1 shrink-0 rounded-full p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink"
           >
             <XIcon className="h-4 w-4" />
           </button>
         </header>
-        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-5 sm:grid-cols-2">
+        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-5 *:first:border-t-0 *:first:pt-0 sm:grid-cols-2 sm:*:nth-2:border-t-0 sm:*:nth-2:pt-0">
           {children}
         </div>
       </div>

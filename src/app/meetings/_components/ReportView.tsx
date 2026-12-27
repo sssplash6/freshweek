@@ -129,7 +129,7 @@ export function ReportView({
               setEditing(false);
               setMessage(null);
             }}
-            className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-fg transition hover:text-ink"
+            className="rounded-full px-3 py-2 text-sm font-semibold text-muted-fg transition hover:text-ink"
           >
             Cancel
           </button>
@@ -200,14 +200,14 @@ export function ReportView({
               <button
                 type="button"
                 onClick={() => setConfirm("rewrite")}
-                className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-fg transition hover:text-ink"
+                className="rounded-full px-3 py-2 text-sm font-semibold text-muted-fg transition hover:text-ink"
               >
                 Rewrite notes
               </button>
               <button
                 type="button"
                 onClick={() => setConfirm("delete")}
-                className="rounded-lg px-3 py-2 text-sm font-semibold text-red-700 transition hover:text-red-800"
+                className="rounded-full px-3 py-2 text-sm font-semibold text-red-700 transition hover:text-red-800"
               >
                 Delete
               </button>
@@ -318,7 +318,7 @@ export function ConfirmPair({
       <button
         type="button"
         onClick={onGo}
-        className={`rounded-lg px-3 py-1.5 text-xs font-semibold text-white ${
+        className={`rounded-full px-3 py-1.5 text-xs font-semibold text-white ${
           danger ? "bg-danger hover:bg-danger-dark" : "bg-brand hover:bg-brand-dark"
         }`}
       >

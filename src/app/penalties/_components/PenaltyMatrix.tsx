@@ -139,7 +139,7 @@ export function PenaltyMatrix({
                     </td>
                   ))}
                   <td className="px-4 py-2.5 text-right">
-                    <span className="font-bold tabular-nums text-red-600">
+                    <span className="font-bold tabular-nums text-red-700">
                       {formatMoney(r.outstanding)}
                     </span>
                     {/* Only worth the extra line once part of the balance has
@@ -174,7 +174,7 @@ export function PenaltyMatrix({
                         Settle…
                       </button>
                     ) : (
-                      <span className="text-xs font-semibold tabular-nums text-red-600">
+                      <span className="text-xs font-semibold tabular-nums text-red-700">
                         {formatMoney(r.outstanding)} unpaid
                       </span>
                     )}
@@ -218,7 +218,7 @@ export function PenaltyMatrix({
               >
                 Team total outstanding
               </td>
-              <td className="px-4 py-2.5 text-right font-bold tabular-nums text-red-600">
+              <td className="px-4 py-2.5 text-right font-bold tabular-nums text-red-700">
                 {formatMoney(grandOutstanding)}
               </td>
               <td className="px-4 py-2.5" />
@@ -271,7 +271,7 @@ function FineLine({
           </span>
         </span>
       )}
-      <span className="shrink-0 text-xs font-bold tabular-nums text-red-600">
+      <span className="shrink-0 text-xs font-bold tabular-nums text-red-700">
         {formatMoney(owed)}
       </span>
       {viewerIsAdmin && (
@@ -279,7 +279,7 @@ function FineLine({
           type="button"
           onClick={onSettle}
           title="Settle this fine, in full or in part"
-          className="shrink-0 rounded-lg border border-line px-2 py-0.5 text-xs font-semibold text-ink transition hover:border-green-300 hover:bg-green-50 hover:text-green-700"
+          className="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs font-semibold text-ink transition hover:border-green-300 hover:bg-green-50 hover:text-green-700"
         >
           Settle
         </button>

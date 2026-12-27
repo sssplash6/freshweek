@@ -97,14 +97,14 @@ function RosterRow({
   }
 
   return (
-    <li className="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line py-2 first:border-t-0">
       <span
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg ${r.bg}`}
         aria-hidden="true"
       >
         {r.emoji}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-sm:basis-3/4">
         <p className="truncate text-sm font-medium text-ink">{r.name}</p>
         {(r.status === "SKIPPED" || r.status === "LATE") && r.fine != null && (
           <p className="text-xs font-medium text-red-600">
@@ -114,7 +114,7 @@ function RosterRow({
       </div>
 
       {pending ? (
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 max-sm:pl-12">
           <span className="text-xs text-muted-fg">
             {pending === "LATE"
               ? `Fine ${formatMoney(MEETING_LATE_PENALTY)}?`
@@ -141,7 +141,7 @@ function RosterRow({
           </button>
         </div>
       ) : (
-      <div className="flex shrink-0 items-center gap-1" role="group">
+      <div className="flex shrink-0 items-center gap-1 max-sm:pl-12" role="group">
         {STATUSES.map((s) => {
           const active = r.status === s;
           return (
@@ -151,15 +151,15 @@ function RosterRow({
               disabled={isPending}
               onClick={() => choose(s)}
               aria-pressed={active}
-              className={`rounded-full px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 ${
+              className={`rounded-full px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 max-sm:px-2 ${
                 active
                   ? s === "SKIPPED"
-                    ? "bg-danger text-white"
+                    ? "bg-red-50 font-semibold text-red-700"
                     : s === "LATE"
-                      ? "bg-orange-500 text-white"
+                      ? "bg-orange-50 font-semibold text-orange-700"
                       : s === "EXCUSED"
-                        ? "bg-amber-500 text-white"
-                        : "bg-brand text-white"
+                        ? "bg-amber-50 font-semibold text-amber-800"
+                        : "bg-brand-soft font-semibold text-brand"
                   : "border border-line text-muted-fg hover:bg-canvas hover:text-ink"
               }`}
             >

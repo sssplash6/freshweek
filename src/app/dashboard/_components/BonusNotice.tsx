@@ -49,7 +49,7 @@ export function BonusNotice({
             onClick={() => setShown((v) => !v)}
             aria-label={shown ? "Hide bonuses" : "Show bonuses"}
             aria-pressed={shown}
-            className="-m-1 rounded-md p-1 text-muted-fg transition-colors hover:bg-canvas hover:text-ink"
+            className="-m-1 rounded-full p-1 text-muted-fg transition-colors hover:bg-canvas hover:text-ink"
           >
             {shown ? (
               <EyeOffIcon className="h-4 w-4" />

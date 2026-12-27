@@ -63,7 +63,7 @@ export function TodaysReports({ rows }: { rows: TodaysReportRow[] }) {
                     className={
                       r.late
                         ? "font-medium text-amber-700"
-                        : "font-medium text-chart-good"
+                        : "font-medium text-green-700"
                     }
                   >
                     {r.timeLabel}

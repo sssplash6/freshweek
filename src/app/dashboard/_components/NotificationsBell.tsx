@@ -8,7 +8,7 @@ import {
   type NotificationType,
 } from "@/lib/notificationTypes";
 import { markAllNotificationsRead } from "@/app/notifications/actions";
-import { useDismissible } from "@/lib/useDismissible";
+import { keepOnScreen, useDismissible } from "@/lib/useDismissible";
 
 export type UpdateView = {
   id: string;
@@ -62,7 +62,7 @@ export function NotificationsBell({
       </button>
 
       {open && (
-        <div className="pop-in absolute right-0 z-10 mt-2 w-80 rounded-xl border border-line bg-surface shadow-lg">
+        <div ref={keepOnScreen} className="pop-in absolute right-0 z-10 mt-2 w-80 rounded-xl border border-line bg-surface shadow-lg">
           <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-3">
             <p className="text-sm font-semibold text-ink">Updates</p>
             <span className="text-xs font-medium text-muted-fg">
@@ -104,7 +104,7 @@ export function NotificationsBell({
                 type="button"
                 disabled={marking}
                 onClick={() => startMarking(() => markAllNotificationsRead())}
-                className="flex-1 rounded-lg px-3 py-2 text-center text-sm font-semibold text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50"
+                className="flex-1 rounded-full px-3 py-2 text-center text-sm font-semibold text-muted-fg transition hover:bg-canvas hover:text-ink disabled:opacity-50"
               >
                 {marking ? "Marking…" : "Mark all as read"}
               </button>
@@ -112,7 +112,7 @@ export function NotificationsBell({
             <Link
               href="/notifications"
               onClick={() => setOpen(false)}
-              className="flex-1 rounded-lg px-3 py-2 text-center text-sm font-semibold text-brand transition hover:bg-canvas"
+              className="flex-1 rounded-full px-3 py-2 text-center text-sm font-semibold text-brand transition hover:bg-canvas"
             >
               Expand
             </Link>

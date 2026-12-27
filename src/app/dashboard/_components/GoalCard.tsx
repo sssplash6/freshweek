@@ -11,7 +11,7 @@ import {
 import { clampPercent, subtaskPercent } from "@/lib/progress";
 import type { ActionResult } from "@/lib/actionResult";
 import { formatStamp } from "@/lib/dates";
-import { useDismissible } from "@/lib/useDismissible";
+import { keepOnScreen, useDismissible } from "@/lib/useDismissible";
 import {
   addSubtask,
   deleteGoal,
@@ -274,9 +274,7 @@ export function GoalCard({
 
   return (
     <article
-      className={`border-t py-4 transition-colors first:border-t-0 first:pt-0 last:pb-0 ${
-        completed ? "border-brand" : "border-line"
-      }`}
+      className="border-t border-line py-4 first:border-t-0 first:pt-0 last:pb-0"
     >
       <div className="flex flex-col gap-2">
         <div className="flex items-start gap-3">
@@ -504,7 +502,7 @@ export function GoalCard({
               <button
                 type="button"
                 onClick={() => setConfirmComplete(false)}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
+                className="rounded-full px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
               >
                 Not yet
               </button>
@@ -643,7 +641,7 @@ function CompleteButton({
         onClick={onToggle}
         title="Completed — click to reopen"
         aria-label="Mark goal as not completed"
-        className={`${CONTROL_PILL} bg-brand text-white hover:bg-brand-dark`}
+        className={`${CONTROL_PILL} bg-brand-soft text-brand hover:bg-brand-soft/70`}
       >
         <CheckCircleIcon className="h-3.5 w-3.5" />
         Done
@@ -754,14 +752,14 @@ function DeleteSubtaskButton({ onDelete }: { onDelete: () => void }) {
         <button
           type="button"
           onClick={onDelete}
-          className="rounded bg-danger px-1.5 py-0.5 font-medium text-white transition hover:bg-danger-dark"
+          className="rounded-full bg-danger px-2.5 py-0.5 font-medium text-white transition hover:bg-danger-dark"
         >
           Delete
         </button>
         <button
           type="button"
           onClick={() => setConfirming(false)}
-          className="rounded px-1.5 py-0.5 text-muted-fg transition hover:bg-canvas"
+          className="rounded-full px-1.5 py-0.5 text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>
@@ -854,8 +852,8 @@ function SharePicker({
       </button>
 
       {open && (
-        <div
-          className={`pop-in absolute z-10 mt-1 w-60 rounded-xl border border-line bg-surface p-1 shadow-lg ${
+        <div ref={keepOnScreen}
+          className={`pop-in absolute z-45 mt-1 w-60 rounded-xl border border-line bg-surface p-1 shadow-lg ${
             align === "left" ? "left-0" : "right-0"
           }`}
         >
@@ -1016,14 +1014,14 @@ function DeleteGoalButton({
         <button
           type="button"
           onClick={() => void deleteGoal(goalId).catch(onError)}
-          className="rounded bg-danger px-2 py-1 font-medium text-white hover:bg-danger-dark"
+          className="rounded-full bg-danger px-2.5 py-1 font-medium text-white hover:bg-danger-dark"
         >
           Delete
         </button>
         <button
           type="button"
           onClick={() => setConfirming(false)}
-          className="rounded px-2 py-1 text-muted-fg hover:bg-canvas"
+          className="rounded-full px-2 py-1 text-muted-fg hover:bg-canvas"
         >
           Cancel
         </button>

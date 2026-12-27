@@ -248,7 +248,7 @@ function PublishForm({
   const out = post.state === "out";
   return (
     <form
-      className="rise-in mt-2.5 flex flex-col gap-2.5 rounded-lg border border-line bg-canvas p-3"
+      className="rise-in mt-2.5 flex flex-col gap-2.5 border-t border-line pt-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!pending) onSubmit(url.trim() || null);
@@ -451,7 +451,7 @@ export function PostItem({
       </div>
 
       {mode === "edit" && (
-        <div className="mt-3 rounded-xl bg-canvas p-4">
+        <div className="mt-3 border-t border-line pt-3">
           <PostForm
             shootOptions={shootOptions}
             initial={post}

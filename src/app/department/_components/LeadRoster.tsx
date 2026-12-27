@@ -262,7 +262,7 @@ function MemberRow({
                   type="button"
                   onClick={() => toggle("fine")}
                   aria-expanded={panel === "fine"}
-                  className="shrink-0 rounded-full border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50"
+                  className="shrink-0 rounded-full border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50"
                 >
                   Fine
                 </button>
@@ -309,7 +309,7 @@ function MemberRow({
                           disabled={removing}
                           onClick={() => setConfirm("delete")}
                           title={`Delete ${p.name}'s account, not just their seat`}
-                          className="whitespace-nowrap rounded-full border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                          className="whitespace-nowrap rounded-full border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
                         >
                           Delete account
                         </button>
@@ -320,7 +320,7 @@ function MemberRow({
                     type="button"
                     disabled={removing}
                     onClick={() => setConfirm(null)}
-                    className="rounded-lg px-2 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas"
+                    className="rounded-full px-2 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas"
                   >
                     Cancel
                   </button>
@@ -331,7 +331,7 @@ function MemberRow({
                   onClick={() => setConfirm("menu")}
                   title={`Remove ${p.name} from ${department.name}`}
                   aria-label={`Remove ${p.name} from ${department.name}`}
-                  className="rounded-lg p-1.5 text-muted-fg transition hover:bg-red-500/10 hover:text-red-600"
+                  className="rounded-full p-1.5 text-muted-fg transition hover:bg-red-500/10 hover:text-red-600"
                 >
                   <TrashIcon className="h-3.5 w-3.5" />
                 </button>
@@ -449,7 +449,7 @@ function AssignForm({
           onChange={(e) => setTitle(e.target.value)}
           placeholder="What should they get done?"
           maxLength={300}
-          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 max-sm:basis-full text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
         />
         <label className="flex shrink-0 items-center gap-1.5 text-sm">
           <span className="text-xs text-muted-fg">Due</span>
@@ -468,7 +468,7 @@ function AssignForm({
           onChange={(e) => setNote(e.target.value)}
           placeholder="Note (optional)"
           maxLength={500}
-          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 max-sm:basis-full text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
         />
         <button
           type="button"
@@ -482,7 +482,7 @@ function AssignForm({
           type="button"
           disabled={isPending}
           onClick={onDone}
-          className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-line"
+          className="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>
@@ -560,7 +560,7 @@ function MoneyForm({
               : "Note (optional) — e.g. closed the launch early"
           }
           maxLength={500}
-          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 max-sm:basis-full text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
         />
         <button
           type="button"
@@ -569,7 +569,7 @@ function MoneyForm({
           className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
             fine
               ? "bg-danger hover:bg-danger-dark"
-              : "bg-green-600 hover:bg-green-600/85"
+              : "bg-success hover:bg-success-dark"
           }`}
         >
           {isPending ? "Adding…" : fine ? "Add fine" : "Add bonus"}
@@ -578,7 +578,7 @@ function MoneyForm({
           type="button"
           disabled={isPending}
           onClick={onDone}
-          className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-line"
+          className="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>

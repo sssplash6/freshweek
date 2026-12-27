@@ -3,4 +3,4 @@
 // complete, delegate, delete) uses this so they read as one consistent set;
 // colour/accent is layered on per control.
 export const CONTROL_PILL =
-  "inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium transition";
+  "inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium transition";

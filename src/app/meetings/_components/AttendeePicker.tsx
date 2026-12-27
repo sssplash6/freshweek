@@ -78,7 +78,7 @@ export function AttendeePicker({
           onPick={(id) => onChange([...userIds, id], emails)}
         />
         <form
-          className="flex min-w-0 flex-1 items-center gap-2"
+          className="flex min-w-0 flex-1 items-center gap-2 max-sm:basis-full"
           onSubmit={(e) => {
             e.preventDefault();
             addGuest();
@@ -126,7 +126,7 @@ function Chip({
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${label}`}
-        className="flex h-5 w-5 items-center justify-center rounded-full text-muted-fg transition hover:bg-line hover:text-ink"
+        className="flex h-5 w-5 items-center justify-center rounded-full text-muted-fg transition hover:bg-canvas hover:text-ink"
       >
         <XIcon className="h-3 w-3" />
       </button>

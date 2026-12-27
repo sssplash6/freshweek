@@ -83,7 +83,7 @@ export function StartNewMonthButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="w-full rounded-xl border border-accent bg-surface px-4 py-3 text-sm font-semibold text-accent-ink transition hover:bg-accent-soft"
+        className="w-full rounded-full border border-accent bg-surface px-4 py-3 text-sm font-semibold text-accent-ink transition hover:bg-accent-soft"
       >
         Close month &amp; start {nextMonthLabel}
       </button>
@@ -182,7 +182,7 @@ export function StartNewMonthButton({
             type="button"
             disabled={isPending}
             onClick={close}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-line"
+            className="rounded-full px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
           >
             Cancel
           </button>
@@ -190,7 +190,7 @@ export function StartNewMonthButton({
             type="button"
             disabled={isPending || (hasUnfinished && !allFilled) || !hasFirstGoal}
             onClick={submit}
-            className="rounded-lg bg-accent-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-ink-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending ? "Starting…" : `Start ${nextMonthLabel}`}
           </button>

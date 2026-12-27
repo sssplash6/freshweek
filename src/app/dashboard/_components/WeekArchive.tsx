@@ -163,7 +163,7 @@ function WeekRow({
             onClick={onEdit}
             aria-label={`Edit week ${week.label}`}
             title="Edit this week"
-            className="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-fg transition hover:bg-brand-soft hover:text-brand"
+            className="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-fg transition hover:bg-brand-soft hover:text-brand"
           >
             <PenIcon className="h-3.5 w-3.5" />
           </button>

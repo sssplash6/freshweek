@@ -159,7 +159,7 @@ export async function ReporterView({
             <p className="mt-0.5 text-sm">
               {todays ? (
                 <>
-                  <span className="font-medium text-chart-good">
+                  <span className="font-medium text-green-700">
                     {`Sent ${formatTimeTz(todays.submittedAt)}`}
                   </span>
                   {todayStatus === "late" && (

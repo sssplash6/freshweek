@@ -390,7 +390,7 @@ function NewDepartmentComposer({
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Cancel"
-              className="shrink-0 rounded-lg p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink"
+              className="shrink-0 rounded-full p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink"
             >
               <XIcon className="h-3.5 w-3.5" />
             </button>
@@ -401,7 +401,7 @@ function NewDepartmentComposer({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex w-full items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs font-semibold text-muted-fg transition hover:border-brand hover:text-brand"
+          className="flex w-full items-center gap-2 rounded-full border border-line px-3 py-2 text-xs font-semibold text-muted-fg transition hover:border-brand hover:text-brand"
         >
           <PlusIcon className="h-3.5 w-3.5" />
           New department
@@ -495,7 +495,7 @@ function DepartmentPanel({
               onClick={() => setRenaming(true)}
               aria-label={`Rename ${d.name}`}
               title="Rename"
-              className="rounded-lg p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink"
+              className="rounded-full p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink"
             >
               <PencilIcon className="h-4 w-4" />
             </button>
@@ -521,7 +521,7 @@ function DepartmentPanel({
               onClick={() => setConfirmingDelete(true)}
               aria-label={`Delete ${d.name}`}
               title="Delete department"
-              className="rounded-lg p-1.5 text-muted-fg transition hover:bg-red-500/10 hover:text-red-600"
+              className="rounded-full p-1.5 text-muted-fg transition hover:bg-red-500/10 hover:text-red-600"
             >
               <TrashIcon className="h-4 w-4" />
             </button>
@@ -561,7 +561,7 @@ function DepartmentPanel({
                 type="button"
                 disabled={isPending}
                 onClick={() => setConfirmingDelete(false)}
-                className="rounded-lg px-2 py-1 font-medium text-muted-fg transition hover:bg-canvas"
+                className="rounded-full px-2 py-1 font-medium text-muted-fg transition hover:bg-canvas"
               >
                 Cancel
               </button>
@@ -687,7 +687,7 @@ function MemberRow({
           onClick={() => run(() => removeMembership(p.id, departmentId))}
           title="Remove from this department (their other departments stay)"
           aria-label={`Remove ${p.name} from this department`}
-          className="rounded-lg p-1.5 text-muted-fg transition hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50"
+          className="rounded-full p-1.5 text-muted-fg transition hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50"
         >
           <TrashIcon className="h-3.5 w-3.5" />
         </button>

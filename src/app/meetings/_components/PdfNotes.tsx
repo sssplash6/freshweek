@@ -49,7 +49,7 @@ export function PdfNotes({
     });
   }
 
-  const quiet = "rounded-lg px-3 py-2 text-sm font-semibold text-muted-fg transition hover:text-ink";
+  const quiet = "rounded-full px-3 py-2 text-sm font-semibold text-muted-fg transition hover:text-ink";
 
   return (
     <div className="space-y-3">
@@ -151,7 +151,7 @@ export function PdfNotes({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="rounded-lg px-3 py-2 text-sm font-semibold text-red-600 transition hover:text-red-700"
+                className="rounded-full px-3 py-2 text-sm font-semibold text-red-600 transition hover:text-red-700"
               >
                 Delete
               </button>

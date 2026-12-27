@@ -180,7 +180,7 @@ export function AssignGoalButton({
                       type="button"
                       onClick={() => togglePerson(id)}
                       aria-label={`Remove ${person.name}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-brand bg-brand px-2.5 py-1 text-xs font-medium text-white transition hover:bg-brand-dark"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-brand bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand transition hover:bg-canvas"
                     >
                       {person.name}
                       <XIcon className="h-3 w-3" />
@@ -229,7 +229,7 @@ export function AssignGoalButton({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 rounded-lg border border-line bg-canvas p-0.5 text-xs font-semibold">
+          <div className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1 text-xs font-semibold">
             {(
               [
                 ["WEEKLY", "Weekly"],
@@ -241,9 +241,9 @@ export function AssignGoalButton({
                 type="button"
                 onClick={() => setScope(value)}
                 aria-pressed={scope === value}
-                className={`rounded-md px-2 py-1.5 transition ${
+                className={`rounded-full px-2 py-1 transition ${
                   scope === value
-                    ? "bg-brand text-white"
+                    ? "bg-brand-soft text-brand"
                     : "text-muted-fg hover:text-ink"
                 }`}
               >
@@ -257,7 +257,7 @@ export function AssignGoalButton({
               {titles.map((t, i) => (
                 <li
                   key={`${t}-${i}`}
-                  className="rise-in flex items-center gap-2.5 rounded-lg border border-line bg-canvas px-3 py-1.5"
+                  className="rise-in flex items-center gap-2.5 rounded-lg border border-line px-3 py-1.5"
                 >
                   <span className="shrink-0 text-xs font-bold tabular-nums text-muted-fg">
                     {i + 1}
@@ -340,7 +340,7 @@ export function AssignGoalButton({
             type="button"
             disabled={isPending}
             onClick={close}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-line"
+            className="rounded-full px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
           >
             {assigned ? "Done" : "Cancel"}
           </button>

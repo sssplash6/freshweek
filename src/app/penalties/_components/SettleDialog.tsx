@@ -130,7 +130,7 @@ export function SettleDialog({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="shrink-0 rounded-lg px-2 py-1 text-muted-fg transition hover:bg-canvas hover:text-ink"
+            className="shrink-0 rounded-full px-2 py-1 text-muted-fg transition hover:bg-canvas hover:text-ink"
           >
             <XIcon className="h-4 w-4" />
           </button>
@@ -145,7 +145,7 @@ export function SettleDialog({
             Amount deducted
           </label>
           <div className="mt-1.5 flex items-center gap-3">
-            <div className="flex items-baseline gap-1 rounded-xl border border-line bg-canvas px-3 py-2 focus-within:border-brand">
+            <div className="flex items-baseline gap-1 rounded-xl border border-line px-3 py-2 focus-within:border-brand">
               <span className="text-xl font-bold text-muted-fg">$</span>
               <input
                 id="settle-amount"

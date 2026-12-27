@@ -29,7 +29,7 @@ export default function Error({
         <div className="mt-5 flex items-center justify-center gap-2">
           <Link
             href="/dashboard"
-            className="rounded-lg px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
+            className="rounded-full px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
           >
             Back to dashboard
           </Link>

@@ -115,7 +115,7 @@ export function EditAssignedTask({ task }: { task: EditableAssignedTask }) {
               </p>
 
               <div className="mt-4 flex flex-col gap-2.5">
-                <div className="grid grid-cols-2 rounded-lg border border-line bg-canvas p-0.5 text-xs font-semibold">
+                <div className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1 text-xs font-semibold">
                   {(
                     [
                       ["WEEKLY", "Weekly"],
@@ -127,9 +127,9 @@ export function EditAssignedTask({ task }: { task: EditableAssignedTask }) {
                       type="button"
                       onClick={() => setScope(value)}
                       aria-pressed={scope === value}
-                      className={`rounded-md px-2 py-1.5 transition ${
+                      className={`rounded-full px-2 py-1 transition ${
                         scope === value
-                          ? "bg-brand text-white"
+                          ? "bg-brand-soft text-brand"
                           : "text-muted-fg hover:text-ink"
                       }`}
                     >
@@ -173,7 +173,7 @@ export function EditAssignedTask({ task }: { task: EditableAssignedTask }) {
                   type="button"
                   disabled={isPending}
                   onClick={close}
-                  className="rounded-lg px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-line"
+                  className="rounded-full px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
                 >
                   Cancel
                 </button>

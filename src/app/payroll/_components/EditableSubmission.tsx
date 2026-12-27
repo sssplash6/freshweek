@@ -37,7 +37,7 @@ export function EditableSubmission({
           <button
             type="button"
             onClick={() => setEditing(false)}
-            className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-line"
+            className="rounded-full px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-canvas"
           >
             Cancel editing
           </button>

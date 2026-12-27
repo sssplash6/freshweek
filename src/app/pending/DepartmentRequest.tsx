@@ -52,7 +52,7 @@ export function DepartmentRequest({
 
   if (!picking && requested) {
     return (
-      <div className="mt-4 rounded-lg border border-line bg-canvas px-3 py-2.5">
+      <div className="mt-4 border-y border-line py-2.5">
         <p className="text-xs text-muted-fg">
           {`Joining ${requested.name} — its lead and the tech team have been notified.`}
         </p>

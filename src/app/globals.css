@@ -24,12 +24,13 @@
      ring, too light for text. accent-ink is the same hue darkened to pass AA
      (~5:1 on white) for percent readouts and other orange text. */
   --color-accent-ink: #ab4f08;
-  --color-accent-ink-dark: #8f4208; /* hover for accent-ink buttons */
 
   /* Solid red behind white words (delete, unread counts). Apart from
      Tailwind's reds because dark mode brightens those for text. */
   --color-danger: #dc2f3c;
   --color-danger-dark: #b91c2b; /* hover */
+  --color-success: #15803d; /* solid green buttons: white text reads on it in both themes */
+  --color-success-dark: #116932; /* hover */
 
   --color-scrim: rgb(26 31 41 / 0.32); /* behind a pop-up */
 
@@ -163,7 +164,6 @@ body:has([data-sitenav]) {
   --color-accent-dark: #ffb057; /* hover — lighter than accent in dark */
   --color-accent-soft: #443a22; /* deep-warm tint background */
   --color-accent-ink: #ffa63d; /* orange text, readable on dark */
-  --color-accent-ink-dark: #ffbb69; /* hover for accent-ink */
 
   --color-ink: #ececee; /* primary text */
   --color-muted-fg: #adadb3; /* secondary text */

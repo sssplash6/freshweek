@@ -315,7 +315,7 @@ function MonthArrow({
     <Link
       href={to}
       aria-label={direction === "prev" ? "Previous month" : "Next month"}
-      className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-fg transition hover:bg-canvas hover:text-ink"
+      className="flex h-7 w-7 items-center justify-center rounded-full text-muted-fg transition hover:bg-canvas hover:text-ink"
     >
       <ChevronIcon className={cls} />
     </Link>

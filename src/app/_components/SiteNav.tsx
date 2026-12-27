@@ -72,7 +72,7 @@ export function SiteNav({ user }: { user: NavUser | null }) {
     <div data-sitenav className="contents">
       <a
         href="#content"
-        className="sr-only z-50 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+        className="sr-only z-50 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
       >
         Skip to content
       </a>

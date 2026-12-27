@@ -105,7 +105,7 @@ export function FeedbackButton() {
             <button
               type="button"
               onClick={close}
-              className="mt-5 w-full rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
+              className="mt-5 w-full rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
             >
               Done
             </button>
@@ -139,7 +139,7 @@ export function FeedbackButton() {
                 type="button"
                 disabled={isPending}
                 onClick={close}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-line"
+                className="rounded-full px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
               >
                 Cancel
               </button>

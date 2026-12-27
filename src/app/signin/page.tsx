@@ -42,7 +42,7 @@ export default async function SignInPage({
           >
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-3 rounded-lg border border-line bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas"
+              className="flex w-full items-center justify-center gap-3 rounded-full border border-line bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas"
             >
               <GoogleIcon />
               Continue with Google
@@ -72,7 +72,7 @@ export default async function SignInPage({
           >
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-canvas px-4 py-3 text-sm font-medium text-muted-fg transition-colors hover:bg-line"
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-dashed border-line bg-canvas px-4 py-3 text-sm font-medium text-muted-fg transition-colors hover:bg-line"
             >
               Test
             </button>

@@ -179,16 +179,16 @@ export function AdminUserList({
 
   return (
     <>
-      <div className="mb-3 inline-flex max-w-max rounded-lg border border-line bg-canvas p-0.5 text-xs font-semibold">
+      <div className="mb-3 inline-flex max-w-max gap-1 rounded-full border border-line bg-surface p-1 text-xs font-semibold">
         {FILTERS.map((f) => (
           <button
             key={f.key}
             type="button"
             onClick={() => setFilter(f.key)}
             aria-pressed={filter === f.key}
-            className={`rounded-md px-3 py-1.5 transition ${
+            className={`whitespace-nowrap rounded-full px-3 py-1 transition max-sm:px-2 ${
               filter === f.key
-                ? "bg-brand text-white"
+                ? "bg-brand-soft text-brand"
                 : "text-muted-fg hover:text-ink"
             }`}
           >
@@ -367,7 +367,7 @@ function UserRow({
             setAddingBonus(false);
             setAddingFine((v) => !v);
           }}
-          className="shrink-0 rounded-full border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50"
+          className="shrink-0 rounded-full border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50"
           title="Issue a fine to this person"
         >
           Fine
@@ -623,7 +623,7 @@ function ConfirmDeleteButton({
           type="button"
           disabled={isPending}
           onClick={() => setConfirming(false)}
-          className="rounded px-2 py-1 text-muted-fg transition hover:bg-canvas"
+          className="rounded-full px-2 py-1 text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>
@@ -701,7 +701,7 @@ function AddFineForm({
           onChange={(e) => setNote(e.target.value)}
           placeholder="Note (optional) — e.g. missed Monday standup"
           maxLength={500}
-          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 max-sm:basis-full text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
         />
         <button
           type="button"
@@ -715,7 +715,7 @@ function AddFineForm({
           type="button"
           disabled={isPending}
           onClick={onDone}
-          className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-line"
+          className="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>
@@ -806,13 +806,13 @@ function AddBonusForm({
           onChange={(e) => setNote(e.target.value)}
           placeholder="Note (optional) — e.g. shipped the launch early"
           maxLength={500}
-          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 max-sm:basis-full text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
         />
         <button
           type="button"
           disabled={isPending}
           onClick={submit}
-          className="shrink-0 rounded-full bg-green-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-green-600/85 disabled:opacity-50"
+          className="shrink-0 rounded-full bg-success px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-success-dark disabled:opacity-50"
         >
           {isPending ? "Adding…" : "Add bonus"}
         </button>
@@ -820,7 +820,7 @@ function AddBonusForm({
           type="button"
           disabled={isPending}
           onClick={onDone}
-          className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-line"
+          className="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>
@@ -865,7 +865,7 @@ function FixWeekButton({
           type="button"
           disabled={isPending}
           onClick={() => setConfirming(false)}
-          className="rounded px-2 py-1 text-muted-fg transition hover:bg-canvas"
+          className="rounded-full px-2 py-1 text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>
@@ -914,7 +914,7 @@ function DeleteUserButton({
           type="button"
           disabled={isPending}
           onClick={() => setConfirming(false)}
-          className="rounded px-2 py-1 text-muted-fg transition hover:bg-canvas"
+          className="rounded-full px-2 py-1 text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>

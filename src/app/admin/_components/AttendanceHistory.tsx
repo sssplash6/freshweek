@@ -1,6 +1,10 @@
 "use client";
 
-import { ChevronIcon } from "@/app/dashboard/_components/icons";
+import {
+  CheckIcon,
+  ChevronIcon,
+  XIcon,
+} from "@/app/dashboard/_components/icons";
 import { useState } from "react";
 import { type AttendanceStatus } from "@/lib/penalties";
 
@@ -17,12 +21,12 @@ export type AttendanceHistoryRow = {
 // marking buttons (navy attended, orange late, red skipped, amber excused).
 const CELL: Record<
   AttendanceStatus,
-  { ch: string; cls: string; label: string }
+  { ch: React.ReactNode; cls: string; label: string }
 > = {
-  ATTENDED: { ch: "✓", cls: "bg-brand text-white", label: "Attended" },
-  LATE: { ch: "L", cls: "bg-orange-500 text-white", label: "Late" },
-  SKIPPED: { ch: "✕", cls: "bg-danger text-white", label: "Skipped" },
-  EXCUSED: { ch: "E", cls: "bg-amber-500 text-white", label: "Excused" },
+  ATTENDED: { ch: <CheckIcon className="h-3 w-3" />, cls: "bg-brand-soft text-brand", label: "Attended" },
+  LATE: { ch: "L", cls: "bg-orange-50 text-orange-700", label: "Late" },
+  SKIPPED: { ch: <XIcon className="h-3 w-3" />, cls: "bg-red-50 text-red-700", label: "Skipped" },
+  EXCUSED: { ch: "E", cls: "bg-amber-50 text-amber-800", label: "Excused" },
 };
 
 /**
@@ -104,6 +108,8 @@ export function AttendanceHistory({
                       <td key={i} className="text-center">
                         {s ? (
                           <span
+                            role="img"
+                            aria-label={CELL[s].label}
                             title={`${orderedColumns[i]} · ${CELL[s].label}`}
                             className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold ${CELL[s].cls}`}
                           >

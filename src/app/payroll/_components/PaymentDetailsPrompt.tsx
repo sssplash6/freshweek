@@ -120,7 +120,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
           {`Your ${pending.periodLabel} pay request can't be paid until they're in.`}
         </span>
       </span>
-      <span className="shrink-0 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white">
+      <span className="shrink-0 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white">
         Add details
       </span>
     </button>
@@ -201,7 +201,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
                   type="button"
                   disabled={isPending}
                   onClick={close}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-muted-fg transition hover:bg-line"
+                  className="rounded-full px-3 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
                 >
                   Not now
                 </button>

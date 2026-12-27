@@ -35,7 +35,7 @@ export function DailyReportPrompt({
             </span>
           ) : sentTimeLabel ? (
             <>
-              <span className="font-medium text-chart-good">
+              <span className="font-medium text-green-700">
                 {`Sent ${sentTimeLabel}`}
               </span>
               <span className="text-muted-fg"> · edit anytime</span>

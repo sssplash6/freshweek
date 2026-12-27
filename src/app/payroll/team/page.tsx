@@ -324,7 +324,7 @@ export default async function TeamPayrollPage({
                 aria-current={isSelected ? "page" : undefined}
                 className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                   isSelected
-                    ? "border-brand bg-brand text-white"
+                    ? "border-brand bg-brand-soft text-brand"
                     : "border-line text-muted-fg hover:bg-canvas hover:text-ink"
                 }`}
               >

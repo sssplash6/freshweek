@@ -287,7 +287,7 @@ export function FinanceEditModal({
                 type="button"
                 onClick={() => setExpenses((prev) => prev.filter((_, j) => j !== i))}
                 aria-label={`Remove ${e.label || "expense"}`}
-                className="shrink-0 rounded px-1.5 py-1 text-xs text-muted-fg transition hover:text-red-500"
+                className="shrink-0 rounded-full px-1.5 py-1 text-xs text-muted-fg transition hover:text-red-500"
               >
                 <XIcon className="h-4 w-4" />
               </button>
@@ -308,7 +308,7 @@ export function FinanceEditModal({
           </button>
         </Section>
 
-        <div className="mt-4 flex items-center justify-between rounded-lg border border-line bg-canvas/60 px-3 py-2">
+        <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
           <span className="text-xs font-medium text-muted-fg">
             {`Net (was ${formatMoney(
               computeNet({
