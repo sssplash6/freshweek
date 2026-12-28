@@ -444,7 +444,7 @@ export function PayrollForm({
     : approver;
   const hoursHint = (
     <>
-      <p className="mt-1 text-xs text-muted-fg">
+      <p className={`${split ? "mt-2" : "mt-1"} text-xs text-muted-fg`}>
         {/* Split, the field itself says "from hours". */}
         {!split && "From your Freshlog hours. "}If a session is wrong, fix it in{" "}
         {/* Middle-click and "open in new tab" count as going there too. */}
@@ -458,34 +458,34 @@ export function PayrollForm({
         >
           Freshlog ↗
         </a>{" "}
-        and come back: the hours here update.
+        and come back: the hours here update. If something else is wrong,{" "}
+        {mode.kind === "file" ? "submit" : "resend"} first, then ask{" "}
+        {hoursApprover === "lead" ? "your lead" : "finance"} to change it.
       </p>
       {/* A line of its own: next to the link above, a thumb hits the wrong one. */}
-      <button
-        type="button"
-        disabled={isRefreshing}
-        onClick={refreshHours}
-        className="block py-2 text-xs font-medium text-brand hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {isRefreshing ? "Refreshing…" : "Refresh hours"}
-      </button>
+      <div className="flex flex-wrap items-center gap-x-3 text-xs">
+        <button
+          type="button"
+          disabled={isRefreshing}
+          onClick={refreshHours}
+          className="py-2 font-medium text-brand hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isRefreshing ? "Refreshing…" : "Refresh hours"}
+        </button>
+        {hoursBefore && hoursNow && !isRefreshing && (
+          <p role="status" className="font-medium text-green-700">
+            {hoursBefore.minutes === hoursNow.minutes && hoursBefore.salary === hoursNow.salary
+              ? "Checked just now, the total is the same."
+              : `Hours updated: ${formatMinutes(hoursBefore.minutes)} → ${formatMinutes(hoursNow.minutes)}, ${formatMoney(hoursBefore.salary)} → ${formatMoney(hoursNow.salary)}.`}
+          </p>
+        )}
+      </div>
       {hoursError && !isRefreshing && (
-        <p role="status" className="mt-1 text-xs text-red-600">
+        <p role="status" className="text-xs text-red-600">
           Couldn&rsquo;t get your hours from Freshlog just now, so these are the
           ones from before. Try again in a minute.
         </p>
       )}
-      {hoursBefore && hoursNow && !isRefreshing && (
-        <p role="status" className="mt-1 text-xs font-medium text-green-700">
-          {hoursBefore.minutes === hoursNow.minutes && hoursBefore.salary === hoursNow.salary
-            ? "Checked just now, the total is the same."
-            : `Hours updated: ${formatMinutes(hoursBefore.minutes)} → ${formatMinutes(hoursNow.minutes)}, ${formatMoney(hoursBefore.salary)} → ${formatMoney(hoursNow.salary)}.`}
-        </p>
-      )}
-      <p className="mt-1 text-xs text-muted-fg">
-        For anything else, {mode.kind === "file" ? "file" : "resend"}, then ask{" "}
-        {hoursApprover === "lead" ? "your lead" : "finance"}.
-      </p>
       {mode.kind !== "file" && (
         <p className="mt-1 text-xs text-amber-700">
           Resending bills your hours again from Freshlog and clears any change
