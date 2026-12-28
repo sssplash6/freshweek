@@ -111,12 +111,14 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
       ) : (
         <ul className="mt-2 flex flex-col">
           {hours.lines.map((l) => {
-            const flags = [
+            // What sort of session it is. On a phone this follows the program
+            // and "disputed" follows the student, so each fits its line.
+            const kindFlags = [
               l.noShow ? "no-show" : null,
               l.extra ? "extra" : null,
-              l.disputed ? "disputed" : null,
               HOURS_LINE_KIND_LABEL[l.kind] || null,
             ].filter(Boolean);
+            const flags = [...kindFlags, l.disputed ? "disputed" : null].filter(Boolean);
             const flagTone = l.disputed || l.minutes < 0 ? "text-amber-700" : "text-muted-fg";
             return (
               <li key={l.key} className="border-t border-line py-1.5 text-xs first:border-t-0">
@@ -124,12 +126,15 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
                     behind it. On one line these wrapped into three. */}
                 <SessionLines
                   title={`${dayLabel(l.date)} · ${l.student}`}
+                  titleFlag={l.disputed && <span className={flagTone}>(disputed)</span>}
                   value={formatCents(lineCents(l))}
                   valueTone={l.minutes < 0 ? "text-red-600" : "text-ink"}
-                  flags={
-                    flags.length > 0 && <span className={flagTone}>({flags.join(", ")})</span>
-                  }
                   detail={l.program}
+                  detailFlag={
+                    kindFlags.length > 0 && (
+                      <span className={flagTone}>({kindFlags.join(", ")})</span>
+                    )
+                  }
                   sum={`${formatMinutes(l.minutes)} × ${formatRate(l.centsPerHour)}`}
                 />
                 <div className="hidden items-start justify-between gap-3 sm:flex">
@@ -185,18 +190,19 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
 /** One session on a phone, in two short lines. Wider screens have their own row. */
 function SessionLines({
   title,
-  flags,
+  titleFlag,
   value,
   valueTone = "",
   detail,
+  detailFlag,
   sum,
 }: {
   title: string;
-  /** "disputed", "extra": beside the name, where they leave the program its line. */
-  flags?: ReactNode;
+  titleFlag?: ReactNode;
   value: string;
   valueTone?: string;
   detail: string;
+  detailFlag?: ReactNode;
   /** The minutes and rate behind the amount; a missed session has neither. */
   sum?: string;
 }) {
@@ -205,12 +211,15 @@ function SessionLines({
       <div className="flex items-start justify-between gap-3">
         <span className={`min-w-0 ${valueTone && "text-ink"}`}>
           {title}
-          {flags && <> {flags}</>}
+          {titleFlag && <> {titleFlag}</>}
         </span>
         <span className={`shrink-0 font-bold tabular-nums ${valueTone}`}>{value}</span>
       </div>
       <div className="flex items-start justify-between gap-3 text-muted-fg">
-        <span className="min-w-0">{detail}</span>
+        <span className="min-w-0">
+          {detail}
+          {detailFlag && <> {detailFlag}</>}
+        </span>
         {sum && <span className="shrink-0 tabular-nums">{sum}</span>}
       </div>
     </div>

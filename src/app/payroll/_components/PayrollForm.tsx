@@ -470,10 +470,6 @@ export function PayrollForm({
           {isRefreshing ? "Refreshing…" : "Refresh hours"}
         </button>
       </p>
-      <p className="mt-1 text-xs text-muted-fg">
-        For anything else, file and then ask{" "}
-        {hoursApprover === "lead" ? "your lead" : "finance"} to change it.
-      </p>
       {hoursError && !isRefreshing && (
         <p role="status" className="mt-1 text-xs text-red-600">
           Couldn&rsquo;t get your hours from Freshlog just now, so these are the
@@ -487,10 +483,14 @@ export function PayrollForm({
             : `Hours updated: ${formatMinutes(hoursBefore.minutes)} → ${formatMinutes(hoursNow.minutes)}, ${formatMoney(hoursBefore.salary)} → ${formatMoney(hoursNow.salary)}.`}
         </p>
       )}
+      <p className="mt-1 text-xs text-muted-fg">
+        For anything else, {mode.kind === "file" ? "file" : "resend"} and then
+        ask {hoursApprover === "lead" ? "your lead" : "finance"} to change it.
+      </p>
       {mode.kind !== "file" && (
         <p className="mt-1 text-xs text-amber-700">
           Resending bills your hours again from Freshlog and clears any change
-          your lead approved; ask again afterwards if it still applies.
+          already approved.
         </p>
       )}
     </>
