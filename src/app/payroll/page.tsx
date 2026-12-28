@@ -36,6 +36,8 @@ import {
   PAYROLL_STATUS_LABEL,
 } from "@/lib/payrollTypes";
 import { formatMoney } from "@/lib/penalties";
+import { approvingLeadsFor } from "@/lib/payrollApproval";
+import { approverFor } from "@/lib/payrollDesk";
 import {
   anyPartPaid,
   filesSplit,
@@ -220,7 +222,11 @@ export default async function PayrollPage() {
   // salary from each, and the request is split by department (PayrollPart).
   const payDepartments = await payDepartmentsFor(prisma, me.id);
   const formDepartments = filesSplit(payDepartments)
-    ? payDepartments.map((d) => ({ id: d.id, name: d.name }))
+    ? payDepartments.map((d) => ({
+        id: d.id,
+        name: d.name,
+        approver: approverFor(me.id, d.approverIds),
+      }))
     : undefined;
   /** A filed request's split, as the form's starting values. */
   const partsPrefill = (
@@ -297,6 +303,13 @@ export default async function PayrollPage() {
         }))
       : null;
 
+  // Who gets the request first, for the line beside Submit. A split request
+  // answers per department instead (`formDepartments`).
+  const approver =
+    snapshot && !formDepartments
+      ? approverFor(me.id, (await approvingLeadsFor(prisma, me.id)).map((l) => l.id))
+      : null;
+
   // Paid by the hour? Then the form shows the Freshlog hours this filing would
   // bill instead of a salary box — worked out exactly as the submit action
   // will (lib/hoursBilling.ts), against everything already billed except this
@@ -333,6 +346,15 @@ export default async function PayrollPage() {
     canResubmit && current
       ? (current.events.findLast((e) => e.toStatus === "DECLINED")?.note ?? null)
       : null;
+
+  // When a blocked request has to be in by. The notice stands where the form
+  // would be, and the form is what normally says it.
+  const blockedUntil =
+    canResubmit && current?.resubmitDeadline
+      ? `Resubmit by ${formatTashkent(current.resubmitDeadline)}.`
+      : closesLabel && now < period.filingClosesAt
+        ? `Filing closes ${closesLabel}.`
+        : `${label} is being held open, so you can still file it once this is sorted out.`;
 
   // Where each department's part stands, for the banners of a split request.
   const partLines = current
@@ -573,7 +595,7 @@ export default async function PayrollPage() {
           <h2 className="text-sm font-semibold text-amber-800">
             {`Your ${label} request can't be filed right now`}
           </h2>
-          <p className="mt-1 text-sm text-amber-800">{hoursBlocked}</p>
+          <p className="mt-1 text-sm text-amber-800">{`${hoursBlocked} ${blockedUntil}`}</p>
         </section>
       )}
 
@@ -597,6 +619,7 @@ export default async function PayrollPage() {
           }}
           departments={formDepartments}
           hours={hoursPreview}
+          approver={approver}
           mode={{
             kind: "refile",
             deadlineIso: current.resubmitDeadline?.toISOString() ?? null,
@@ -655,6 +678,7 @@ export default async function PayrollPage() {
               mode={{ kind: "edit" }}
               departments={formDepartments}
               hours={hoursPreview}
+              approver={approver}
             />
           }
         />
@@ -689,6 +713,7 @@ export default async function PayrollPage() {
           mode={{ kind: "file" }}
           departments={formDepartments}
           hours={hoursPreview}
+          approver={approver}
         />
       )}
 
