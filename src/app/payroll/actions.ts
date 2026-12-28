@@ -20,6 +20,7 @@ import {
   reviewerUsers,
 } from "@/lib/payroll";
 import { approvingLeadsFor } from "@/lib/payrollApproval";
+import { makesPart } from "@/lib/payrollDesk";
 import {
   anyPartPaid,
   filesSplit,
@@ -888,7 +889,7 @@ function parseParts(
       carriesHours: d.id === hoursDepartmentId,
     }))
     // The hours part stays even at $0: it is where the hours lines ride.
-    .filter((p) => p.salary > 0 || p.carriesLedger || p.carriesHours);
+    .filter(makesPart);
 }
 
 /** "Research $400 · Global Admissions $600" for some of a request's parts. */

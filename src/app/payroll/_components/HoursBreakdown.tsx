@@ -8,6 +8,7 @@
 // filing form also lists the month's missed sessions under the breakdown, in a
 // box of their own: counted apart, and in neither the hours nor the salary.
 
+import type { ReactNode } from "react";
 import {
   formatCents,
   formatMinutes,
@@ -89,7 +90,7 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
       </div>
       <p className="mt-0.5 text-xs text-muted-fg">
         Every session you logged in Freshlog that no earlier request paid, at
-        the rate in force on its day. Corrections to sessions already paid show
+        the rate of that day. Corrections to sessions already paid show
         as negative lines. Sessions a student missed aren&rsquo;t paid for now,
         so none of them is counted here.
       </p>
@@ -114,27 +115,41 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
               l.disputed ? "disputed" : null,
               HOURS_LINE_KIND_LABEL[l.kind] || null,
             ].filter(Boolean);
+            const flagTone = l.disputed || l.minutes < 0 ? "text-amber-700" : "text-muted-fg";
             return (
-              <li
-                key={l.key}
-                className="flex items-start justify-between gap-3 border-t border-line py-1.5 text-xs first:border-t-0"
-              >
-                <span className="min-w-0 text-ink">
-                  {dayLabel(l.date)} · {l.student}
-                  <span className="text-muted-fg"> · {l.program}</span>
-                  {flags.length > 0 && (
-                    <span className={l.disputed || l.minutes < 0 ? "text-amber-700" : "text-muted-fg"}>
-                      {" "}
-                      ({flags.join(", ")})
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={`shrink-0 text-right tabular-nums ${l.minutes < 0 ? "text-red-600" : "text-ink"}`}
-                >
-                  {formatMinutes(l.minutes)} × {formatRate(l.centsPerHour)}
-                  <span className="font-semibold"> = {formatCents(lineCents(l))}</span>
-                </span>
+              <li key={l.key} className="border-t border-line py-1.5 text-xs first:border-t-0">
+                {/* A phone: who and how much, then what for and the sum
+                    behind it. On one line these wrapped into three. */}
+                <SessionLines
+                  title={`${dayLabel(l.date)} · ${l.student}`}
+                  value={formatCents(lineCents(l))}
+                  valueTone={l.minutes < 0 ? "text-red-600" : "text-ink"}
+                  detail={
+                    <>
+                      {l.program}
+                      {flags.length > 0 && <span className={flagTone}> ({flags.join(", ")})</span>}
+                    </>
+                  }
+                  sum={`${formatMinutes(l.minutes)} × ${formatRate(l.centsPerHour)}`}
+                />
+                <div className="hidden items-start justify-between gap-3 sm:flex">
+                  <span className="min-w-0 text-ink">
+                    {dayLabel(l.date)} · {l.student}
+                    <span className="text-muted-fg"> · {l.program}</span>
+                    {flags.length > 0 && (
+                      <span className={flagTone}>
+                        {" "}
+                        ({flags.join(", ")})
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    className={`shrink-0 text-right tabular-nums ${l.minutes < 0 ? "text-red-600" : "text-ink"}`}
+                  >
+                    {formatMinutes(l.minutes)} × {formatRate(l.centsPerHour)}
+                    <span className="font-semibold"> = {formatCents(lineCents(l))}</span>
+                  </span>
+                </div>
               </li>
             );
           })}
@@ -163,6 +178,35 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
   );
 }
 
+/** One session on a phone, in two short lines. Wider screens have their own row. */
+function SessionLines({
+  title,
+  value,
+  valueTone = "",
+  detail,
+  sum,
+}: {
+  title: string;
+  value: string;
+  valueTone?: string;
+  detail: ReactNode;
+  /** The minutes and rate behind the amount; a missed session has neither. */
+  sum?: string;
+}) {
+  return (
+    <div className="sm:hidden">
+      <div className="flex items-start justify-between gap-3">
+        <span className={`min-w-0 ${valueTone && "text-ink"}`}>{title}</span>
+        <span className={`shrink-0 font-bold tabular-nums ${valueTone}`}>{value}</span>
+      </div>
+      <div className="flex items-start justify-between gap-3 text-muted-fg">
+        <span className="min-w-0">{detail}</span>
+        {sum && <span className="shrink-0 tabular-nums">{sum}</span>}
+      </div>
+    </div>
+  );
+}
+
 /**
  * The month's missed sessions, in a box of their own under the bill: time
  * only, no rate and no amount, because none of it is paid for now.
@@ -185,12 +229,19 @@ function MissedSessions({ missed }: { missed: HoursMissedView }) {
         {missed.sessions.map((l) => (
           <li
             key={l.key}
-            className="flex items-start justify-between gap-3 border-t border-line py-1.5 text-xs text-muted-fg first:border-t-0"
+            className="border-t border-line py-1.5 text-xs text-muted-fg first:border-t-0"
           >
-            <span className="min-w-0">
-              {dayLabel(l.date)} · {l.student} · {l.program}
-            </span>
-            <span className="shrink-0 tabular-nums">{formatMinutes(l.minutes)}</span>
+            <SessionLines
+              title={`${dayLabel(l.date)} · ${l.student}`}
+              value={formatMinutes(l.minutes)}
+              detail={l.program}
+            />
+            <div className="hidden items-start justify-between gap-3 sm:flex">
+              <span className="min-w-0">
+                {dayLabel(l.date)} · {l.student} · {l.program}
+              </span>
+              <span className="shrink-0 tabular-nums">{formatMinutes(l.minutes)}</span>
+            </div>
           </li>
         ))}
       </ul>

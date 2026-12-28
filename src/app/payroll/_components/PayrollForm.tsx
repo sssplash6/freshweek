@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { submitPayroll } from "../actions";
+import { freshlogHoursReady } from "../hoursActions";
 import { formatMoney } from "@/lib/penalties";
 import {
   computeNet,
@@ -21,6 +23,7 @@ import {
   type PaymentFieldKey,
   type PayrollMethod,
 } from "@/lib/payrollTypes";
+import { makesPart, submitNote, type Approver } from "@/lib/payrollDesk";
 import { PlusIcon, TrashIcon } from "@/app/dashboard/_components/icons";
 import { LedgerBreakdown, type LedgerLineView } from "./LedgerBreakdown";
 import { HoursBreakdown, type HoursView } from "./HoursBreakdown";
@@ -36,6 +39,9 @@ type ExpenseDraft = {
   amount: string;
   file: File | null;
 };
+
+/** Where a mentor corrects a session. */
+const FRESHLOG_SESSIONS_URL = "https://www.freshlog.net/sessions";
 
 /**
  * Cents → what the field shows: "1.95", or "39" when there are no cents. The
@@ -73,6 +79,7 @@ export function PayrollForm({
   mode,
   departments,
   hours,
+  approver,
 }: {
   periodLabel: string;
   /** When filing shuts, or null while the period is held open with no cutoff. */
@@ -117,7 +124,7 @@ export function PayrollForm({
    * The departments that pay this person, when there are two or more — the
    * form then splits the salary between them. Absent for everyone else.
    */
-  departments?: { id: string; name: string }[];
+  departments?: { id: string; name: string; approver: Approver }[];
   /**
    * Paid by the hour: the Freshlog hours this filing would bill, worked out on
    * the server against what earlier requests already billed. The base salary
@@ -125,6 +132,11 @@ export function PayrollForm({
    * server bills it again at submit and ignores anything sent for it.
    */
   hours?: HoursView;
+  /**
+   * Who approves this request before finance pays it, if anyone does.
+   * On a split request each of the `departments` says so for itself.
+   */
+  approver: Approver;
 }) {
   const split = departments !== undefined && departments.length >= 2;
   const [hoursDept, setHoursDept] = useState(() => {
@@ -173,6 +185,43 @@ export function PayrollForm({
   const detailFields = paymentFieldsFor(method);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // Reading the hours again without a reload: only the server's figures
+  // change, and everything typed below is state here, so it stays. Freshlog is
+  // asked first, because without its answer the page would come back with no
+  // hours form and take the open one away.
+  const router = useRouter();
+  const [isRefreshing, startRefreshing] = useTransition();
+  const [hoursError, setHoursError] = useState(false);
+  const refreshHours = useCallback(() => {
+    startRefreshing(async () => {
+      const ready = await freshlogHoursReady().catch(() => false);
+      startRefreshing(() => {
+        setHoursError(!ready);
+        if (ready) router.refresh();
+      });
+    });
+  }, [router]);
+  // Someone who went to Freshlog from here probably fixed a session, so the
+  // hours are read again when they look at this tab next. Coming back can fire
+  // both events; the flag makes it one refresh.
+  const wentToFreshlog = useRef(false);
+  useEffect(() => {
+    function onReturn() {
+      if (!wentToFreshlog.current || document.visibilityState !== "visible") return;
+      wentToFreshlog.current = false;
+      refreshHours();
+    }
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
+  }, [refreshHours]);
+  const markFreshlogVisit = () => {
+    wentToFreshlog.current = true;
+  };
 
   const wholeDollars = (text: string) =>
     /^\d+$/.test(text.trim()) ? Number(text.trim()) : null;
@@ -328,8 +377,25 @@ export function PayrollForm({
     });
   }
 
+  // Who gets it first. On a split request that follows what is typed, since a
+  // department paying nothing has no part for its lead to approve.
+  const sendsTo = submitNote({
+    edit: mode.kind === "edit",
+    ...(split
+      ? {
+          parts: salaryValues.filter((d) =>
+            makesPart({
+              salary: d.salary,
+              carriesLedger: d.id === ledgerDept,
+              carriesHours: hours !== undefined && d.id === hoursDept,
+            }),
+          ),
+        }
+      : { approver }),
+  });
+
   const mathRows: { label: string; value: string; tone?: string }[] = [
-    { label: hours && !split ? "Freshlog hours" : "Base salary", value: formatMoney(baseValue ?? 0) },
+    { label: "Base salary", value: formatMoney(baseValue ?? 0) },
     {
       label: "Bonuses",
       value: `+ ${formatMoney(snapshot.bonusesTotal)}`,
@@ -492,10 +558,35 @@ export function PayrollForm({
           </p>
           <p className="mt-1 text-xs text-muted-fg">
             You&rsquo;re paid by the hour, so this is your logged Freshlog hours
-            and can&rsquo;t be typed. If a session is wrong, fix it in Freshlog
-            and reload; for anything else, file and then ask your lead to
-            change it.
+            and can&rsquo;t be typed. If a session is wrong, fix it in{" "}
+            {/* Middle-click and "open in new tab" count as going there too. */}
+            <a
+              href={FRESHLOG_SESSIONS_URL}
+              target="_blank"
+              rel="noreferrer"
+              onClick={markFreshlogVisit}
+              onAuxClick={markFreshlogVisit}
+              className="font-medium text-brand hover:underline"
+            >
+              Freshlog
+            </a>{" "}
+            and come back: the hours here update, and what you typed below
+            stays. For anything else, file and then ask your lead to change it.{" "}
+            <button
+              type="button"
+              disabled={isRefreshing}
+              onClick={refreshHours}
+              className="whitespace-nowrap font-semibold text-brand hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isRefreshing ? "Refreshing…" : "Refresh hours"}
+            </button>
           </p>
+          {hoursError && !isRefreshing && (
+            <p role="status" className="mt-1 text-xs text-red-600">
+              Couldn&rsquo;t get your hours from Freshlog just now, so these
+              are the ones from before. Try again in a minute.
+            </p>
+          )}
           {mode.kind !== "file" && (
             <p className="mt-1 text-xs text-amber-700">
               Resending bills your hours again from Freshlog and clears any
@@ -546,7 +637,7 @@ export function PayrollForm({
       {/* Ledger snapshot preview */}
       <div className="mt-5">
         <p className="mb-2 text-xs font-semibold text-muted-fg">
-          From the ledger — snapshotted the moment you submit
+          Bonuses and fines, as they stand when you submit
         </p>
         <LedgerBreakdown {...snapshot} />
       </div>
@@ -794,9 +885,7 @@ export function PayrollForm({
                 : "Save and resend"}
         </button>
         <p className="text-xs text-muted-fg">
-          {mode.kind === "edit"
-            ? "Rebuilds your invoice PDF and tells finance it changed."
-            : "Generates your invoice PDF and sends it to finance for payment."}
+          {sendsTo}
         </p>
       </div>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
