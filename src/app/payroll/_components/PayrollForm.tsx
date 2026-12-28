@@ -445,7 +445,8 @@ export function PayrollForm({
   const hoursHint = (
     <>
       <p className="mt-1 text-xs text-muted-fg">
-        From your Freshlog hours. If a session is wrong, fix it in{" "}
+        {/* Split, the field itself says "from hours". */}
+        {!split && "From your Freshlog hours. "}If a session is wrong, fix it in{" "}
         {/* Middle-click and "open in new tab" count as going there too. */}
         <a
           href={FRESHLOG_SESSIONS_URL}
@@ -457,16 +458,17 @@ export function PayrollForm({
         >
           Freshlog ↗
         </a>{" "}
-        and come back: the hours here update.{" "}
-        <button
-          type="button"
-          disabled={isRefreshing}
-          onClick={refreshHours}
-          className="whitespace-nowrap font-medium text-brand hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isRefreshing ? "Refreshing…" : "Refresh hours"}
-        </button>
+        and come back: the hours here update.
       </p>
+      {/* A line of its own: next to the link above, a thumb hits the wrong one. */}
+      <button
+        type="button"
+        disabled={isRefreshing}
+        onClick={refreshHours}
+        className="block py-2 text-xs font-medium text-brand hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {isRefreshing ? "Refreshing…" : "Refresh hours"}
+      </button>
       {hoursError && !isRefreshing && (
         <p role="status" className="mt-1 text-xs text-red-600">
           Couldn&rsquo;t get your hours from Freshlog just now, so these are the
@@ -481,8 +483,8 @@ export function PayrollForm({
         </p>
       )}
       <p className="mt-1 text-xs text-muted-fg">
-        For anything else, {mode.kind === "file" ? "file" : "resend"} and then
-        ask {hoursApprover === "lead" ? "your lead" : "finance"} to change it.
+        For anything else, {mode.kind === "file" ? "file" : "resend"}, then ask{" "}
+        {hoursApprover === "lead" ? "your lead" : "finance"}.
       </p>
       {mode.kind !== "file" && (
         <p className="mt-1 text-xs text-amber-700">
@@ -672,6 +674,9 @@ export function PayrollForm({
       {hours && (
         <div className="mt-4">
           <HoursBreakdown hours={hours} />
+          <p className="mt-2 text-xs text-muted-fg">
+            Sessions you log after you submit go into your next request.
+          </p>
         </div>
       )}
 
