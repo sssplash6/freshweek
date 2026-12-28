@@ -4,7 +4,7 @@ import { approverFor, makesPart, submitNote } from "@/lib/payrollDesk";
 describe("submitNote", () => {
   it("names the lead first when there is one", () => {
     expect(submitNote({ edit: false, approver: "lead" })).toBe(
-      "Generates your invoice PDF and sends it to your department lead. Finance pays once they approve.",
+      "Generates your invoice PDF and sends it to your department lead. It is paid once they approve.",
     );
     expect(submitNote({ edit: true, approver: "lead" })).toBe(
       "Rebuilds your invoice PDF and sends it to your department lead again.",
@@ -23,7 +23,7 @@ describe("submitNote", () => {
   it("sends a split request to each lead when at least one part has one", () => {
     const parts = [{ approver: null }, { approver: "lead" }] as const;
     expect(submitNote({ edit: false, parts })).toBe(
-      "Generates your invoice PDF and sends each part to that department's lead. Finance pays once they approve.",
+      "Generates your invoice PDF and sends each part to that department's lead. It is paid once they approve.",
     );
     expect(submitNote({ edit: true, parts })).toBe(
       "Rebuilds your invoice PDF and sends each part to that department's lead again.",
@@ -42,7 +42,7 @@ describe("submitNote", () => {
 });
 
 describe("a lead who approves their own request", () => {
-  const file = "Generates your invoice PDF. You approve it yourself on your lead desk, then finance pays.";
+  const file = "Generates your invoice PDF. You approve it yourself on your lead desk, then it can be paid.";
   const edit = "Rebuilds your invoice PDF. You approve it again on your lead desk.";
 
   it("is told so when they are the only approver", () => {
@@ -60,10 +60,10 @@ describe("a lead who approves their own request", () => {
   it("gets the ordinary sentence when another lead approves too", () => {
     expect(approverFor("me", ["me", "other"])).toBe("lead");
     expect(submitNote({ edit: false, approver: approverFor("me", ["me", "other"]) })).toBe(
-      "Generates your invoice PDF and sends it to your department lead. Finance pays once they approve.",
+      "Generates your invoice PDF and sends it to your department lead. It is paid once they approve.",
     );
     expect(submitNote({ edit: false, parts: [{ approver: "self" }, { approver: "lead" }] })).toBe(
-      "Generates your invoice PDF and sends each part to that department's lead. Finance pays once they approve.",
+      "Generates your invoice PDF and sends each part to that department's lead. It is paid once they approve.",
     );
   });
 

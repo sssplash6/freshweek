@@ -33,7 +33,8 @@ export function approverFor(filerId: string, approverIds: readonly string[]): Ap
 /**
  * What the button does and who gets the request. A lead who has to approve it
  * comes before finance, and an edit goes back to them every time. With nobody
- * to approve it, it goes straight to finance.
+ * to approve it, it goes straight to finance. The line says "paid", not by whom:
+ * once approved, the lead can settle it as well as finance (requirePayer).
  *
  * On a split request `parts` holds the departments that get a part, and one of
  * them having an approver is enough for the whole request to wait
@@ -54,12 +55,12 @@ export function submitNote({
       : "sends it to your department lead";
     return edit
       ? `Rebuilds your invoice PDF and ${sends} again.`
-      : `Generates your invoice PDF and ${sends}. Finance pays once they approve.`;
+      : `Generates your invoice PDF and ${sends}. It is paid once they approve.`;
   }
   if (approvers.includes("self")) {
     return edit
       ? "Rebuilds your invoice PDF. You approve it again on your lead desk."
-      : "Generates your invoice PDF. You approve it yourself on your lead desk, then finance pays.";
+      : "Generates your invoice PDF. You approve it yourself on your lead desk, then it can be paid.";
   }
   return edit
     ? "Rebuilds your invoice PDF and tells finance it changed."
