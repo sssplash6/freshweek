@@ -89,15 +89,17 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
         </span>
       </div>
       <p className="mt-0.5 text-xs text-muted-fg">
-        Every session you logged in Freshlog that no earlier request paid, at
-        the rate of that day. Corrections to sessions already paid show
-        as negative lines. Sessions a student missed aren&rsquo;t paid for now,
-        so none of them is counted here.
+        Every logged session that no earlier request paid.
+        {corrections > 0 && " Corrections to sessions already paid show as negative lines."}
+        {/* The box under the list says it when there are any. */}
+        {!hours.missed?.sessions.length && " Sessions a student missed aren\u2019t paid for now."}
       </p>
       {(disputed > 0 || corrections > 0) && (
         <p className="mt-1.5 text-xs font-semibold text-amber-700">
           {[
-            disputed > 0 ? `${disputed} disputed by the student` : null,
+            // Freshlog still pays these (lib/freshlog/contract.ts), and a bare
+            // "disputed" left the mentor asking whether it does.
+            disputed > 0 ? `${disputed} disputed by the student, still counted` : null,
             corrections > 0 ? `${corrections} correction${corrections === 1 ? "" : "s"} to earlier months` : null,
           ]
             .filter(Boolean)
@@ -124,11 +126,9 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
                   title={`${dayLabel(l.date)} · ${l.student}`}
                   value={formatCents(lineCents(l))}
                   valueTone={l.minutes < 0 ? "text-red-600" : "text-ink"}
-                  detail={
-                    <>
-                      {l.program}
-                      {flags.length > 0 && <span className={flagTone}> ({flags.join(", ")})</span>}
-                    </>
+                  detail={l.program}
+                  flags={
+                    flags.length > 0 && <span className={flagTone}>({flags.join(", ")})</span>
                   }
                   sum={`${formatMinutes(l.minutes)} × ${formatRate(l.centsPerHour)}`}
                 />
@@ -155,9 +155,13 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
           })}
         </ul>
       )}
-      <p className="mt-2 border-t border-line pt-1.5 text-right text-xs text-muted-fg tabular-nums">
-        Exact {formatCents(exact)}, rounded once to {formatMoney(hours.salary)}
-      </p>
+      {/* Only when the rounding changed something; otherwise it is the sum in
+          the heading once more. */}
+      {exact !== hours.salary * 100 && (
+        <p className="mt-2 border-t border-line pt-1.5 text-right text-xs text-muted-fg tabular-nums">
+          Exact {formatCents(exact)}, rounded once to {formatMoney(hours.salary)}
+        </p>
+      )}
       {hours.missed && hours.missed.sessions.length > 0 && <MissedSessions missed={hours.missed} />}
       {approved.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
@@ -184,12 +188,15 @@ function SessionLines({
   value,
   valueTone = "",
   detail,
+  flags,
   sum,
 }: {
   title: string;
   value: string;
   valueTone?: string;
-  detail: ReactNode;
+  detail: string;
+  /** "disputed", "extra": never cut, the program name gives way instead. */
+  flags?: ReactNode;
   /** The minutes and rate behind the amount; a missed session has neither. */
   sum?: string;
 }) {
@@ -200,7 +207,12 @@ function SessionLines({
         <span className={`shrink-0 font-bold tabular-nums ${valueTone}`}>{value}</span>
       </div>
       <div className="flex items-start justify-between gap-3 text-muted-fg">
-        <span className="min-w-0">{detail}</span>
+        <span className="flex min-w-0 gap-1">
+          <span className="truncate" title={detail}>
+            {detail}
+          </span>
+          {flags && <span className="shrink-0">{flags}</span>}
+        </span>
         {sum && <span className="shrink-0 tabular-nums">{sum}</span>}
       </div>
     </div>
