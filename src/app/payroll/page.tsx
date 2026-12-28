@@ -498,16 +498,13 @@ export default async function PayrollPage() {
   // The filer may ask for a change to an hours salary while the request is
   // on the desk of whoever decides it (lib/hoursAdjust.ts openForAdjustment)
   // and nothing is already waiting.
-  const hoursAdjustable =
-    current?.hoursPay &&
-    !current.hoursAdjustments.some((a) => a.status === "PENDING") &&
-    openForAdjustment(
-      current.status,
-      await adjustmentDeciders(prisma, { userId: me.id, parts: current.parts }),
-    );
+  const deciders =
+    current?.hoursPay && !current.hoursAdjustments.some((a) => a.status === "PENDING")
+      ? await adjustmentDeciders(prisma, { userId: me.id, parts: current.parts })
+      : null;
   const hoursAction =
-    current && hoursAdjustable ? (
-      <AskHoursChange submissionId={current.id} />
+    current && deciders && openForAdjustment(current.status, deciders) ? (
+      <AskHoursChange submissionId={current.id} askFinance={deciders.finance} />
     ) : undefined;
 
   return (

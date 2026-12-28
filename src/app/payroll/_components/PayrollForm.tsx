@@ -441,6 +441,10 @@ export function PayrollForm({
 
   // Where the hours come from and how to correct them: under the one salary, or
   // under the departments of a split request.
+  // Without a lead of their own, finance decides a change (adjustmentDeciders).
+  const hoursApprover = split
+    ? departments.find((d) => d.id === hoursDept)?.approver
+    : approver;
   const hoursHint = (
     <>
       <p className="mt-1 text-xs text-muted-fg">
@@ -452,9 +456,9 @@ export function PayrollForm({
           rel="noreferrer"
           onClick={markFreshlogVisit}
           onAuxClick={markFreshlogVisit}
-          className="font-medium text-brand hover:underline"
+          className="whitespace-nowrap font-medium text-brand hover:underline"
         >
-          Freshlog
+          Freshlog ↗
         </a>{" "}
         and come back: the hours here update.{" "}
         <button
@@ -467,7 +471,8 @@ export function PayrollForm({
         </button>
       </p>
       <p className="mt-1 text-xs text-muted-fg">
-        For anything else, file and then ask your lead to change it.
+        For anything else, file and then ask{" "}
+        {hoursApprover === "lead" ? "your lead" : "finance"} to change it.
       </p>
       {hoursError && !isRefreshing && (
         <p role="status" className="mt-1 text-xs text-red-600">

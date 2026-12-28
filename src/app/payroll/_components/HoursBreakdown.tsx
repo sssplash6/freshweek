@@ -126,10 +126,10 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
                   title={`${dayLabel(l.date)} · ${l.student}`}
                   value={formatCents(lineCents(l))}
                   valueTone={l.minutes < 0 ? "text-red-600" : "text-ink"}
-                  detail={l.program}
                   flags={
                     flags.length > 0 && <span className={flagTone}>({flags.join(", ")})</span>
                   }
+                  detail={l.program}
                   sum={`${formatMinutes(l.minutes)} × ${formatRate(l.centsPerHour)}`}
                 />
                 <div className="hidden items-start justify-between gap-3 sm:flex">
@@ -185,34 +185,32 @@ export function HoursBreakdown({ hours }: { hours: HoursView }) {
 /** One session on a phone, in two short lines. Wider screens have their own row. */
 function SessionLines({
   title,
+  flags,
   value,
   valueTone = "",
   detail,
-  flags,
   sum,
 }: {
   title: string;
+  /** "disputed", "extra": beside the name, where they leave the program its line. */
+  flags?: ReactNode;
   value: string;
   valueTone?: string;
   detail: string;
-  /** "disputed", "extra": never cut, the program name gives way instead. */
-  flags?: ReactNode;
   /** The minutes and rate behind the amount; a missed session has neither. */
   sum?: string;
 }) {
   return (
     <div className="sm:hidden">
       <div className="flex items-start justify-between gap-3">
-        <span className={`min-w-0 ${valueTone && "text-ink"}`}>{title}</span>
+        <span className={`min-w-0 ${valueTone && "text-ink"}`}>
+          {title}
+          {flags && <> {flags}</>}
+        </span>
         <span className={`shrink-0 font-bold tabular-nums ${valueTone}`}>{value}</span>
       </div>
       <div className="flex items-start justify-between gap-3 text-muted-fg">
-        <span className="flex min-w-0 gap-1">
-          <span className="truncate" title={detail}>
-            {detail}
-          </span>
-          {flags && <span className="shrink-0">{flags}</span>}
-        </span>
+        <span className="min-w-0">{detail}</span>
         {sum && <span className="shrink-0 tabular-nums">{sum}</span>}
       </div>
     </div>
