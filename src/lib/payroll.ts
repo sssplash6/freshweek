@@ -1467,7 +1467,7 @@ export async function reconcilePayrollReminders(now = new Date()): Promise<void>
           subject: `Payroll: ${label} filing is open`,
           text:
             `Hi${e.name ? ` ${e.name}` : ""},\n\n` +
-            `Filing for ${label} opened this morning. Your bonuses and fines ` +
+            `Filing for ${label} is open. Your bonuses and fines ` +
             `are pulled in automatically.\n\n` +
             // One text for both kinds of pay: who is hourly is Freshlog's to
             // say, and a reminder must not wait on Freshlog to go out.
