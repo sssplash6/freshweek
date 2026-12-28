@@ -51,7 +51,7 @@ export function EditableSubmission({
       <SubmissionView heading={heading} view={view} hoursAction={hoursAction} />
       <div className="mt-2 flex items-center justify-end gap-3">
         <p className="text-xs text-muted-fg">
-          Spotted a mistake? You can change it until finance reviews it.
+          Spotted a mistake? You can change it until it is paid or filing closes.
         </p>
         <button
           type="button"

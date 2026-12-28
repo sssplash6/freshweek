@@ -21,6 +21,7 @@ import {
   type PaymentFieldKey,
   type PayrollMethod,
 } from "@/lib/payrollTypes";
+import { makesPart, submitNote, type Approver } from "@/lib/payrollDesk";
 import { PlusIcon, TrashIcon } from "@/app/dashboard/_components/icons";
 import { LedgerBreakdown, type LedgerLineView } from "./LedgerBreakdown";
 import { HoursBreakdown, type HoursView } from "./HoursBreakdown";
@@ -73,6 +74,7 @@ export function PayrollForm({
   mode,
   departments,
   hours,
+  approver,
 }: {
   periodLabel: string;
   /** When filing shuts, or null while the period is held open with no cutoff. */
@@ -117,7 +119,7 @@ export function PayrollForm({
    * The departments that pay this person, when there are two or more — the
    * form then splits the salary between them. Absent for everyone else.
    */
-  departments?: { id: string; name: string }[];
+  departments?: { id: string; name: string; approver: Approver }[];
   /**
    * Paid by the hour: the Freshlog hours this filing would bill, worked out on
    * the server against what earlier requests already billed. The base salary
@@ -125,6 +127,11 @@ export function PayrollForm({
    * server bills it again at submit and ignores anything sent for it.
    */
   hours?: HoursView;
+  /**
+   * Who approves this request before finance pays it, if anyone does.
+   * On a split request each of the `departments` says so for itself.
+   */
+  approver: Approver;
 }) {
   const split = departments !== undefined && departments.length >= 2;
   const [hoursDept, setHoursDept] = useState(() => {
@@ -189,12 +196,18 @@ export function PayrollForm({
     : hours
       ? hours.salary
       : wholeDollars(base);
+  // For the totals an empty box counts as nothing yet. Holding the whole sum
+  // back until every box is filled told an hourly mentor with two departments
+  // that they would receive $0. Submit still asks for each box.
+  const baseSoFar = split
+    ? salaryValues.reduce((sum, d) => sum + (d.salary ?? 0), 0)
+    : (baseValue ?? 0);
   const expensesTotalCents = expenses.reduce(
     (s, e) => s + (parseAmountCents(e.amount) ?? 0),
     0,
   );
   const totals = {
-    baseSalary: baseValue ?? 0,
+    baseSalary: baseSoFar,
     bonusesTotal: snapshot.bonusesTotal,
     finesTotal: snapshot.finesTotal,
     expensesTotalCents,
@@ -328,8 +341,25 @@ export function PayrollForm({
     });
   }
 
+  // Who gets it first. On a split request that follows what is typed, since a
+  // department paying nothing has no part for its lead to approve.
+  const sendsTo = submitNote({
+    edit: mode.kind === "edit",
+    ...(split
+      ? {
+          parts: salaryValues.filter((d) =>
+            makesPart({
+              salary: d.salary,
+              carriesLedger: d.id === ledgerDept,
+              carriesHours: hours !== undefined && d.id === hoursDept,
+            }),
+          ),
+        }
+      : { approver }),
+  });
+
   const mathRows: { label: string; value: string; tone?: string }[] = [
-    { label: hours && !split ? "Freshlog hours" : "Base salary", value: formatMoney(baseValue ?? 0) },
+    { label: hours && !split ? "Freshlog hours" : "Base salary", value: formatMoney(baseSoFar) },
     {
       label: "Bonuses",
       value: `+ ${formatMoney(snapshot.bonusesTotal)}`,
@@ -388,8 +418,8 @@ export function PayrollForm({
             In review — you can still change it
           </p>
           <p className="mt-1 text-xs text-ink">
-            Resending replaces what finance sees and tells them it changed.
-            Once it is paid or declined, this closes.
+            Resending replaces the request you filed. Once it is paid or
+            declined, this closes.
           </p>
         </div>
       )}
@@ -794,9 +824,7 @@ export function PayrollForm({
                 : "Save and resend"}
         </button>
         <p className="text-xs text-muted-fg">
-          {mode.kind === "edit"
-            ? "Rebuilds your invoice PDF and tells finance it changed."
-            : "Generates your invoice PDF and sends it to finance for payment."}
+          {sendsTo}
         </p>
       </div>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
