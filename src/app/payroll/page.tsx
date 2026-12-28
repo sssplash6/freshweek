@@ -352,9 +352,9 @@ export default async function PayrollPage() {
   const blockedUntil =
     canResubmit && current?.resubmitDeadline
       ? `Resubmit by ${formatTashkent(current.resubmitDeadline)}.`
-      : closesLabel && now < period.filingClosesAt
-        ? `Filing closes ${closesLabel}.`
-        : `${label} is being held open, so you can still file it once this is sorted out.`;
+      : heldUntilLabel
+        ? `${label} is being held open until ${heldUntilLabel}.`
+        : `Filing closes ${closesLabel}.`;
 
   // Where each department's part stands, for the banners of a split request.
   const partLines = current
