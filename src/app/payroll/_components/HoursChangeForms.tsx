@@ -11,7 +11,14 @@ import { decideHoursAdjustment, requestHoursAdjustment } from "../hoursActions";
 const field =
   "rounded-lg border border-line px-3 py-2 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none";
 
-export function AskHoursChange({ submissionId }: { submissionId: string }) {
+export function AskHoursChange({
+  submissionId,
+  askFinance,
+}: {
+  submissionId: string;
+  /** No lead but the filer: finance decides it (adjustmentDeciders). */
+  askFinance: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [expected, setExpected] = useState("");
@@ -25,7 +32,7 @@ export function AskHoursChange({ submissionId }: { submissionId: string }) {
         onClick={() => setOpen(true)}
         className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-canvas"
       >
-        Something wrong? Ask your lead to change it
+        Something wrong? Ask {askFinance ? "finance" : "your lead"} to change it
       </button>
     );
   }
@@ -47,7 +54,8 @@ export function AskHoursChange({ submissionId }: { submissionId: string }) {
         A session missing or wrong in Freshlog? Fix it there, then edit and
         resend this request: it&rsquo;s picked up straight away. Ask here only
         for what Freshlog can&rsquo;t show. A session paid from here and also
-        logged in Freshlog later would be paid twice, so your lead will check.
+        logged in Freshlog later would be paid twice, so{" "}
+        {askFinance ? "finance" : "your lead"} will check.
       </p>
       <label className="flex flex-wrap items-center gap-2 text-xs text-muted-fg">
         <span>The hours salary you expected (optional)</span>

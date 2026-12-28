@@ -346,6 +346,16 @@ export default async function PayrollPage() {
       ? (current.events.findLast((e) => e.toStatus === "DECLINED")?.note ?? null)
       : null;
 
+  // When a blocked request has to be in by. The notice stands where the form
+  // would be, and the form is what normally says it. A held month has no
+  // cutoff, and the panel above the notice says so already.
+  const blockedUntil =
+    canResubmit && current?.resubmitDeadline
+      ? `Resubmit by ${formatTashkent(current.resubmitDeadline)}.`
+      : closesLabel
+        ? `Filing closes ${closesLabel}.`
+        : "";
+
   // Where each department's part stands, for the banners of a split request.
   const partLines = current
     ? current.parts.map((p) => ({
@@ -488,16 +498,13 @@ export default async function PayrollPage() {
   // The filer may ask for a change to an hours salary while the request is
   // on the desk of whoever decides it (lib/hoursAdjust.ts openForAdjustment)
   // and nothing is already waiting.
-  const hoursAdjustable =
-    current?.hoursPay &&
-    !current.hoursAdjustments.some((a) => a.status === "PENDING") &&
-    openForAdjustment(
-      current.status,
-      await adjustmentDeciders(prisma, { userId: me.id, parts: current.parts }),
-    );
+  const deciders =
+    current?.hoursPay && !current.hoursAdjustments.some((a) => a.status === "PENDING")
+      ? await adjustmentDeciders(prisma, { userId: me.id, parts: current.parts })
+      : null;
   const hoursAction =
-    current && hoursAdjustable ? (
-      <AskHoursChange submissionId={current.id} />
+    current && deciders && openForAdjustment(current.status, deciders) ? (
+      <AskHoursChange submissionId={current.id} askFinance={deciders.finance} />
     ) : undefined;
 
   return (
@@ -586,7 +593,7 @@ export default async function PayrollPage() {
           <h2 className="text-sm font-semibold text-amber-800">
             {`Your ${label} request can't be filed right now`}
           </h2>
-          <p className="mt-1 text-sm text-amber-800">{hoursBlocked}</p>
+          <p className="mt-1 text-sm text-amber-800">{`${hoursBlocked} ${blockedUntil}`.trim()}</p>
         </section>
       )}
 
@@ -667,7 +674,7 @@ export default async function PayrollPage() {
               mode={{ kind: "edit" }}
               departments={formDepartments}
               hours={hoursPreview}
-          approver={approver}
+              approver={approver}
             />
           }
         />

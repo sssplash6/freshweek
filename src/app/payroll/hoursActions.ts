@@ -8,7 +8,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { formatMoney } from "@/lib/penalties";
 import { notify } from "@/lib/notifications";
-import { applyTransition } from "@/lib/payroll";
+import { applyTransition, ensureCurrentPeriod } from "@/lib/payroll";
+import { hoursSourceFor } from "@/lib/hoursBilling";
 import { lockSubmission, partAmount } from "@/lib/payrollParts";
 import { regenerateInvoicePdf } from "@/lib/payrollInvoice";
 import {
@@ -35,6 +36,26 @@ function revalidate() {
   revalidatePath("/payroll");
   revalidatePath("/payroll/team");
   revalidatePath("/payroll/panel");
+}
+
+/**
+ * Whether Freshlog answers with this person's hours right now. The filing form
+ * asks before it refreshes: a page rendered while Freshlog is down has no
+ * hours form on it, and swapping it in would throw away the expenses and
+ * receipts already on the open one.
+ */
+export async function freshlogHoursReady(): Promise<boolean> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) throw new Error("Not authenticated");
+  if (!isPayrollOpenFor(session?.user?.email)) return false;
+  const me = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, freshlogEmail: true },
+  });
+  if (!me) return false;
+  const period = await ensureCurrentPeriod(prisma, new Date());
+  return (await hoursSourceFor(prisma, me, period)).state === "hourly";
 }
 
 /**

@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { submitPayroll } from "../actions";
+import { freshlogHoursReady } from "../hoursActions";
 import { formatMoney } from "@/lib/penalties";
 import {
   computeNet,
@@ -21,6 +23,7 @@ import {
   type PaymentFieldKey,
   type PayrollMethod,
 } from "@/lib/payrollTypes";
+import { formatMinutes } from "@/lib/hoursPay";
 import { makesPart, submitNote, type Approver } from "@/lib/payrollDesk";
 import { PlusIcon, TrashIcon } from "@/app/dashboard/_components/icons";
 import { LedgerBreakdown, type LedgerLineView } from "./LedgerBreakdown";
@@ -37,6 +40,15 @@ type ExpenseDraft = {
   amount: string;
   file: File | null;
 };
+
+/** Where a mentor corrects a session. */
+const FRESHLOG_SESSIONS_URL = "https://www.freshlog.net/sessions";
+
+type HoursTotal = { minutes: number; salary: number };
+
+function hoursTotal(hours: HoursView): HoursTotal {
+  return { minutes: hours.lines.reduce((s, l) => s + l.minutes, 0), salary: hours.salary };
+}
 
 /**
  * Cents → what the field shows: "1.95", or "39" when there are no cents. The
@@ -180,6 +192,47 @@ export function PayrollForm({
   const detailFields = paymentFieldsFor(method);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // Reading the hours again without a reload: only the server's figures
+  // change, and everything typed below is state here, so it stays. Freshlog is
+  // asked first, because without its answer the page would come back with no
+  // hours form and take the open one away.
+  const router = useRouter();
+  const [isRefreshing, startRefreshing] = useTransition();
+  const [hoursError, setHoursError] = useState(false);
+  // The hours before the last refresh that worked, to say what it changed.
+  const [hoursBefore, setHoursBefore] = useState<HoursTotal | null>(null);
+  const hoursNow = hours ? hoursTotal(hours) : null;
+  const refreshHours = useCallback(() => {
+    startRefreshing(async () => {
+      const ready = await freshlogHoursReady().catch(() => false);
+      startRefreshing(() => {
+        setHoursError(!ready);
+        setHoursBefore(ready && hours ? hoursTotal(hours) : null);
+        if (ready) router.refresh();
+      });
+    });
+  }, [router, hours]);
+  // Someone who went to Freshlog from here probably fixed a session, so the
+  // hours are read again when they look at this tab next. Coming back can fire
+  // both events; the flag makes it one refresh.
+  const wentToFreshlog = useRef(false);
+  useEffect(() => {
+    function onReturn() {
+      if (!wentToFreshlog.current || document.visibilityState !== "visible") return;
+      wentToFreshlog.current = false;
+      refreshHours();
+    }
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
+  }, [refreshHours]);
+  const markFreshlogVisit = () => {
+    wentToFreshlog.current = true;
+  };
 
   const wholeDollars = (text: string) =>
     /^\d+$/.test(text.trim()) ? Number(text.trim()) : null;
@@ -359,7 +412,7 @@ export function PayrollForm({
   });
 
   const mathRows: { label: string; value: string; tone?: string }[] = [
-    { label: hours && !split ? "Freshlog hours" : "Base salary", value: formatMoney(baseSoFar) },
+    { label: "Base salary", value: formatMoney(baseSoFar) },
     {
       label: "Bonuses",
       value: `+ ${formatMoney(snapshot.bonusesTotal)}`,
@@ -382,6 +435,63 @@ export function PayrollForm({
         ]
       : []),
   ];
+
+  // Where the hours come from and how to correct them: under the one salary, or
+  // under the departments of a split request.
+  // Without a lead of their own, finance decides a change (adjustmentDeciders).
+  const hoursApprover = split
+    ? departments.find((d) => d.id === hoursDept)?.approver
+    : approver;
+  const hoursHint = (
+    <>
+      <p className="mt-1 text-xs text-muted-fg">
+        From your Freshlog hours. If a session is wrong, fix it in{" "}
+        {/* Middle-click and "open in new tab" count as going there too. */}
+        <a
+          href={FRESHLOG_SESSIONS_URL}
+          target="_blank"
+          rel="noreferrer"
+          onClick={markFreshlogVisit}
+          onAuxClick={markFreshlogVisit}
+          className="whitespace-nowrap font-medium text-brand hover:underline"
+        >
+          Freshlog ↗
+        </a>{" "}
+        and come back: the hours here update.{" "}
+        <button
+          type="button"
+          disabled={isRefreshing}
+          onClick={refreshHours}
+          className="whitespace-nowrap font-medium text-brand hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isRefreshing ? "Refreshing…" : "Refresh hours"}
+        </button>
+      </p>
+      {hoursError && !isRefreshing && (
+        <p role="status" className="mt-1 text-xs text-red-600">
+          Couldn&rsquo;t get your hours from Freshlog just now, so these are the
+          ones from before. Try again in a minute.
+        </p>
+      )}
+      {hoursBefore && hoursNow && !isRefreshing && (
+        <p role="status" className="mt-1 text-xs font-medium text-green-700">
+          {hoursBefore.minutes === hoursNow.minutes && hoursBefore.salary === hoursNow.salary
+            ? "Checked just now, the total is the same."
+            : `Hours updated: ${formatMinutes(hoursBefore.minutes)} → ${formatMinutes(hoursNow.minutes)}, ${formatMoney(hoursBefore.salary)} → ${formatMoney(hoursNow.salary)}.`}
+        </p>
+      )}
+      <p className="mt-1 text-xs text-muted-fg">
+        For anything else, {mode.kind === "file" ? "file" : "resend"} and then
+        ask {hoursApprover === "lead" ? "your lead" : "finance"} to change it.
+      </p>
+      {mode.kind !== "file" && (
+        <p className="mt-1 text-xs text-amber-700">
+          Resending bills your hours again from Freshlog and clears any change
+          already approved.
+        </p>
+      )}
+    </>
+  );
 
   return (
     <section className="panel">
@@ -433,7 +543,7 @@ export function PayrollForm({
               : `Edit your ${periodLabel} request`}
         </h2>
         {mode.kind === "file" && (
-          <span className="shrink-0 text-xs text-muted-fg">
+          <span className="text-right text-xs text-muted-fg">
             {closesLabel ? `Filing closes ${closesLabel}` : "Filing held open"}
           </span>
         )}
@@ -459,11 +569,13 @@ export function PayrollForm({
                 >
                   {d.name}
                 </label>
+                {/* Kept together, or the $ stays behind when a phone wraps. */}
+                <span className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-muted-fg">$</span>
                 {hours && d.id === hoursDept ? (
-                  <span className="w-32 rounded-lg border border-line bg-canvas px-3 py-2 text-sm font-semibold tabular-nums text-ink">
+                  <span className="min-w-32 whitespace-nowrap rounded-lg border border-line bg-canvas px-3 py-2 text-sm font-semibold tabular-nums text-ink">
                     {hours.salary.toLocaleString("en-US")}
-                    <span className="ml-1 text-xs font-normal text-muted-fg">hours</span>
+                    <span className="ml-1 text-xs font-normal text-muted-fg">from hours</span>
                   </span>
                 ) : (
                 <input
@@ -478,6 +590,7 @@ export function PayrollForm({
                   className="w-32 rounded-lg border border-line px-3 py-2 text-sm tabular-nums text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
                 />
                 )}
+                </span>
               </li>
             ))}
           </ul>
@@ -497,6 +610,7 @@ export function PayrollForm({
               </select>
             </label>
           )}
+          {hours && hoursHint}
           <label className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-fg">
             <span>Bonuses, fines and expenses go with</span>
             <select
@@ -520,19 +634,7 @@ export function PayrollForm({
           <p className="mt-1.5 text-2xl font-bold tabular-nums text-ink">
             {formatMoney(hours.salary)}
           </p>
-          <p className="mt-1 text-xs text-muted-fg">
-            You&rsquo;re paid by the hour, so this is your logged Freshlog hours
-            and can&rsquo;t be typed. If a session is wrong, fix it in Freshlog
-            and reload; for anything else, file and then ask your lead to
-            change it.
-          </p>
-          {mode.kind !== "file" && (
-            <p className="mt-1 text-xs text-amber-700">
-              Resending bills your hours again from Freshlog and clears any
-              change your lead approved; ask again afterwards if it still
-              applies.
-            </p>
-          )}
+          {hoursHint}
         </div>
       ) : (
         <div className="mt-4">
@@ -576,7 +678,7 @@ export function PayrollForm({
       {/* Ledger snapshot preview */}
       <div className="mt-5">
         <p className="mb-2 text-xs font-semibold text-muted-fg">
-          From the ledger — snapshotted the moment you submit
+          Bonuses and fines, as they stand when you submit
         </p>
         <LedgerBreakdown {...snapshot} />
       </div>
