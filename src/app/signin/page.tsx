@@ -32,6 +32,14 @@ export default async function SignInPage({
             address. Try another Google account.
           </div>
         )}
+        {/* Mostly a sign-in tab left open too long, one gone back to, or Google
+            closed halfway. Auth.js calls some of these "Configuration"; the
+            cure is the same button, and the page used to say nothing. */}
+        {error && error !== "AccessDenied" && (
+          <div role="status" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
+            That sign-in didn&rsquo;t finish. Please continue with Google again.
+          </div>
+        )}
 
         {googleEnabled && (
           <form
