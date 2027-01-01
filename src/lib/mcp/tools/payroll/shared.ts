@@ -204,7 +204,7 @@ export function withChanges<C extends ExpenseChange>(
   );
   if (twin)
     return {
-      error: `There is already a line “${twin.label}” for ${formatCents(twin.amountCents)}, so nothing was changed. If this is the same one, it is done. If the person means a second one, give it a label that tells them apart.`,
+      error: `There is already a line “${twin.label}” for ${formatCents(twin.amountCents)}, so nothing was changed or sent. If this is the same one, leave it out and send the rest. If the person means a second one, give it a label that tells them apart.`,
     };
   const all = [...lines.values(), ...added];
   if (all.length > MAX_PAYROLL_EXPENSES)

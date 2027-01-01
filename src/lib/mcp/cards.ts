@@ -77,10 +77,16 @@ function adds(digits: string): boolean {
   return sum % 10 === 0;
 }
 
-/** Uzcard and Humo, which are nothing else; the ones of the world, by their check digit too; a company's account here. */
+/**
+ * Uzcard and Humo, which are nothing else; the ones of the world, by their check
+ * digit too; a company's account here, by the currency in it: without that,
+ * "2022, 2023, 2024, 2025, 2026" would be one.
+ */
 const isNumber = (digits: string): boolean =>
   /^(?:8600|9860|5614)\d{12}$/.test(digits) ||
-  /^202[0-2]\d{16}$/.test(digits) ||
+  /^202[0-2]\d(?:000|156|392|398|643|756|810|826|840|860|949|978)\d{12}$/.test(
+    digits,
+  ) ||
   (/^(?:4\d{15}|4\d{18}|5[1-5]\d{14}|2[2-7]\d{14}|3[47]\d{13}|6[025]\d{14,17})$/.test(
     digits,
   ) &&
@@ -101,6 +107,23 @@ const isAccount = (digits: string): boolean =>
 /** What is full of digits and must stay as it is to be of use: addresses, ids, days and times. */
 const NOT_ONE =
   /https?:\/\/\S+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?/gi;
+
+/** How many characters on each side of a number say whether it is part of something else. */
+const NEAR = 64;
+
+/**
+ * "2021: 5000, 2022: 6000, 2023" is a year and a sum, over and over, and fits an
+ * account. One is written in fours too, but not with commas and colons between.
+ */
+const inFours = (
+  digits: string,
+  groups: readonly { digits: string }[],
+  first: number,
+  last: number,
+): boolean =>
+  digits.length === 20 &&
+  last - first === 4 &&
+  groups.slice(first, last + 1).every((group) => group.digits.length === 4);
 
 /** A digit of any script as ours ("٨", "８"), or null for what is none. */
 function digitOf(char: string): string | null {
@@ -132,6 +155,7 @@ function brokenUp(text: string): [from: number, to: number][] {
     close: boolean;
   };
   const groups: Group[] = [];
+  let skipped = 0;
   let gap = Infinity;
   let close = true;
   let at = 0;
@@ -139,9 +163,9 @@ function brokenUp(text: string): [from: number, to: number][] {
     const from = at;
     at += char.length;
     if (/[\p{Cf}\p{M}]/u.test(char)) continue;
-    const digit = kept.some(([a, b]) => from >= a && from < b)
-      ? null
-      : digitOf(char);
+    while (skipped < kept.length && kept[skipped][1] <= from) skipped++;
+    const digit =
+      skipped < kept.length && kept[skipped][0] <= from ? null : digitOf(char);
     const last = groups.at(-1);
     if (digit !== null) {
       if (gap === 0 && last) {
@@ -158,11 +182,16 @@ function brokenUp(text: string): [from: number, to: number][] {
   /**
    * Whether what touches these digits makes them part of something else, such as
    * an id. "UZCARD8600…" and "8600…_ali" do not: letters alone, beside enough
-   * digits to be told for a number anyway.
+   * digits to be told for a number anyway. Only the nearest characters are
+   * looked at: a transcript may be one long run of letters.
    */
   const partOfMore = (first: Group, last: Group, digits: string): boolean => {
-    const before = /[A-Za-z0-9_]*$/.exec(text.slice(0, first.from))![0];
-    const after = /^[A-Za-z0-9_]*/.exec(text.slice(last.to))![0];
+    const before = /[A-Za-z0-9_]*$/.exec(
+      text.slice(Math.max(0, first.from - NEAR), first.from),
+    )![0];
+    const after = /^[A-Za-z0-9_]*/.exec(
+      text.slice(last.to, last.to + NEAR),
+    )![0];
     if (!before && !after) return false;
     return (
       digits.length < 16 ||
@@ -184,7 +213,8 @@ function brokenUp(text: string): [from: number, to: number][] {
       if (digits.length > 20) break;
       const parts = next - first + 1;
       const known =
-        isNumber(digits) ||
+        (isNumber(digits) &&
+          (allClose || !inFours(digits, groups, first, next))) ||
         (allClose && parts < digits.length && isAccount(digits));
       if (
         known &&
@@ -213,10 +243,11 @@ const COUNTRIES = new Set(
 /**
  * A SWIFT code is eight or eleven letters and figures, and so are MEETINGS and
  * DEADLINE. So it is taken for one in two places only: after the word for it, and
- * when it is a bank's here, whose codes all end in UZ22 or UZ2X.
+ * when it is a bank's here, whose codes all end in UZ22 or UZ2X. Every repeat has
+ * an end: this is asked of whole transcripts, and nobody else is served meanwhile.
  */
 const NAMED_SWIFT =
-  /(?:(?<![\p{L}\p{N}_])|(?<=\\[nrt]))((?:swift|bic|свифт)(?:[\s/-]*(?:swift|bic|code|код))*)(\s*(?:[:=№#\p{Pd}]|\bis\b)?\s*)([a-z]{6}[a-z0-9]{2}(?:[a-z0-9]{3})?)(?![\p{L}\p{N}_])/giu;
+  /(?:(?<![\p{L}\p{N}_])|(?<=\\[nrt]))((?:swift|bic|свифт)(?:[\s/-]{0,3}(?:swift|bic|code|код)){0,3})(\s{0,3}(?:[:=№#\p{Pd}]|\bis\b)?\s{0,3})([a-z]{6}[a-z0-9]{2}(?:[a-z0-9]{3})?)(?![\p{L}\p{N}_])/giu;
 const SWIFT_HERE =
   /(?:(?<![A-Za-z0-9_])|(?<=\\[nrt]))[A-Z]{4}UZ2[2X](?:[A-Z0-9]{3})?(?![A-Za-z0-9_])/g;
 

@@ -135,6 +135,40 @@ describe("the same numbers broken up", () => {
   });
 
   it.each([
+    "Compare admissions for 2022, 2023, 2024, 2025, 2026",
+    "2020-2021, 2021-2022, 2022-2023",
+    "2022/2023, 2023/2024, 2024/2025",
+    "2022\n2023\n2024\n2025\n2026",
+    "2022: 1500, 2023: 1800, 2024: 2100",
+    "2021: 5000, 2022: 6000, 2023: 7000",
+  ])("leaves the years in %j", (text) => {
+    expect(withoutCards(text)).toBe(text);
+    expect(cardAmong({ title: text })).toBeNull();
+  });
+
+  // Nobody else is served while it runs, and a meeting's notes may be this long.
+  const LONG = 200_000;
+  const filled = (text: string) =>
+    text.repeat(Math.ceil(LONG / text.length)).slice(0, LONG);
+  it.each([
+    ["the word swift", filled("swift ")],
+    ["swift and then spaces", `swift${filled(" ")}`],
+    ["swift in one word", filled("swift")],
+    ["one run of letters before a card", `${filled("a")}8600/1234/5678/9012`],
+    ["one run of letters after a card", `8600/1234/5678/9012${filled("a")}`],
+    ["cards and letters", filled("8600/1234/5678/9012a ")],
+    ["dates", filled("2026-10-11 ")],
+    ["single digits", filled("1 ")],
+    ["fours", filled("1234 ")],
+    ["one run of digits", filled("7")],
+    ["what begins like an IBAN", filled("GB82 WEST 1234 ")],
+  ])("reads %s, and a lot of it, quickly", (_, text) => {
+    const from = performance.now();
+    withoutCards(text);
+    expect(performance.now() - from).toBeLessThan(3_000);
+  });
+
+  it.each([
     "SWIFT: CHASUS33",
     "swift code DEUTDEFF",
     "BIC/SWIFT - BOFAUS3NXXX",

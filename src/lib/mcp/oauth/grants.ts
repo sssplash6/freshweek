@@ -590,9 +590,10 @@ export async function endGrant(
  * sign-up is rejected: every one of these rows cascades from the user
  * (prisma/schema.prisma).
  *
- * The codes go before the connections, and in that order on purpose: a code being
- * traded this moment is held by whoever trades it, so taking it out waits for the
- * connection it makes, which the last write then sees and ends.
+ * The codes go first, and in that order on purpose: a code being traded this
+ * moment is held by whoever trades it, so taking it out waits for the connection
+ * it makes, which the later writes then see and end. A trade goes the same way,
+ * from its code to the tokens it ends, so the two never wait for each other.
  */
 export function endGrantsOf(
   userId: string,
@@ -600,8 +601,8 @@ export function endGrantsOf(
   db: Db = prisma,
 ): Prisma.PrismaPromise<unknown>[] {
   return [
-    db.mcpToken.deleteMany({ where: { grant: { userId } } }),
     db.mcpAuthCode.deleteMany({ where: { userId } }),
+    db.mcpToken.deleteMany({ where: { grant: { userId } } }),
     db.mcpUpload.deleteMany({ where: { userId } }),
     db.mcpGrant.updateMany({
       where: { userId, revokedAt: null },
