@@ -1,7 +1,7 @@
 import type { ToolResult } from "@/lib/mcp/define";
 
 /**
- * Card and account numbers somebody typed into ordinary text.
+ * Card numbers, bank accounts and SWIFT codes somebody typed into ordinary text.
  *
  * The fields made for them are never returned: tools leave them out. But people
  * also write "send it to 8600 …" in a pay request's note, a report or a task,
@@ -11,7 +11,8 @@ import type { ToolResult } from "@/lib/mcp/define";
  * website, in either direction.
  *
  * It is a net and not the rule: it knows a number by its shape, so a tool must
- * still never put a payout field in its answer.
+ * still never put a payout field in its answer. README.md says what it catches
+ * and what it does not: keep the two in step.
  */
 const HIDDEN = "[number hidden]";
 
@@ -76,14 +77,26 @@ function adds(digits: string): boolean {
   return sum % 10 === 0;
 }
 
-/** Uzcard and Humo, which are nothing else; the ones of the world, by their check digit too; an account here. */
+/** Uzcard and Humo, which are nothing else; the ones of the world, by their check digit too; a company's account here. */
 const isNumber = (digits: string): boolean =>
   /^(?:8600|9860|5614)\d{12}$/.test(digits) ||
-  /^202[0-2]\d{17}$/.test(digits) ||
+  /^202[0-2]\d{16}$/.test(digits) ||
   (/^(?:4\d{15}|4\d{18}|5[1-5]\d{14}|2[2-7]\d{14}|3[47]\d{13}|6[025]\d{14,17})$/.test(
     digits,
   ) &&
     adds(digits));
+
+/**
+ * Any other account here: five digits of what it is for, three of the currency,
+ * one to check, eight of whose it is, three of which. Group headings end in "00"
+ * and hold no account, which is what keeps "10 000 000 …" out. Other sums and
+ * phone numbers do come to twenty digits side by side, so this is asked only of
+ * ones in groups that no comma or line break divides.
+ */
+const isAccount = (digits: string): boolean =>
+  /^[1-5]\d{2}(?!00)\d{2}(?:000|156|392|398|643|756|810|826|840|860|949|978)\d{12}$/.test(
+    digits,
+  );
 
 /** What is full of digits and must stay as it is to be of use: addresses, ids, days and times. */
 const NOT_ONE =
@@ -110,9 +123,17 @@ function brokenUp(text: string): [from: number, to: number][] {
   const kept = [...text.matchAll(NOT_ONE)].map(
     (m) => [m.index, m.index + m[0].length] as const,
   );
-  type Group = { digits: string; from: number; to: number; gap: number };
+  type Group = {
+    digits: string;
+    from: number;
+    to: number;
+    gap: number;
+    /** Nothing but spaces, dashes, dots and slashes before it. */
+    close: boolean;
+  };
   const groups: Group[] = [];
   let gap = Infinity;
+  let close = true;
   let at = 0;
   for (const char of text) {
     const from = at;
@@ -126,24 +147,50 @@ function brokenUp(text: string): [from: number, to: number][] {
       if (gap === 0 && last) {
         last.digits += digit;
         last.to = at;
-      } else groups.push({ digits: digit, from, to: at, gap });
+      } else groups.push({ digits: digit, from, to: at, gap, close });
       gap = 0;
-    } else gap += /[\s\p{Pd}·•.,:;/\\|_*'"()[\]]/u.test(char) ? 1 : Infinity;
+      close = true;
+    } else {
+      gap += /[\s\p{Pd}·•.,:;/\\|_*'"()[\]]/u.test(char) ? 1 : Infinity;
+      close &&= /[^\S\r\n]|[\p{Pd}./]/u.test(char);
+    }
   }
+  /**
+   * Whether what touches these digits makes them part of something else, such as
+   * an id. "UZCARD8600…" and "8600…_ali" do not: letters alone, beside enough
+   * digits to be told for a number anyway.
+   */
+  const partOfMore = (first: Group, last: Group, digits: string): boolean => {
+    const before = /[A-Za-z0-9_]*$/.exec(text.slice(0, first.from))![0];
+    const after = /^[A-Za-z0-9_]*/.exec(text.slice(last.to))![0];
+    if (!before && !after) return false;
+    return (
+      digits.length < 16 ||
+      /\d/.test(before + after) ||
+      (before !== "" && first.digits.length < 4) ||
+      (after !== "" && last.digits.length < 3)
+    );
+  };
   const found: [number, number][] = [];
   for (let first = 0; first < groups.length; first++) {
-    if (/[A-Za-z0-9_]/.test(text[groups[first].from - 1] ?? "")) continue;
     let digits = "";
+    let allClose = true;
     for (let next = first; next < groups.length; next++) {
-      if (next > first && groups[next].gap > 3) break;
+      if (next > first) {
+        if (groups[next].gap > 3) break;
+        allClose &&= groups[next].close;
+      }
       digits += groups[next].digits;
       if (digits.length > 20) break;
       const parts = next - first + 1;
+      const known =
+        isNumber(digits) ||
+        (allClose && parts < digits.length && isAccount(digits));
       if (
-        isNumber(digits) &&
+        known &&
         // "4. 5. 6. … 13." is a list: people break a number into its digits, or into threes and more.
         (parts === digits.length || digits.length / parts >= 3) &&
-        !/[A-Za-z0-9_]/.test(text[groups[next].to] ?? "")
+        !partOfMore(groups[first], groups[next], digits)
       ) {
         found.push([groups[first].from, groups[next].to]);
         first = next;
@@ -154,9 +201,45 @@ function brokenUp(text: string): [from: number, to: number][] {
   return found;
 }
 
+/** A card's four fours held together by a sign that is not among the gaps above, where "1000+2000+…" is a sum. */
+const SIGNED = /(?<![\d+=~])\d{4}([+=~])\d{4}\1\d{4}\1\d{4}(?![\d+=~])/g;
+
+const COUNTRIES = new Set(
+  "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW".split(
+    " ",
+  ),
+);
+
+/**
+ * A SWIFT code is eight or eleven letters and figures, and so are MEETINGS and
+ * DEADLINE. So it is taken for one in two places only: after the word for it, and
+ * when it is a bank's here, whose codes all end in UZ22 or UZ2X.
+ */
+const NAMED_SWIFT =
+  /(?:(?<![\p{L}\p{N}_])|(?<=\\[nrt]))((?:swift|bic|свифт)(?:[\s/-]*(?:swift|bic|code|код))*)(\s*(?:[:=№#\p{Pd}]|\bis\b)?\s*)([a-z]{6}[a-z0-9]{2}(?:[a-z0-9]{3})?)(?![\p{L}\p{N}_])/giu;
+const SWIFT_HERE =
+  /(?:(?<![A-Za-z0-9_])|(?<=\\[nrt]))[A-Z]{4}UZ2[2X](?:[A-Z0-9]{3})?(?![A-Za-z0-9_])/g;
+
+/** "Swift training" is two words: one without a figure in it needs capitals, and "code", a colon or the like before it. */
+function isSwift(named: string, between: string, code: string): boolean {
+  if (!COUNTRIES.has(code.slice(4, 6).toUpperCase())) return false;
+  if (/\d/.test(code)) return true;
+  return (
+    code === code.toUpperCase() &&
+    (/code|код/i.test(named) || between.trim() !== "")
+  );
+}
+
 export function withoutCards(text: string): string {
   const plain = text
     .replace(CARD, HIDDEN)
+    .replace(SIGNED, (found) =>
+      isNumber(found.replace(/\D/g, "")) ? HIDDEN : found,
+    )
+    .replace(NAMED_SWIFT, (found, named: string, between: string, code) =>
+      isSwift(named, between, code) ? named + between + HIDDEN : found,
+    )
+    .replace(SWIFT_HERE, HIDDEN)
     .replace(ACCOUNT, HIDDEN)
     .replace(IBAN, (found) => (isIban(found) ? HIDDEN : found));
   let out = "";

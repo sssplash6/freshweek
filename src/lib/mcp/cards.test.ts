@@ -18,6 +18,20 @@ describe("card and account numbers in ordinary text", () => {
     "2020 8000 0000 0000 0001",
     "GB82 WEST 1234 5698 7654 32",
     "GB82WEST12345698765432",
+    // Accounts here, grouped the way people do.
+    "20208 000 900123456 001",
+    "20208-000-900123456-001",
+    "20208.000.900123456.001",
+    "20208000 900123456001",
+    "2020 80009001 23456001",
+    "22618 840 9 00123456 001",
+    "22618-840-9-00123456-001",
+    "22618840 900123456001",
+    "12501 978 5 00000001 001",
+    // SWIFT codes of banks here.
+    "NBFAUZ2X",
+    "KAPIUZ22",
+    "ASBKUZ22XXX",
   ])("hides %s", (number) => {
     expect(withoutCards(`Send it to ${number}, please.`)).toBe(
       `Send it to ${HIDDEN}, please.`,
@@ -52,6 +66,24 @@ describe("card and account numbers in ordinary text", () => {
     "1. 2. 3. 4. 5. 6. 7. 8. 9. 10. 11. 12. 13.",
     "cr12abcdefghijklmnopqrstu",
     "https://zoom.test/j/8600123412341234",
+    "https://drive.test/x8600123412341234y",
+    "c86001234123412341a2b3c4d",
+    "ab1_8600123412341234",
+    "1000+2000+3000+4000 is 10000",
+    "1000=2000=3000=4000",
+    // Twenty digits side by side that are no account.
+    "Paid 10 000 000, 12 000 000 and 5 000",
+    "Salaries 12345000, 84012345 and 6789",
+    "10000000 12000000 5000",
+    "99890 000 12 34 901 234 567",
+    "Grow from 12500000 to 84012345 by 2027",
+    "1 2 3 4 5 8 4 0 1 2 3 4 5 6 7 8 9 1 2 3",
+    // Words with the shape of a SWIFT code.
+    "MEETINGS, DEADLINE, TRAINING and FRESHMAN",
+    "Swift training and a swift DEADLINE",
+    "ROOMBA12 and WEBINAR1 in TASHUZ26",
+    "Our Swift code training is on MONDAYS1",
+    "swiftly: ANSWERED",
   ])("leaves %s as it is", (text) => {
     expect(withoutCards(text)).toBe(text);
   });
@@ -71,6 +103,11 @@ describe("the same numbers broken up", () => {
     "3782 822463 10005",
     "gb82 west 1234 5698 7654 32",
     "GB82-WEST-1234-5698-7654-32",
+    "8600+1234+5678+9012",
+    "8600=1234=5678=9012",
+    "8600~1234~5678~9012",
+    "20208/000/900123456/001",
+    "20208\n000\n900123456\n001",
   ])("hides %j", (number) => {
     expect(withoutCards(`Send it to ${number}, please.`)).toBe(
       `Send it to ${HIDDEN}, please.`,
@@ -83,6 +120,30 @@ describe("the same numbers broken up", () => {
       expect(withoutCards(`${before}8600123412341234`)).toBe(before + HIDDEN);
     },
   );
+
+  it.each([
+    ["UZCARD8600123412341234", `UZCARD${HIDDEN}`],
+    ["8600123412341234USD", `${HIDDEN}USD`],
+    ["8600123412341234_ali", `${HIDDEN}_ali`],
+    ["VISA4111111111111111", `VISA${HIDDEN}`],
+    ["Humo9860 1234 1234 1234 Ali", `Humo${HIDDEN} Ali`],
+    ["20208000900123456001-account", `${HIDDEN}-account`],
+    ["acc22618840900123456001", `acc${HIDDEN}`],
+  ])("hides the number in %s though letters touch it", (text, left) => {
+    expect(withoutCards(text)).toBe(left);
+    expect(cardAmong({ note: text })).toBe("note");
+  });
+
+  it.each([
+    "SWIFT: CHASUS33",
+    "swift code DEUTDEFF",
+    "BIC/SWIFT - BOFAUS3NXXX",
+    "Swift chasus33",
+    "СВИФТ: SABRRUMM",
+    "SWIFT is HSBCHKHH",
+  ])("hides the code in %s", (text) => {
+    expect(withoutCards(text)).toMatch(/^[^[]*\[number hidden\]$/);
+  });
 
   it("looks at each text by itself, so figures side by side are not a card", () => {
     const value = { weeks: [8600, 1234, 1234, 1234], ids: ["8600", "1234"] };
