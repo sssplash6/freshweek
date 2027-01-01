@@ -227,9 +227,9 @@ const RUNNER_WORDS: Record<ToolKind, { title: string; description: string }> = {
       "Runs one of the tools find_tools marks run_with: run_change_tool. It changes something in the person's name, and may email or notify others: the tool's own description says what.",
   },
   destructive: {
-    title: "Run a tool that deletes or can't be undone",
+    title: "Run a tool that deletes, gives access or can't be undone",
     description:
-      "Runs one of the tools find_tools marks run_with: run_destructive_tool. These delete, revoke, replace or move money. Tell the person exactly what will happen, with names and amounts, and go on only when they say so.",
+      "Runs one of the tools find_tools marks run_with: run_destructive_tool. These delete, revoke, replace, move money, give somebody access or can't be taken back. Tell the person exactly what will happen, with names and amounts, and go on only when they say so.",
   },
 };
 

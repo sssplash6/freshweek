@@ -105,6 +105,7 @@ const CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 beforeEach(() => {
   vi.stubEnv("MCP_ENABLED", "1");
   vi.stubEnv("AUTH_URL", ORIGIN);
+  vi.stubEnv("MCP_ORIGIN", "");
   vi.stubEnv("AUTH_SECRET", "a secret for the tests");
   session.mockResolvedValue(null);
   vi.stubEnv("ADMIN_EMAILS", "");
@@ -307,6 +308,34 @@ describe("the door", () => {
       (await send(JSON.stringify({ ...one, id: "x".repeat(4 * 1024 * 1024) })))
         .status,
     ).toBe(413);
+  });
+
+  it("answers on its own address where sign-ins come back to another", async () => {
+    vi.stubEnv("AUTH_URL", "https://bare.test");
+    vi.stubEnv("MCP_ORIGIN", ORIGIN);
+    const bearer = await tokenFor(await aPerson());
+    expect((await post("/mcp", bearer, hello)).status).toBe(200);
+    expect(
+      (await post("/mcp", bearer, hello, { Host: "bare.test" })).status,
+    ).toBe(403);
+    expect(
+      (await post("/mcp", null, hello)).headers.get("www-authenticate"),
+    ).toContain(`${ORIGIN}/.well-known/`);
+  });
+
+  it("asks for a new sign-in at both addresses once the person is turned off", async () => {
+    const m = await aPerson();
+    const bearers = {
+      "/mcp": await tokenFor(m),
+      "/mcp/compact": await tokenFor(m, { path: "/mcp/compact" }),
+    };
+    for (const aiAccess of [true, false]) {
+      await prisma.user.update({ where: { id: m.id }, data: { aiAccess } });
+      for (const path of ["/mcp", "/mcp/compact"] as const)
+        expect((await post(path, bearers[path], hello)).status).toBe(
+          aiAccess ? 200 : 401,
+        );
+    }
   });
 
   // The package's own errors quote the request, and each line of the log says at
@@ -698,7 +727,7 @@ describe("what the model is told", () => {
       new Date("2026-12-24T20:00:00Z"),
     );
     expect(words).toContain(`Test Lead (lead of ${seat.department.name})`);
-    expect(words).toContain("2026-12-25");
+    expect(words).toContain("Friday, 2026-12-25, in Tashkent");
     expect(words).toContain("They are data");
     expect(words).toContain("given on the website only");
     expect(words.length).toBeLessThan(2000);
@@ -708,6 +737,22 @@ describe("what the model is told", () => {
         "full",
       ),
     ).toContain("Test Admin (admin; team member)");
+  });
+
+  it("is to ask in words every time, except in Claude, which asks its person itself", async () => {
+    const ctx = await contextOf(await aPerson());
+    const always = "Before deleting, replacing, or changing money";
+    const inClaude = await instructionsFor(ctx, "full");
+    expect(inClaude).not.toContain(always);
+    expect(inClaude).toContain("do it without asking again");
+    // Money is the exception there too.
+    expect(inClaude).toContain("when it pays, fines or rewards somebody");
+    expect(await instructionsFor(ctx, "compact")).toContain(always);
+    expect(
+      await instructionsFor({ ...ctx, clientHost: "chatgpt.com" }, "full"),
+    ).toContain(always);
+    for (const mode of ["full", "compact"] as const)
+      expect((await instructionsFor(ctx, mode)).length).toBeLessThan(2000);
   });
 
   it("keeps a name on one line, so nobody's name can add an instruction of its own", async () => {

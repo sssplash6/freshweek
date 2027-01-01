@@ -164,6 +164,27 @@ describe("the tool registry", () => {
     ).toEqual([]);
   });
 
+  // Their names don't give it away, so they are named here.
+  it("has the person asked every time before somebody is let in, and before what can't be taken back", () => {
+    const asked = [
+      "approve_signup",
+      "add_department_member",
+      "add_department_membership",
+      "set_department_role",
+      "complete_onboarding",
+      "join_department",
+      "send_feedback",
+      "send_meeting_notes",
+      "submit_pay_request",
+      "confirm_payments",
+    ];
+    const kinds = asked.map((name) => [
+      name,
+      TOOLS.find((tool) => tool.name === name)?.kind,
+    ]);
+    expect(kinds).toEqual(asked.map((name) => [name, "destructive"]));
+  });
+
   it("never asks for or promises bank, card or payout details, in any tool", () => {
     const money =
       /\b(iban|swift|card[ _]?(number|holder)|account[ _]?(number|holder)|holder[ _]?name|bank[ _]?name|wallet|payout[ _]?(details|method)|payment[ _]?(details|method))\b/i;

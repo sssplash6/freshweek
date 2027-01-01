@@ -312,7 +312,7 @@ const sendFeedback = defineTool({
     "Sends a message about FreshWeek itself, an idea or something broken, to the people who run it, with the signed-in person's name on it. It can't be taken back. One a minute at most.",
   group: "account",
   keywords: "report a bug problem idea suggestion",
-  kind: "write",
+  kind: "destructive",
   input: z
     .object({
       message: z
