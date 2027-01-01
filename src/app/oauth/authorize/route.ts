@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
 import { googleEnabled } from "@/auth.config";
 import { mcpEnabled, mcpOrigin, SCOPE } from "@/lib/mcp/config";
+import { readForm } from "@/lib/mcp/oauth/form";
 import {
-  endGrant,
   issueAuthCode,
+  NOT_ON,
   writeGrantsWith,
 } from "@/lib/mcp/oauth/grants";
 import { notHere } from "@/lib/mcp/oauth/metadata";
@@ -74,8 +75,10 @@ export async function GET(request: Request) {
   // approved must not be able to send this server asking for documents.
   const gate = await gateFor(user, here);
   if (gate) redirect(gate);
-
+  // The same goes for one no admin has turned this on for.
   const switchTo = `${url.pathname}?${new URLSearchParams([...url.searchParams, ["prompt", "select_account"]])}`;
+  if (!user.aiAccess) return problemPage(NOT_ON, { status: 403, switchTo });
+
   const checked = await checkAuthorize(url.searchParams, user.id);
   if (!checked.ok)
     return "page" in checked
@@ -104,6 +107,7 @@ export async function POST(request: Request) {
   if (!user) return problemPage(ASK_AGAIN, { status: 403 });
   if (await gateFor(user, "/connect"))
     return problemPage(NOT_YET, { status: 403 });
+  if (!user.aiAccess) return problemPage(NOT_ON, { status: 403 });
 
   const checked = await checkAuthorize(url.searchParams, user.id);
   if (!checked.ok)
@@ -112,12 +116,12 @@ export async function POST(request: Request) {
       : seeOther(checked.redirect);
   const asked = checked.request;
 
-  const form = await request.formData().catch(() => null);
-  if (!form || !formTokenHolds(String(form.get("token") ?? ""), user.id, asked))
+  const form = await readForm(request);
+  if (!form || !formTokenHolds(form.token ?? "", user.id, asked))
     return problemPage(ASK_AGAIN, { status: 403 });
 
   // Only the word "allow" is a yes. A form that says neither is not one we drew.
-  if (form.get("decision") !== "allow") {
+  if (form.decision !== "allow") {
     return seeOther(
       answerUrl(asked.redirectUri, {
         error: "access_denied",
@@ -137,16 +141,13 @@ export async function POST(request: Request) {
     // The box can only take away: an app that did not ask to make changes does
     // not get to because somebody added a field.
     scope:
-      asked.asksToWrite && form.get("write") === "1"
+      asked.asksToWrite && form.write === "1"
         ? `${SCOPE.READ} ${SCOPE.WRITE}`
         : SCOPE.READ,
+    // The box is only on the page when there is one to end. Left out, nothing is
+    // ended: the same app may be on two computers.
+    endEarlier: form.end_earlier === "1",
   });
-  // The box is only on the page when there is one to end. Left out, nothing is
-  // ended: the same app may be on two computers.
-  if (form.get("end_earlier") === "1") {
-    for (const grant of await writeGrantsWith(user.id, asked.client))
-      await endGrant(user.id, grant.id);
-  }
   return seeOther(answerUrl(asked.redirectUri, { code, state: asked.state }));
 }
 

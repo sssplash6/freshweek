@@ -7,7 +7,7 @@ import { formatDateTimeTz, formatYmd } from "@/lib/dates";
 import { mcpEnabled, resourceUrl } from "@/lib/mcp/config";
 import { AI_APPS, type AiApp } from "@/lib/mcp/oauth/apps";
 import { appName } from "@/lib/mcp/oauth/clients";
-import { liveGrants, mayWrite } from "@/lib/mcp/oauth/grants";
+import { liveGrants, mayWrite, NOT_ON } from "@/lib/mcp/oauth/grants";
 import { gateFor, personAtBrowser } from "@/lib/mcp/oauth/person";
 import { looksRegistered } from "@/lib/mcp/oauth/registration";
 import { STAFF_BOT_ID, telegramBot } from "@/lib/mcp/oauth/telegram";
@@ -44,13 +44,20 @@ export default async function ConnectPage() {
           <p className="mt-1 max-w-2xl text-sm text-muted-fg">
             Use FreshWeek from your own Claude or ChatGPT: ask about your work
             there, or have it done. It acts as you and can do only what you can
-            do here. Card and bank details stay on the website.
+            do here. The card or bank details you are paid to stay on the
+            website.
           </p>
         </div>
         <BackLink href="/profile" label="Your profile" />
       </header>
 
       <div className="flex max-w-3xl flex-col gap-4">
+        {!user.aiAccess && (
+          <p className="panel text-sm font-medium text-ink">
+            {NOT_ON} You can connect an app once it is.
+          </p>
+        )}
+
         <div className="panel">
           <h2 className="sec-title">Your connector address</h2>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -128,8 +135,8 @@ export default async function ConnectPage() {
               account you use here.
             </li>
             <li>
-              Check what Claude may do and press Connect. Then ask it something,
-              like &ldquo;What&rsquo;s new in FreshWeek?&rdquo;
+              Check what Claude may do and press Connect. {TICK_FIRST} Then ask
+              it something, like &ldquo;What&rsquo;s new in FreshWeek?&rdquo;
             </li>
           </Steps>
           <p className="mt-3 text-xs text-muted-fg">
@@ -156,7 +163,7 @@ export default async function ConnectPage() {
             </li>
             <li>
               Sign in with the Google account you use here, check what ChatGPT
-              may do and press Connect.
+              may do and press Connect. {TICK_FIRST}
             </li>
           </Steps>
           <p className="mt-3 text-xs text-muted-fg">
@@ -183,7 +190,7 @@ export default async function ConnectPage() {
             </li>
             <li>
               Sign in with the Google account you use here, check what it may do
-              and press Connect.
+              and press Connect. {TICK_FIRST}
             </li>
           </Steps>
           <h3 className="mt-4 text-sm font-semibold text-ink">Short version</h3>
@@ -222,7 +229,7 @@ export default async function ConnectPage() {
               <li>Choose Connect FreshWeek and open the link it gives you.</li>
               <li>
                 Sign in with the Google account you use here, check what the bot
-                may do and press Connect.
+                may do and press Connect. {TICK_FIRST}
               </li>
               <li>
                 Press Open Telegram, then Start. Now write to it as you would to
@@ -239,6 +246,10 @@ export default async function ConnectPage() {
     </main>
   );
 }
+
+/** The box starts unticked on the consent page (lib/mcp/oauth/page.ts). */
+const TICK_FIRST =
+  "To have it do things for you too, tick Make changes for me first.";
 
 /** The apps that take this address, as a list in a sentence. The two with steps of their own are left out. */
 const appList = (address: AiApp["address"]): string =>

@@ -36,6 +36,7 @@ export default async function ProfilePage() {
         birthday: true,
         linkedin: true,
         instagram: true,
+        aiAccess: true,
       },
     }),
     prisma.department.findMany({
@@ -106,7 +107,7 @@ export default async function ProfilePage() {
 
         <ProfileDepartments memberships={memberships} joinable={joinable} />
 
-        {mcpEnabled() && (
+        {mcpEnabled() && user.aiAccess && (
           <div className="mt-4 panel">
             <h2 className="sec-title">Claude and ChatGPT</h2>
             <p className="mt-1 text-sm text-muted-fg">

@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 
 import { isApprovedUser } from "@/lib/approval";
 import { SCOPE } from "@/lib/mcp/config";
+import { take } from "@/lib/mcp/limits";
 import { loggable } from "@/lib/mcp/log";
 import { sameApp } from "@/lib/mcp/oauth/clients";
 import { STAFF_BOT_ID, telegramBot } from "@/lib/mcp/oauth/telegram";
@@ -44,13 +45,26 @@ const newSecret = () => randomBytes(32).toString("base64url");
 const after = (now: Date, ms: number) => new Date(now.getTime() + ms);
 
 /**
- * Whether this account may connect an AI app: approved, and past /onboarding,
+ * What somebody reads who may use the site, but for whom no admin has turned
+ * this on (`aiAccess`). Asked at every door: the consent page, the trade of a
+ * code, each refresh, each request to /mcp, and each change when its turn comes.
+ */
+export const NOT_ON =
+  "FreshWeek in Claude and ChatGPT isn't turned on for you yet. Ask an admin.";
+
+/**
+ * Whether the SITE is open to this account: approved, and past /onboarding,
  * which is what the dashboard asks before it lets anybody in. The website's own
  * two functions, asked again when the code is traded.
  *
- * A connection already made does not ask it again. What it asks each time is
- * that the account still exists, and the approval is `runTool`'s to ask, tool by
- * tool, so that somebody turned away hears why (OPEN_TO_PENDING in run.ts).
+ * `aiAccess` is not asked here, and must not be: whoever fails this is sent to
+ * /pending or /onboarding (`gateFor`), and somebody who is past both would be
+ * sent straight back, for ever. It is asked beside this, in words (`NOT_ON`).
+ *
+ * A connection already made does not ask this again. What it asks each time is
+ * that the account still exists and has AI access; the approval is `runTool`'s to
+ * ask, tool by tool, so that somebody turned away hears why (OPEN_TO_PENDING in
+ * run.ts).
  */
 export async function mayConnect(
   user: Pick<User, "id" | "email">,
@@ -84,6 +98,8 @@ export type AuthCodeInput = {
   challenge: string;
   resource: string;
   scope: string;
+  /** End the app's earlier connections that may make changes, once this one exists. */
+  endEarlier?: boolean;
 };
 
 /** A one-time code for what the person just agreed to. Its plain text is this return value and nowhere else. */
@@ -152,14 +168,22 @@ export async function redeemAuthCode(
     where: { codeHash },
     select: { user: true },
   });
-  const allowed = holder !== null && (await mayConnect(holder.user));
+  // Nobody made it, so there is nobody to ask about.
+  if (!holder) {
+    refusedBecause("no such code");
+    return { error: "invalid_grant" };
+  }
+  const allowed = await mayConnect(holder.user);
   await sweepTokens(now);
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.mcpAuthCode.updateMany({
       where: { codeHash, usedAt: null },
       data: { usedAt: now },
     });
-    const row = await tx.mcpAuthCode.findUnique({ where: { codeHash } });
+    const row = await tx.mcpAuthCode.findUnique({
+      where: { codeHash },
+      include: { user: { select: { aiAccess: true } } },
+    });
     if (!row) {
       refusedBecause("no such code");
       return { error: "invalid_grant" };
@@ -186,7 +210,9 @@ export async function redeemAuthCode(
               ? "the verifier does not match the challenge (PKCE)"
               : !allowed
                 ? "the account may no longer use the site"
-                : null;
+                : !row.user.aiAccess
+                  ? "AI access is not on for this person"
+                  : null;
     if (reason) {
       refusedBecause(reason);
       return { error: "invalid_grant" };
@@ -194,6 +220,21 @@ export async function redeemAuthCode(
     if (input.resource !== null && input.resource !== row.resource) {
       refusedBecause("the code was made for the other address");
       return { error: "invalid_target" };
+    }
+
+    // Only now that there is a new one to have instead. One made after the person
+    // agreed is none of those they were shown.
+    if (row.endEarlier) {
+      const client = {
+        id: row.clientId,
+        host: row.clientHost,
+        name: row.clientName,
+      };
+      const earlier = (
+        await writeGrantsWith(row.userId, client, now, tx)
+      ).filter((grant) => grant.createdAt <= row.createdAt);
+      if (earlier.length > 0)
+        await endWhere(tx, { id: { in: earlier.map(({ id }) => id) } }, now);
     }
 
     const grant = await tx.mcpGrant.create({
@@ -310,13 +351,15 @@ function successorOf(token: string): string {
 export async function refreshTokens(
   input: { refreshToken: string; clientId: string; resource: string | null },
   now: Date = new Date(),
-): Promise<TokenSet | Failed> {
+): Promise<TokenSet | Failed | { error: "slow_down" }> {
   const result = await prisma.$transaction(
-    async (tx): Promise<TokenSet | Failed> => {
+    async (tx): Promise<TokenSet | Failed | { error: "slow_down" }> => {
       const find = (token: string) =>
         tx.mcpToken.findUnique({
           where: { tokenHash: hashOf(token) },
-          include: { grant: true },
+          include: {
+            grant: { include: { user: { select: { aiAccess: true } } } },
+          },
         });
 
       const row = await find(input.refreshToken);
@@ -331,7 +374,9 @@ export async function refreshTokens(
                 ? "the refresh token belongs to another app"
                 : switchedOff(row.grant)
                   ? "the staff bot is switched off"
-                  : null;
+                  : !row.grant.user.aiAccess
+                    ? "AI access is not on for this person"
+                    : null;
       if (reason || !row) {
         refusedBecause(reason ?? "no such refresh token");
         return { error: "invalid_grant" };
@@ -341,6 +386,15 @@ export async function refreshTokens(
         refusedBecause("the refresh token was made for the other address");
         return { error: "invalid_target" };
       }
+
+      const stolen =
+        row.rotatedAt !== null &&
+        now.getTime() - row.rotatedAt.getTime() > GRACE_SECONDS * SECOND;
+      // An app that only ever renews writes two rows each time. Told to wait and
+      // not that its token is no good, which would cost the person the connection.
+      // A token that came back too late is no renewal, and is dealt with below.
+      if (!stolen && !take("refreshes", grant.id, now.getTime()))
+        return { error: "slow_down" };
 
       // The swap, claimed by whoever writes first.
       const { count } = await tx.mcpToken.updateMany({
@@ -403,7 +457,7 @@ const LAST_USED_EVERY_MS = 60 * SECOND;
 
 /**
  * Whose access token this is, or null when it is unknown, expired, ended, made
- * for the other address, or its app is switched off.
+ * for the other address, its app is switched off, or the person is.
  *
  * The person is read again on every request, never remembered: somebody deleted
  * at noon is refused at noon, and a lead who lost a department has lost it here.
@@ -419,7 +473,12 @@ export async function userForAccess(
   });
   if (!row || row.kind !== "ACCESS" || row.expiresAt <= now) return null;
   const { user, ...grant } = row.grant;
-  if (grant.revokedAt || grant.resource !== resource || switchedOff(grant))
+  if (
+    grant.revokedAt ||
+    grant.resource !== resource ||
+    switchedOff(grant) ||
+    !user.aiAccess
+  )
     return null;
 
   if (
@@ -435,6 +494,23 @@ export async function userForAccess(
   return { user, grant, expiresAt: row.expiresAt };
 }
 
+/**
+ * The person behind a connection that still stands, as they are now, or null.
+ *
+ * For a change that has been waiting its turn since its token was looked at: in
+ * that time the person may have pressed Disconnect, or an admin turned them off,
+ * and both say it stops at once.
+ */
+export async function personStillBehind(grantId: string): Promise<User | null> {
+  const found = await prisma.mcpGrant.findUnique({
+    where: { id: grantId },
+    include: { user: true },
+  });
+  if (!found) return null;
+  const { user, ...grant } = found;
+  return grant.revokedAt || switchedOff(grant) || !user.aiAccess ? null : user;
+}
+
 export const mayWrite = (scope: string): boolean =>
   scope.split(" ").includes(SCOPE.WRITE);
 
@@ -442,8 +518,9 @@ export const mayWrite = (scope: string): boolean =>
 export function liveGrants(
   userId: string,
   now: Date = new Date(),
+  db: Pick<Db, "mcpGrant"> = prisma,
 ): Promise<McpGrant[]> {
-  return prisma.mcpGrant.findMany({
+  return db.mcpGrant.findMany({
     where: { userId, revokedAt: null, expiresAt: { gt: now } },
     orderBy: { createdAt: "desc" },
   });
@@ -460,8 +537,9 @@ export async function writeGrantsWith(
   userId: string,
   client: { id: string; host: string; name: string | null },
   now: Date = new Date(),
+  db: Pick<Db, "mcpGrant"> = prisma,
 ): Promise<McpGrant[]> {
-  return (await liveGrants(userId, now)).filter(
+  return (await liveGrants(userId, now, db)).filter(
     (grant) =>
       sameApp({ id: grant.clientId, name: grant.clientName }, client) &&
       grant.clientHost === client.host &&
@@ -508,12 +586,13 @@ export async function endGrant(
  * transaction. Inside an interactive one, pass its client as `db` and await them
  * all.
  *
- * Nothing calls it yet. Deleting an account needs no call, whether an admin or a
- * lead does it or a sign-up is rejected: every one of these rows cascades from
- * the user (prisma/schema.prisma). And FreshWeek has no other way for somebody
- * to leave: no archive, no taking an approval back, no changing the address they
- * sign in with. Whoever adds one of those must call this in it, or an app that
- * person connected would renew itself for ever.
+ * Deleting an account needs no call, whether an admin or a lead does it or a
+ * sign-up is rejected: every one of these rows cascades from the user
+ * (prisma/schema.prisma).
+ *
+ * The codes go before the connections, and in that order on purpose: a code being
+ * traded this moment is held by whoever trades it, so taking it out waits for the
+ * connection it makes, which the last write then sees and ends.
  */
 export function endGrantsOf(
   userId: string,
@@ -528,6 +607,30 @@ export function endGrantsOf(
       where: { userId, revokedAt: null },
       data: { revokedAt: now },
     }),
+  ];
+}
+
+/**
+ * Takes AI access from somebody, as writes for the caller's own transaction: the
+ * switch and everything it let in, never one without the other. So turning it on
+ * again later brings no old connection back.
+ *
+ * The admin's switch calls it (src/app/admin/actions.ts). FreshWeek has no other
+ * way for somebody to leave but deletion: no archive, no taking an approval back,
+ * no changing the address they sign in with. Whoever adds one of those must call
+ * this in it, or the switch stays on for the day they return, or for whoever has
+ * the account next.
+ */
+export function endAiAccess(
+  userId: string,
+  now: Date = new Date(),
+): Prisma.PrismaPromise<unknown>[] {
+  return [
+    prisma.user.updateMany({
+      where: { id: userId },
+      data: { aiAccess: false },
+    }),
+    ...endGrantsOf(userId, now),
   ];
 }
 

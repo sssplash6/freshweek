@@ -3,6 +3,7 @@
 // put the same person on the same week. None of it asks who is asking: the page
 // and the tools do, first.
 
+import { isCompanyEmail } from "@/lib/company";
 import { reconcileDailyReportFines } from "@/lib/dailyReportFines";
 import type { SubmissionCycle } from "@/lib/lateness";
 import { currentMeetingSlot } from "@/lib/meetings";
@@ -111,6 +112,31 @@ export function adminTeam(userId?: string) {
     },
   });
 }
+
+/**
+ * Who AI access can be turned on for: everybody the site is open to. And anybody
+ * who has it, whatever became of them since, so that a switch left on is never
+ * one that no admin can see.
+ */
+export async function aiAccessTeam() {
+  const people = await prisma.user.findMany({
+    orderBy: [{ name: "asc" }, { email: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      avatar: true,
+      approvedAt: true,
+      aiAccess: true,
+    },
+  });
+  return people.filter(
+    (one) =>
+      one.approvedAt !== null || isCompanyEmail(one.email) || one.aiAccess,
+  );
+}
+
+export type AiPerson = Awaited<ReturnType<typeof aiAccessTeam>>[number];
 
 export type AdminTeamRow = Awaited<ReturnType<typeof adminTeam>>[number];
 export type PeriodGoal = AdminTeamRow["weeks"][number]["goals"][number];

@@ -22,6 +22,9 @@ import { allocateSettlement } from "@/lib/settlement";
 import { requireCanManage } from "@/lib/manage";
 import { formatYmd, toYmd } from "@/lib/dates";
 import { notify } from "@/lib/notifications";
+import type { ActionResult } from "@/lib/actionResult";
+import { isApprovedUser } from "@/lib/approval";
+import { endAiAccess } from "@/lib/mcp/oauth/grants";
 import type { Prisma } from "@/generated/prisma/client";
 
 /**
@@ -40,6 +43,40 @@ export async function deleteUser(userId: string) {
   }
   await prisma.user.delete({ where: { id: userId } });
   revalidatePath("/admin");
+}
+
+/**
+ * Let one person connect their own Claude or ChatGPT, or stop them. Admins only.
+ *
+ * Turning it off ends what they had connected as well, so turning it on again
+ * later never brings an old connection back to life. It can be turned off for
+ * anybody, whatever became of them, and while the connector itself is off too.
+ */
+export async function setAiAccess(
+  userId: string,
+  on: boolean,
+): Promise<ActionResult> {
+  const session = await auth();
+  if (!isAdmin(session?.user?.email))
+    return { ok: false, error: "Only an admin can change this." };
+  const person = await prisma.user.findUnique({
+    where: { id: String(userId) },
+    select: { id: true, email: true },
+  });
+  if (!person || (on === true && !(await isApprovedUser(person))))
+    return {
+      ok: false,
+      error: "That person isn't on the team any more. Reload the page.",
+    };
+  await (on === true
+    ? prisma.user.updateMany({
+        where: { id: person.id },
+        data: { aiAccess: true },
+      })
+    : prisma.$transaction(endAiAccess(person.id)));
+  // Their own menu and profile link to it, so every page is one of its views.
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;

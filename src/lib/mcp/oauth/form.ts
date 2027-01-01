@@ -1,3 +1,5 @@
+import { readRequestBody } from "@modelcontextprotocol/server";
+
 import { take } from "@/lib/mcp/limits";
 import { OPEN_CORS } from "@/lib/mcp/oauth/metadata";
 
@@ -36,7 +38,7 @@ export const preflight = (): Response =>
     },
   });
 
-const MAX_FORM_CHARS = 16_000;
+const MAX_FORM_BYTES = 16_000;
 
 /** The form's fields, or null when it is not a form, is absurdly long, or says one thing twice. */
 export async function readForm(
@@ -47,12 +49,12 @@ export async function readForm(
     .trim()
     .toLowerCase();
   if (type !== "application/x-www-form-urlencoded") return null;
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_FORM_CHARS)
-    return null;
-  const text = await request.text();
-  if (text.length > MAX_FORM_CHARS) return null;
+  // Stops reading at the limit, whatever length was declared or left out: the
+  // addresses that use this are open to strangers.
+  const body = await readRequestBody(request, MAX_FORM_BYTES).catch(() => null);
+  if (!body || body.tooLarge) return null;
   const fields: Record<string, string> = Object.create(null);
-  for (const [name, value] of new URLSearchParams(text)) {
+  for (const [name, value] of new URLSearchParams(body.text)) {
     if (name in fields) return null;
     // A field left blank is a field left out (RFC 6749 §3.2).
     if (value !== "") fields[name] = value;
@@ -91,9 +93,14 @@ export function failed(
   description: string,
 ): Response {
   if (take("failures", addressOf(request))) return refusal(error, description);
+  return slowDown();
+}
+
+/** Too many, of what would otherwise be read or done. */
+export function slowDown(): Response {
   const slow = refusal(
     "slow_down",
-    "Too many failed requests. Try again in a minute.",
+    "Too many requests. Try again in a minute.",
     429,
   );
   slow.headers.set("Retry-After", "60");

@@ -117,7 +117,13 @@ const endEarlier = (
  * is all there is to know it by.
  *
  * Both choices are on the page, and looking things up cannot be unticked, since a
- * connection that may not read is no connection.
+ * connection that may not read is no connection. Making changes starts unticked:
+ * it is the person's to ask for, and not theirs to notice.
+ *
+ * Every page says to go on only if one started this oneself. Anybody can begin to
+ * connect an app in an account of their own, stop at this address and send it to
+ * somebody else, whose FreshWeek that account would then have. Nothing here can
+ * tell, so the person is told.
  */
 export function consentPage(
   request: AuthorizeRequest,
@@ -154,7 +160,7 @@ export function consentPage(
           .join(" · ");
 
   const body = `<h1>Connect ${escapeHtml(app.replace(/^An /, "an "))} to FreshWeek?</h1>
-<p>${escapeHtml(inSentence)} will use FreshWeek as you: it can see what you can see and nothing more. What it reads is sent to it. Your card and bank details are left out.</p>
+<p>${escapeHtml(inSentence)} will use FreshWeek as you: it can see what you can see and nothing more. What it reads is sent to it. The card or bank details you are paid to are left out.</p>
 <dl>
 <div><dt>App</dt><dd>${escapeHtml(app)}${beside ? `<span>${escapeHtml(beside)}</span>` : ""}</dd></div>
 ${client.registered && claimed ? `<div><dt>Name it gives itself (not checked)</dt><dd>${escapeHtml(claimed)}</dd></div>` : ""}
@@ -165,11 +171,14 @@ ${client.registered ? `<div><dt>Sends you back to</dt><dd>${local ? "A program o
 <input type="hidden" name="token" value="${escapeHtml(token)}">
 <fieldset><legend>What it may do</legend>
 <label><input type="checkbox" checked disabled><div>Look things up<span>Read the pages you can open.</span></div></label>
-${asksToWrite ? `<label><input type="checkbox" name="write" value="1" checked><div>Make changes for me<span>Add, edit, send and delete, as you can on the website. It is done in your name.</span></div></label>` : ""}
+${asksToWrite ? `<label><input type="checkbox" name="write" value="1"><div>Make changes for me<span>Add, edit, send and delete, as you can on the website. It is done in your name.</span></div></label>` : ""}
 </fieldset>
 ${canChangeAlready ? endEarlier(inSentence, { program, onlyByName: client.registered === true && client.name !== null }) : ""}
-${program ? `<div class="warn">This goes back to a program on this computer${local ? "" : `, by way of ${escapeHtml(new URL(redirectUri).hostname)}`}. Go on only if you started it yourself a moment ago.</div>` : ""}
-${bot ? `<div class="warn">Only agree if you opened this yourself from the bot. Never send the link or the code on to anybody.</div>` : ""}
+<div class="warn">${
+    bot
+      ? "Only agree if you opened this yourself from the bot a moment ago, never from a link somebody sent you. Never send the link or the code on to anybody."
+      : `${program ? `This goes back to a program on this computer${local ? "" : `, by way of ${escapeHtml(new URL(redirectUri).hostname)}`}. ` : ""}Only agree if you started this yourself a moment ago. Never use a link somebody sent you.`
+  }</div>
 <div class="actions"><button class="primary" name="decision" value="allow">Connect</button><button class="secondary" name="decision" value="deny">Cancel</button></div>
 </form>
 <p class="note">You can disconnect it whenever you like at ${escapeHtml(new URL(mcpOrigin()).host)}/connect.</p>`;

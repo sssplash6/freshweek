@@ -9,13 +9,14 @@ import {
   OPTIONS as tokenPreflight,
   POST as tokenRoute,
 } from "@/app/oauth/token/route";
-import { deleteUser } from "@/app/admin/actions";
+import { deleteUser, setAiAccess } from "@/app/admin/actions";
 import { disconnectApp } from "@/app/connect/actions";
 import { deleteMemberAccount, rejectSignup } from "@/app/department/actions";
 import { redirectTarget } from "@/lib/mcp/define";
 import {
   forgetHits,
   MAX_KEYS,
+  REFRESHES_PER_MINUTE,
   remembered,
   take,
   TOKEN_FAILURES_PER_MINUTE,
@@ -24,7 +25,7 @@ import { forgetClients } from "@/lib/mcp/oauth/clients";
 import {
   ACCESS_TTL_SECONDS,
   CODE_TTL_SECONDS,
-  endGrantsOf,
+  endAiAccess,
   GRACE_SECONDS,
   issueAuthCode,
   liveGrants,
@@ -324,6 +325,31 @@ describe("connecting, from the page to a token", () => {
     expect(await prisma.mcpAuthCode.count()).toBe(0);
   });
 
+  it("leaves making changes unticked, for the person to tick", async () => {
+    signedIn(await aPerson());
+    const box = /<input[^>]*name="write"[^>]*>/.exec(
+      await (await open()).text(),
+    )?.[0];
+    expect(box).toBeDefined();
+    expect(box).not.toContain("checked");
+  });
+
+  it("warns about a link somebody sent, whichever app it is for", async () => {
+    signedIn(await aPerson());
+    vi.stubEnv("MCP_TELEGRAM_BOT", "example_staff_bot");
+    for (const changes of <Params[]>[
+      {},
+      { redirect_uri: "http://localhost:5000/callback" },
+      {
+        client_id: "freshman-staff-bot",
+        redirect_uri: `${ORIGIN}/connect/telegram`,
+      },
+    ])
+      expect(await (await open(changes)).text()).toMatch(
+        /Only agree if you (started|opened) this yourself[^<]*a link somebody sent you/,
+      );
+  });
+
   it("asks again every time, however often it was agreed", async () => {
     signedIn(await aPerson());
     await press("allow");
@@ -351,15 +377,49 @@ describe("connecting an app that can make changes already", () => {
     const back = sentBack(
       await press("allow", { write: false, endEarlier: true }),
     ) as Record<string, string>;
+    // Not before the new one is made.
+    expect(await stillWork(mine, theirs)).toEqual([true, true]);
+    const { access_token, scope } = await (await exchange(back.code)).json();
     expect(await stillWork(mine, theirs)).toEqual([false, true]);
     expect((await refresh(mine.refreshToken)).status).toBe(400);
-    const { access_token, scope } = await (await exchange(back.code)).json();
     expect([scope, await works(access_token)]).toEqual(["read", true]);
     expect((await liveGrants(m.id)).map((grant) => grant.scope)).toEqual([
       "read",
     ]);
     // That one may only look, so there is nothing to offer the next time.
     expect(await box()).toBeUndefined();
+  });
+
+  it("keeps the one there was when the app never makes the new one", async () => {
+    const m = await aPerson();
+    const mine = await connect(m);
+    signedIn(m);
+    const back = sentBack(await press("allow", { endEarlier: true })) as Record<
+      string,
+      string
+    >;
+    expect(
+      (await exchange(back.code, { code_verifier: "w".repeat(43) })).status,
+    ).toBe(400);
+    const late = await codeFor(
+      m,
+      { endEarlier: true },
+      new Date(Date.now() - (CODE_TTL_SECONDS + 1) * 1000),
+    );
+    expect((await exchange(late)).status).toBe(400);
+    expect(await stillWork(mine)).toEqual([true]);
+  });
+
+  it("leaves one made after the person agreed", async () => {
+    const m = await aPerson();
+    const code = await codeFor(
+      m,
+      { endEarlier: true },
+      new Date(Date.now() - 60_000),
+    );
+    const since = await connect(m);
+    expect((await exchange(code)).status).toBe(200);
+    expect(await stillWork(since)).toEqual([true]);
   });
 
   it("ends nothing when it is left, or when the answer was Cancel", async () => {
@@ -426,6 +486,47 @@ describe("signing in on the way", () => {
     expect((await press("allow", { token: "x", headers })).status).toBe(403);
   });
 
+  it("turns away everybody it has not been turned on for, an admin included", async () => {
+    const boss = await aPerson({ ai: false });
+    vi.stubEnv("ADMIN_EMAILS", boss.email!);
+    for (const person of [await aPerson({ ai: false }), boss]) {
+      signedIn(person);
+      const res = await open();
+      // On a page of its own: the site is open to them, so /onboarding would
+      // send them straight back here.
+      expect([res.status, res.headers.get("location")]).toEqual([403, null]);
+      expect(await res.text()).toContain("turned on for you yet");
+      const pressed = await press("allow", { token: "x" });
+      expect(pressed.status).toBe(403);
+      expect(await pressed.text()).toContain("turned on for you yet");
+      // Whatever they came to hold, it opens nothing.
+      expect((await exchange(await codeFor(person))).status).toBe(400);
+    }
+    expect(await prisma.mcpGrant.count()).toBe(0);
+    expect(fetchDocument).not.toHaveBeenCalled();
+  });
+
+  it("asks whoever is signed in under an address the account no longer has to sign in again", async () => {
+    const m = await aPerson();
+    signedIn(m);
+    const proof = hidden(await (await open()).text(), "token")!;
+    await prisma.user.update({
+      where: { id: m.id },
+      data: { email: anEmail() },
+    });
+    const sentTo = redirectTarget(await open().catch((e) => e))!;
+    expect(sentTo).toContain("/signin?next=");
+    // And the sign-in page is shown although the browser still has a session.
+    expect(sentTo).toContain("nobody=1");
+    expect((await press("allow", { token: proof })).status).toBe(403);
+    expect(await prisma.mcpAuthCode.count()).toBe(0);
+
+    // Whoever has the address now, however it is written.
+    const now = await prisma.user.findUniqueOrThrow({ where: { id: m.id } });
+    signedIn({ id: m.id, email: now.email!.toUpperCase() });
+    expect((await open()).status).toBe(200);
+  });
+
   it("sends an account the site holds back to where it is held, with the way here kept", async () => {
     const waiting = await prisma.user.create({
       data: { email: anEmail(), name: "Waiting" },
@@ -433,9 +534,18 @@ describe("signing in on the way", () => {
     const unfinished = await prisma.user.create({
       data: { email: anEmail(), name: "New", approvedAt: new Date() },
     });
+    const switchedOn = await prisma.user.create({
+      data: {
+        email: anEmail(),
+        name: "New",
+        approvedAt: new Date(),
+        aiAccess: true,
+      },
+    });
     for (const [person, gate] of [
       [waiting, "/pending"],
       [unfinished, "/onboarding"],
+      [switchedOn, "/onboarding"],
     ] as const) {
       signedIn(person);
       const target = new URL(
@@ -579,7 +689,9 @@ describe("the programs on a person's own computer, and the id set up by hand", (
     ]) {
       const res = await open({ redirect_uri });
       expect(res.status).toBe(200);
-      expect(await res.text()).toContain("only if you started it yourself");
+      expect(await res.text()).toContain(
+        "program on this computer. Only agree if you started this yourself",
+      );
       expect(
         sentBack(await press("allow", { changes: { redirect_uri } }))?.to,
       ).toBe(redirect_uri);
@@ -679,7 +791,7 @@ describe("an app that registered itself", () => {
     expect(local).toContain(
       "Name it gives itself (not checked)</dt><dd>Claude</dd>",
     );
-    expect(local).toContain("only if you started it yourself");
+    expect(local).toContain("Only agree if you started this yourself");
     const web = await words(GROK, "<b>FreshWeek support</b>");
     expect(web).toContain("Connect Grok to FreshWeek?");
     expect(web).toContain("Sends you back to</dt><dd>grok.com");
@@ -758,7 +870,10 @@ describe("an app that registered itself", () => {
     expect(page).toContain(
       "An app that gives itself the same name has one that can make changes",
     );
-    await press("allow", { changes: second, endEarlier: true });
+    const again = sentBack(
+      await press("allow", { changes: second, endEarlier: true }),
+    ) as Record<string, string>;
+    expect((await exchange(again.code, second)).status).toBe(200);
     expect(await works(access_token)).toBe(false);
   });
 });
@@ -800,7 +915,7 @@ describe("an app whose web page passes the code on to a program", () => {
       ]) {
         const first = await (await open(changes)).text();
         expect(first).toContain(
-          `back to a program on this computer, by way of ${new URL(known.redirect_uri).hostname}. Go on only if you started it yourself`,
+          `back to a program on this computer, by way of ${new URL(known.redirect_uri).hostname}. Only agree if you started this yourself`,
         );
         const back = sentBack(await press("allow", { changes })) as Record<
           string,
@@ -892,7 +1007,8 @@ describe("the staff's Telegram bot", () => {
     for (const words of [
       "Staff bot in Telegram",
       "@example_staff_bot",
-      "Only agree if you opened this yourself from the bot. Never send the link or the code on",
+      "Only agree if you opened this yourself from the bot a moment ago",
+      "Never send the link or the code on",
     ]) {
       expect(html).toContain(words);
     }
@@ -917,6 +1033,40 @@ describe("the staff's Telegram bot", () => {
       clientHost: "t.me",
       clientName: "@example_staff_bot",
     });
+  });
+
+  it("is for the people it is turned on for, like any other app", async () => {
+    const boss = await aPerson();
+    vi.stubEnv("ADMIN_EMAILS", boss.email!);
+    const m = await aPerson({ ai: false });
+    signedIn(m);
+    const turnedAway = await open(BOT);
+    expect(turnedAway.status).toBe(403);
+    expect(await turnedAway.text()).toContain("turned on for you yet");
+
+    signedIn(boss);
+    expect(await setAiAccess(m.id, true)).toEqual({ ok: true });
+    signedIn(m);
+    const agree = async () =>
+      (
+        sentBack(await press("allow", { changes: BOT })) as Record<
+          string,
+          string
+        >
+      ).code;
+    const { access_token, refresh_token } = await (
+      await exchange(await agree(), BOT)
+    ).json();
+    expect(await works(access_token)).toBe(true);
+    const waiting = await agree();
+
+    signedIn(boss);
+    expect(await setAiAccess(m.id, false)).toEqual({ ok: true });
+    expect(await works(access_token)).toBe(false);
+    expect((await exchange(waiting, BOT)).status).toBe(400);
+    expect(
+      (await refresh(refresh_token, { client_id: BOT.client_id })).status,
+    ).toBe(400);
   });
 
   it("is a stranger while no bot is set, and is given nobody else's address", async () => {
@@ -1169,6 +1319,39 @@ describe("refreshing", () => {
     );
   });
 
+  it("tells an app that renews without end to wait, and costs nobody the connection", async () => {
+    const m = await aPerson();
+    let { refreshToken } = await connect(m);
+    const other = await connect(m);
+    for (let i = 0; i < REFRESHES_PER_MINUTE; i++)
+      refreshToken = (await (await refresh(refreshToken)).json()).refresh_token;
+    const rows = await prisma.mcpToken.count();
+    const slow = await refresh(refreshToken);
+    expect([slow.status, slow.headers.get("retry-after")]).toEqual([429, "60"]);
+    expect((await slow.json()).error).toBe("slow_down");
+    expect(await prisma.mcpToken.count()).toBe(rows);
+    // By the connection, so the person's other app is not held up by it.
+    expect((await refresh(other.refreshToken)).status).toBe(200);
+    // The token it was told to wait with is as good as it was.
+    forgetHits();
+    expect((await refresh(refreshToken)).status).toBe(200);
+  });
+
+  it("knows a copy for one even while it is telling the app to wait", async () => {
+    const first = await connect(await aPerson(), start);
+    const second = await swapped(first.refreshToken, at(1000));
+    const late = at(1000 + GRACE_SECONDS * 1000 + 1);
+    const { id } = await prisma.mcpGrant.findFirstOrThrow();
+    while (take("refreshes", id, late.getTime()));
+    expect(await swap(second.refreshToken, late)).toEqual({
+      error: "slow_down",
+    });
+    expect(await swap(first.refreshToken, late)).toEqual({
+      error: "invalid_grant",
+    });
+    expect(await works(second.accessToken, late)).toBe(false);
+  });
+
   it("ends the whole connection when an old token comes back later", async () => {
     const m = await aPerson();
     const first = await connect(m, start);
@@ -1249,6 +1432,26 @@ describe("the token address itself", () => {
         await token({ client_id: CLIENT, code: "x".repeat(20_000) }),
       ),
     ).toEqual([400, "invalid_request"]);
+  });
+
+  it("stops reading a body that is too long, whatever length it gave", async () => {
+    let sent = 0;
+    const endless = new ReadableStream({
+      pull(controller) {
+        sent += 1024;
+        controller.enqueue(new Uint8Array(1024).fill(120));
+      },
+    });
+    const res = await tokenRoute(
+      new Request(`${ORIGIN}/oauth/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: endless,
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect(await errorOf(res)).toEqual([400, "invalid_request"]);
+    expect(sent).toBeLessThan(40_000);
   });
 
   it("answers a browser on another site, without cookies", async () => {
@@ -1454,14 +1657,98 @@ describe("what ends a connection", () => {
     ]).toEqual([1, 2, 1]);
   });
 
-  it("ending all of one person's, for the day there is another way to leave", async () => {
+  it("an admin turning it off for them, and on again does not bring it back", async () => {
+    const boss = await aPerson();
+    vi.stubEnv("ADMIN_EMAILS", boss.email!);
+    const [m, lead, other] = [
+      await aPerson(),
+      await aPerson({ role: "LEAD" }),
+      await aPerson(),
+    ];
+    const [pair, theirs] = [await connect(m), await connect(other)];
+    const unspent = await codeFor(m);
+    const isOn = async (user: User) =>
+      (await prisma.user.findUniqueOrThrow({ where: { id: user.id } }))
+        .aiAccess;
+    // Not theirs to change, their own included, nor a lead's.
+    for (const person of [m, lead, null]) {
+      signedIn(person);
+      expect(await setAiAccess(m.id, false)).toMatchObject({ ok: false });
+      expect(await setAiAccess(m.id, true)).toMatchObject({ ok: false });
+    }
+    expect(await works(pair.accessToken)).toBe(true);
+
+    signedIn(boss);
+    expect(await setAiAccess(m.id, false)).toEqual({ ok: true });
+    expect(await isOn(m)).toBe(false);
+    await isOver(pair, unspent);
+    expect(await works(theirs.accessToken)).toBe(true);
+    expect(await setAiAccess(m.id, true)).toEqual({ ok: true });
+    await isOver(pair, unspent);
+    expect(await liveGrants(m.id)).toEqual([]);
+    expect(await works((await connect(m)).accessToken)).toBe(true);
+  });
+
+  it("is turned on for the team only, and off for anybody", async () => {
+    const boss = await aPerson();
+    vi.stubEnv("ADMIN_EMAILS", boss.email!);
+    const waiting = await prisma.user.create({
+      data: { email: anEmail(), name: "Waiting" },
+    });
+    signedIn(boss);
+    expect(await setAiAccess(waiting.id, true)).toMatchObject({ ok: false });
+    expect(await setAiAccess("nobody", false)).toMatchObject({ ok: false });
+    // Somebody whose approval went after it was turned on.
+    await prisma.user.update({
+      where: { id: waiting.id },
+      data: { aiAccess: true },
+    });
+    expect(await setAiAccess(waiting.id, false)).toEqual({ ok: true });
+    expect(await prisma.user.count({ where: { aiAccess: true } })).toBe(1);
+  });
+
+  // `endAiAccess` deletes what there is. This is the switch itself, asked at each door.
+  it("the switch being off, though nothing was ended", async () => {
+    const m = await aPerson();
+    const [pair, unspent] = [await connect(m), await codeFor(m)];
+    const set = (aiAccess: boolean) =>
+      prisma.user.update({ where: { id: m.id }, data: { aiAccess } });
+    await set(false);
+    expect(await works(pair.accessToken)).toBe(false);
+    expect(await errorOf(await refresh(pair.refreshToken))).toEqual([
+      400,
+      "invalid_grant",
+    ]);
+    expect(await errorOf(await exchange(unspent))).toEqual([
+      400,
+      "invalid_grant",
+    ]);
+    await set(true);
+    expect(await works(pair.accessToken)).toBe(true);
+    // A refusal at the switch spends the code all the same.
+    expect((await exchange(unspent)).status).toBe(400);
+  });
+
+  it("the switch turned at the very moment a code is traded: nothing outlives it", async () => {
+    for (let round = 0; round < 8; round++) {
+      const m = await aPerson();
+      const code = await codeFor(m);
+      await Promise.all([
+        exchange(code),
+        prisma.$transaction(endAiAccess(m.id)),
+      ]);
+      expect(await liveGrants(m.id)).toEqual([]);
+    }
+  });
+
+  it("ending all of one person's, switch and all", async () => {
     const [m, other] = [await aPerson(), await aPerson()];
     const [pair, unspent, theirs] = [
       await connect(m),
       await codeFor(m),
       await connect(other),
     ];
-    await prisma.$transaction(endGrantsOf(m.id));
+    await prisma.$transaction(endAiAccess(m.id));
     await isOver(pair, unspent);
     expect(await liveGrants(m.id)).toEqual([]);
     expect(await works(theirs.accessToken)).toBe(true);

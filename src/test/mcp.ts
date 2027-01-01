@@ -39,8 +39,12 @@ export async function contextOf(
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
     },
   });
-  // Read again: a test often approves or renames somebody after making them.
-  const fresh = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+  // Read again: a test often approves or renames somebody after making them. And
+  // whoever has a connection is somebody an admin turned this on for.
+  const fresh = await prisma.user.update({
+    where: { id: user.id },
+    data: { aiAccess: true },
+  });
   return contextFor({
     user: fresh,
     scopes,
@@ -71,18 +75,21 @@ export const wordsOf = (result: ToolResult): string =>
 
 /**
  * Somebody who may use the site: approved, set up, and a member of a department
- * (their own, unless `departmentId` names one).
+ * (their own, unless `departmentId` names one). An admin has turned the connector
+ * on for them, unless `ai` is false.
  */
 export async function aPerson({
   name = "Test Person",
   email = anEmail(),
   role = "MEMBER",
   departmentId,
+  ai = true,
 }: {
   name?: string;
   email?: string;
   role?: "LEAD" | "MEMBER";
   departmentId?: string;
+  ai?: boolean;
 } = {}): Promise<User> {
   const department = departmentId
     ? { connect: { id: departmentId } }
@@ -94,6 +101,7 @@ export async function aPerson({
       workPhone: "+998 90 000 00 00",
       telegramUsername: "test_person",
       approvedAt: new Date("2026-01-01T00:00:00Z"),
+      aiAccess: ai,
       memberships: { create: { role, department } },
     },
   });

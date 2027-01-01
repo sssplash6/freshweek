@@ -17,9 +17,14 @@ export function mcpEnabled(): boolean {
  * The site's own address, scheme and host only. It is the OAuth issuer, and a
  * client throws the metadata away unless the issuer is letter for letter the
  * address it asked, so there is never a slash on the end.
+ *
+ * `MCP_ORIGIN` is for a site whose AUTH_URL is not the address it answers on but
+ * one that redirects there, which an app does not follow. Blank means AUTH_URL.
  */
 export function mcpOrigin(): string {
-  return new URL(process.env.AUTH_URL || "http://localhost:3000").origin;
+  return new URL(
+    process.env.MCP_ORIGIN || process.env.AUTH_URL || "http://localhost:3000",
+  ).origin;
 }
 
 /**

@@ -11,7 +11,7 @@ export type NavAccount = {
   name: string | null;
   email: string | null;
   avatar: string | null;
-  /** The Claude and ChatGPT connector is switched on (lib/mcp/config.ts). */
+  /** The Claude and ChatGPT connector is on, and an admin turned it on for them (lib/mcp). */
   canConnect: boolean;
 };
 

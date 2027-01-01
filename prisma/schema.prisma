@@ -100,6 +100,11 @@ model User {
   approvedBy   User?     @relation("UsersApproved", fields: [approvedById], references: [id], onDelete: SetNull)
   usersApproved User[]   @relation("UsersApproved")
 
+  // May connect their own Claude or ChatGPT (src/lib/mcp). Off until an admin
+  // turns it on for them, one person at a time (Admin panel). Turned off only
+  // together with what they connected (`endAiAccess` in lib/mcp/oauth/grants.ts).
+  aiAccess Boolean @default(false)
+
   // Collected during onboarding after the first Google sign-in. These are
   // required before a user reaches the dashboard (see lib/profile.ts).
   // The first department is chosen from the existing Department rows at
@@ -1455,6 +1460,9 @@ model McpAuthCode {
   challenge   String
   resource    String
   scope       String
+  // The person asked to end this app's earlier connections. Done when the code
+  // is redeemed and not before, so an app that never does costs them nothing.
+  endEarlier  Boolean   @default(false)
   createdAt   DateTime  @default(now())
   expiresAt   DateTime
   usedAt      DateTime?

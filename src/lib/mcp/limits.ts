@@ -15,12 +15,14 @@ const DAY = 24 * 60 * MINUTE;
 /**
  * Per person and minute, across every app they connected. A person asking
  * questions never comes near these; a model stuck in a loop does. Writes are
- * tighter because each may notify somebody, destructive ones tighter still.
+ * tighter because each may notify somebody. Destructive ones get as many as
+ * writes, counted apart: most changes here are of that kind, and at ten a Monday
+ * meeting's attendance, one lead to a call, stopped partway.
  */
 export const CALLS_PER_MINUTE = {
   read: 120,
   write: 30,
-  destructive: 10,
+  destructive: 30,
 } as const;
 
 /**
@@ -40,6 +42,9 @@ export const REQUESTS_PER_MINUTE = 300;
 /** Malformed token requests per address (`failed` in oauth/form.ts). High, because everybody's Claude shares a few addresses. */
 export const TOKEN_FAILURES_PER_MINUTE = 60;
 
+/** Per connection. An app renews once an hour; one on two screens, a few times more. */
+export const REFRESHES_PER_MINUTE = 30;
+
 const LIMITS = {
   read: [CALLS_PER_MINUTE.read, MINUTE],
   write: [CALLS_PER_MINUTE.write, MINUTE],
@@ -47,6 +52,7 @@ const LIMITS = {
   day: [CALLS_PER_DAY, DAY],
   requests: [REQUESTS_PER_MINUTE, MINUTE],
   failures: [TOKEN_FAILURES_PER_MINUTE, MINUTE],
+  refreshes: [REFRESHES_PER_MINUTE, MINUTE],
   /** New client documents looked up for one person: they are connecting one app, perhaps two. */
   documents: [10, MINUTE],
   /** Rows that say "over the limit": the first says it, and a loop would write thousands. */

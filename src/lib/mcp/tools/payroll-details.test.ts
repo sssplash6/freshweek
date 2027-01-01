@@ -82,7 +82,7 @@ const HARMLESS = {
   PayrollHoursLine:
     "id submissionId sessionId sessionDate loggedAt minutes centsPerHour student program noShow extra disputed kind position",
   // Where somebody would first think to put "their" card: every column a person has.
-  User: "id name email emailVerified image createdAt requestedDepartmentId approvedAt approvedById workPhone telegramUsername birthday linkedin instagram avatar freshlogEmail",
+  User: "id name email emailVerified image createdAt requestedDepartmentId approvedAt approvedById workPhone telegramUsername birthday linkedin instagram avatar freshlogEmail aiAccess",
   PayrollHoursAdjustment:
     "id submissionId requestedById note expectedSalary status amount decisionNote decidedById decidedAt createdAt",
 };

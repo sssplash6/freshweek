@@ -5,6 +5,7 @@ import {
   preflight,
   readForm,
   refusal,
+  slowDown,
 } from "@/lib/mcp/oauth/form";
 import { redeemAuthCode, refreshTokens } from "@/lib/mcp/oauth/grants";
 import { notHere } from "@/lib/mcp/oauth/metadata";
@@ -28,7 +29,8 @@ export function OPTIONS() {
  *
  * A token that is no good is `invalid_grant` with a 400, whatever is wrong with
  * it and however many came before it. That exact answer is what makes an app ask
- * the person to connect again, so it is never "slow down" instead.
+ * the person to connect again, so it is never "slow down" instead. That is said
+ * only of a token that is good, by an app that renews it over and over.
  */
 export async function POST(request: Request) {
   if (!mcpEnabled()) return notHere();
@@ -92,6 +94,7 @@ export async function POST(request: Request) {
   }
 
   if ("error" in result) {
+    if (result.error === "slow_down") return slowDown();
     return refusal(
       result.error,
       result.error === "invalid_target"

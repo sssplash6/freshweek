@@ -15,6 +15,7 @@ import { currentSubmissionCycle } from "@/lib/lateness";
 import {
   adminAssignedTasks,
   adminTeam,
+  aiAccessTeam,
   lastCycleWeek,
   outstandingFines,
   performanceHistory,
@@ -41,7 +42,9 @@ import { formatMoney, PENALTY_LABEL } from "@/lib/penalties";
 import { resolveAvatar } from "@/lib/avatar";
 import { departmentLine, isExpectedLead } from "@/lib/team";
 import { monthLabel } from "@/lib/months";
+import { mcpEnabled } from "@/lib/mcp/config";
 import { AdminTabs, type AdminTab } from "./_components/AdminTabs";
+import { AiAccessPanel } from "./_components/AiAccessPanel";
 import { AssignedTasksPanel } from "./_components/AssignedTasksPanel";
 import { CollapsibleSection } from "./_components/CollapsibleSection";
 import { AdminUserList, type AdminUser } from "./_components/AdminUserList";
@@ -81,7 +84,9 @@ export default async function AdminPage({
         ? "month"
         : tabParam === "perf"
           ? "perf"
-          : "current";
+          : tabParam === "ai" && mcpEnabled()
+            ? "ai"
+            : "current";
 
   const now = new Date();
   const cycle = currentSubmissionCycle(now);
@@ -98,6 +103,7 @@ export default async function AdminPage({
     finesTotal,
     pendingUsers,
     perfUsers,
+    aiPeople,
   ] = await Promise.all([
     adminTeam(),
     recentFeedback(),
@@ -112,6 +118,7 @@ export default async function AdminPage({
     pendingSignups(),
     // Heavy, so only loaded when that tab is actually open.
     tab === "perf" ? performanceHistory() : null,
+    tab === "ai" ? aiAccessTeam() : null,
   ]);
 
   const perf = perfUsers ? buildPerformance(perfUsers, now) : null;
@@ -331,7 +338,9 @@ export default async function AdminPage({
         ? `${monthRange} · monthly goals across everyone.`
         : tab === "perf"
           ? "Per-person performance by department — goals, meetings, reliability, money."
-          : `${weekRange} · this week's submitted goals and progress across everyone.`;
+          : tab === "ai"
+            ? "Who may use FreshWeek from their own Claude or ChatGPT."
+            : `${weekRange} · this week's submitted goals and progress across everyone.`;
 
   return (
     <div className="page-wrap">
@@ -379,7 +388,7 @@ export default async function AdminPage({
         </div>
       </header>
 
-      <AdminTabs tab={tab} />
+      <AdminTabs tab={tab} ai={mcpEnabled()} />
 
       {pendingRows.length > 0 && (
         <div className="mt-4">
@@ -585,6 +594,8 @@ export default async function AdminPage({
       {tab === "perf" && perf && (
         <PerformancePanel report={perf} />
       )}
+
+      {aiPeople && <AiAccessPanel people={aiPeople} />}
 
       {tab === "month" && (
         <>

@@ -49,7 +49,7 @@ async function navUser(user: {
     prisma.user
       .findUnique({
         where: { id: user.id },
-        select: { name: true, avatar: true, memberships: { select: { role: true } } },
+        select: { name: true, avatar: true, aiAccess: true, memberships: { select: { role: true } } },
       })
       .catch(() => null),
     isMarketingUser(user).catch(() => false),
@@ -58,7 +58,7 @@ async function navUser(user: {
     name: me?.name ?? user.name ?? null,
     email: user.email ?? null,
     avatar: me?.avatar ?? null,
-    canConnect: mcpEnabled(),
+    canConnect: mcpEnabled() && me?.aiAccess === true,
     isAdmin: isAdmin(user.email),
     isLead: isLead(me?.memberships ?? []),
     showDailyReports: isDailyReporter(user.email) || isDailyReportRecipient(user.email),
