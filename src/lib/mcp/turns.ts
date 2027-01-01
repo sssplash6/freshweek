@@ -1,5 +1,7 @@
 // Server-only.
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { refused, type ToolResult } from "@/lib/mcp/define";
 import { safeError } from "@/lib/mcp/log";
 import { prisma } from "@/lib/prisma";
@@ -62,6 +64,16 @@ export async function inTurn<T>(
   return held(turnKey(userId), userId, work, { late, keep: changed, ...times });
 }
 
+export const ENDED =
+  "This app was disconnected from FreshWeek before the change was made, so nothing was changed. To go on, the person connects it again.";
+
+/**
+ * Whether the connection a change came through still stands. run.ts asks it when
+ * the change's turn comes and leaves it here, for a tool that then waits once more
+ * (`alone`) to ask again: that wait is as long as the first one.
+ */
+export const stillThere = new AsyncLocalStorage<() => Promise<boolean>>();
+
 export const SOMEBODY_ELSE =
   "Somebody else is changing the same thing at this moment, so nothing was done. Look it up again, then decide.";
 
@@ -76,7 +88,11 @@ export async function alone(
   work: () => Promise<ToolResult>,
   times: Options = {},
 ): Promise<ToolResult> {
-  return held(`alone:${what}`, userId, work, {
+  const asked = async () => {
+    const there = stillThere.getStore();
+    return there && !(await there()) ? refused(ENDED) : work();
+  };
+  return held(`alone:${what}`, userId, asked, {
     late: () => refused(SOMEBODY_ELSE),
     keep: () => false,
     ...times,

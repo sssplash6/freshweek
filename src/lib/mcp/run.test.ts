@@ -41,7 +41,8 @@ import {
   STILL_BUSY,
   WRITE_FAILED,
 } from "@/lib/mcp/run";
-import { alone, inTurn, SOMEBODY_ELSE } from "@/lib/mcp/turns";
+import { endAiAccess, endGrant } from "@/lib/mcp/oauth/grants";
+import { alone, ENDED, inTurn, SOMEBODY_ELSE } from "@/lib/mcp/turns";
 import { prisma } from "@/lib/prisma";
 import { aPerson, anEmail, callTool, contextOf, wordsOf } from "@/test/mcp";
 
@@ -876,6 +877,65 @@ describe("one person's changes, sent all at once", () => {
     );
   });
 
+  it("are not made once the app was disconnected or the person turned off, however long ago they were sent", async () => {
+    for (const end of [
+      (userId: string, grantId: string) => endGrant(userId, grantId),
+      (userId: string) => prisma.$transaction(endAiAccess(userId)),
+      // The switch alone, with the connection left standing.
+      (id: string) =>
+        prisma.user.update({ where: { id }, data: { aiAccess: false } }),
+      (id: string) => prisma.user.delete({ where: { id } }),
+    ]) {
+      const m = await aPerson();
+      const ctx = await contextOf(m);
+      let finish: (() => void) | undefined;
+      const made = vi.fn();
+      const step = tool(async (_ctx, { note }) => {
+        made(note);
+        if (note === "1")
+          await new Promise<void>((resolve) => (finish = resolve));
+        return done("Done.");
+      });
+      const first = runTool(step, ctx, { note: "1" });
+      await vi.waitUntil(() => finish, { interval: 1 });
+      const queued = ["2", "3"].map((note) => runTool(step, ctx, { note }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await end(m.id, ctx.grantId);
+      finish?.();
+      // The one that was past its checks finishes, and says so.
+      expect(wordsOf(await first)).toBe("Done.");
+      for (const answer of await Promise.all(queued)) {
+        expect(answer.isError).toBe(true);
+        // Nothing was changed, so it must not say that something may have been.
+        expect(answer.structuredContent).toBeUndefined();
+      }
+      expect(made.mock.calls).toEqual([["1"]]);
+    }
+  });
+
+  it("go by who the person is when their turn comes, not when they asked", async () => {
+    const m = await aPerson();
+    vi.stubEnv("ADMIN_EMAILS", m.email!);
+    const ctx = await contextOf(m);
+    const step = tool(
+      async () => {
+        await prisma.user.update({
+          where: { id: m.id },
+          data: { email: anEmail() },
+        });
+        return done("Moved.");
+      },
+      { available: ({ facts }) => facts.isAdmin },
+    );
+    const first = runTool(step, ctx, { note: "1" });
+    const second = runTool(step, ctx, { note: "2" });
+    expect([await first, await second].map(wordsOf)).toEqual([
+      "Moved.",
+      NOT_YOURS,
+    ]);
+    vi.unstubAllEnvs();
+  });
+
   it("keep nobody else waiting, and no looking up", async () => {
     const [m, other] = [await aPerson(), await aPerson()];
     let finish: (() => void) | undefined;
@@ -938,6 +998,37 @@ describe("two people changing the same thing at once", () => {
     await Promise.all([add(a.id), add(b.id), add(a.id)]);
     expect(count).toBe(3);
     expect(await prisma.mcpAnswer.count()).toBe(0);
+  });
+
+  it("are not made when the app was disconnected in that wait", async () => {
+    const [a, b] = [await aPerson(), await aPerson()];
+    let finish: (() => void) | undefined;
+    const first = alone(
+      a.id,
+      "x",
+      () => new Promise((resolve) => (finish = () => resolve(done("Done.")))),
+    );
+    await vi.waitUntil(() => finish, { interval: 1 });
+    const made = vi.fn();
+    let waiting = false;
+    const ctx = await contextOf(b);
+    const second = runTool(
+      tool(async ({ user }) => {
+        waiting = true;
+        return alone(user.id, "x", async () => {
+          made();
+          return done("Done.");
+        });
+      }),
+      ctx,
+      {},
+    );
+    await vi.waitUntil(() => waiting, { interval: 1 });
+    await endGrant(b.id, ctx.grantId);
+    finish?.();
+    await first;
+    expect(wordsOf(await second)).toBe(ENDED);
+    expect(made).not.toHaveBeenCalled();
   });
 
   it("are told when the other takes too long", async () => {

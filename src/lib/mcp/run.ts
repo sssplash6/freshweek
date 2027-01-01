@@ -19,8 +19,9 @@ import {
 } from "@/lib/mcp/define";
 import { CALLS_PER_DAY, take } from "@/lib/mcp/limits";
 import { safeError } from "@/lib/mcp/log";
+import { personStillBehind } from "@/lib/mcp/oauth/grants";
 import { once, repeatKey } from "@/lib/mcp/repeat";
-import { inTurn } from "@/lib/mcp/turns";
+import { ENDED, inTurn, stillThere } from "@/lib/mcp/turns";
 
 /**
  * The one way a tool runs, whichever address and whichever protocol the call
@@ -29,7 +30,8 @@ import { inTurn } from "@/lib/mcp/turns";
  *   1. they are not calling faster than a person's assistant would;
  *   2. the connection may do this kind of thing, and the tool is this person's;
  *   3. the arguments are what the tool takes, and a change brings no card number;
- *   4. one person's changes are made one after another (turns.ts), and one
+ *   4. one person's changes are made one after another (turns.ts), none once the
+ *      app was disconnected or the person turned off while it waited, and one
  *      already made is not made twice (repeat.ts);
  *   5. it runs AS the person: `auth()` answers with them, so the gates
  *      and the notices are the website's own;
@@ -104,9 +106,17 @@ async function answer(
   try {
     return await inTurn(
       ctx.user.id,
-      // What was looked up about them before is a turn old: an earlier change
-      // may have been the one that gave the thing away.
-      () => attempt(tool, contextFor(ctx), given, sentAt),
+      // What was looked up before is a turn old. An earlier change may have been
+      // the one that gave the thing away, or the person saw it going wrong and
+      // pressed Disconnect, which says that it loses access at once.
+      async () => {
+        const user = await personStillBehind(ctx.grantId);
+        if (user?.id !== ctx.user.id) return no(ENDED);
+        return stillThere.run(
+          async () => (await personStillBehind(ctx.grantId)) !== null,
+          () => attempt(tool, contextFor({ ...ctx, user }), given, sentAt),
+        );
+      },
       {
         late: () => no(STILL_BUSY),
         // One that broke off may have changed something too.
@@ -184,7 +194,7 @@ async function attempt(
 }
 
 export const LOOK_ONLY =
-  'This connection can only look things up. To make changes, the person connects again and leaves "Make changes for me" ticked.';
+  'This connection can only look things up. To make changes, the person connects again and ticks "Make changes for me".';
 export const NOT_YOURS = "Your account doesn't have this on FreshWeek.";
 export const READ_FAILED =
   "Something went wrong, and nothing was read. Try again.";
@@ -192,7 +202,7 @@ export const WRITE_FAILED =
   "Something went wrong. Nothing was changed, or it may have been: check before trying again.";
 
 export const NO_CARDS =
-  "Leave out card and account numbers: payout details are only given on the website.";
+  "Leave out card numbers, bank accounts and SWIFT codes: payout details are only given on the website.";
 export const NOT_STARTED =
   "Something went wrong before this was begun, so nothing was changed. Try again.";
 export const STILL_BUSY =
