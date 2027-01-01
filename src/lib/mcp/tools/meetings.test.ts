@@ -845,9 +845,14 @@ describe("send_meeting_notes", () => {
       callTool(m, "send_meeting_notes", { meeting_id: meeting.id });
     outside.mailWorks = false;
     // Not a plain refusal: some have arrived, and a second try reaches those again.
-    expect(wordsOf(await send())).toContain(
+    const partly = await send();
+    expect(wordsOf(partly)).toContain(
       "Sending again mails everybody on the list again",
     );
+    expect(partly).toMatchObject({
+      isError: true,
+      structuredContent: { outcome: "unknown" },
+    });
     expect((await rowOf(meeting.id)).sentAt).toBeNull();
     outside.mailWorks = true;
     expect(wordsOf(await send())).toContain("with the PDF attached");

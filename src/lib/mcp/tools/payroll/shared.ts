@@ -11,6 +11,7 @@ import { NOT_FOUND, refused, siteUrl } from "@/lib/mcp/define";
 import { canReadPayrollWhileClosed } from "@/lib/payroll";
 import { anyPartPaid, partAmount } from "@/lib/payrollParts";
 import {
+  formatCents,
   isPayrollOpenFor,
   MAX_PAYROLL_AMOUNT,
   MAX_PAYROLL_EXPENSES,
@@ -143,9 +144,20 @@ type Line<C> = {
   change?: C;
 };
 
+const sameLabel = (a: string, b: string): boolean => {
+  const plain = (label: string) =>
+    label.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  return plain(a) === plain(b);
+};
+
 /**
  * The lines of a request with the changes on top. The actions take the whole
  * list and delete what is not in it, so the lines nobody spoke about go along.
+ *
+ * A new line that is there already, to the letter and the cent, is refused. An app
+ * that heard nothing back sends the whole change again, and once the repeat guard
+ * has forgotten the first one (repeat.ts) the same taxi would be paid twice. Two
+ * alike in one call are two, since nobody sends half a call again.
  */
 export function withChanges<C extends ExpenseChange>(
   current: readonly { id: string; label: string; amountCents: number }[],
@@ -183,6 +195,17 @@ export function withChanges<C extends ExpenseChange>(
         change,
       });
   }
+  const twin = added.find((one) =>
+    [...lines.values()].some(
+      (line) =>
+        line.amountCents === one.amountCents &&
+        sameLabel(line.label, one.label),
+    ),
+  );
+  if (twin)
+    return {
+      error: `There is already a line “${twin.label}” for ${formatCents(twin.amountCents)}, so nothing was changed. If this is the same one, it is done. If the person means a second one, give it a label that tells them apart.`,
+    };
   const all = [...lines.values(), ...added];
   if (all.length > MAX_PAYROLL_EXPENSES)
     return { error: `At most ${MAX_PAYROLL_EXPENSES} expense lines.` };

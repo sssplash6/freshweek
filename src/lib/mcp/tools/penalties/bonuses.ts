@@ -10,9 +10,17 @@ import {
   NOT_FOUND,
   refused,
   type AnyTool,
+  type ToolResult,
 } from "@/lib/mcp/define";
 import { nameOf, offeredFor, pick } from "@/lib/mcp/tools/people/who";
-import { dayOf, landsIn, staysOn, usd } from "@/lib/mcp/tools/penalties/money";
+import {
+  dayOf,
+  landsIn,
+  moneyOf,
+  staysOn,
+  usd,
+} from "@/lib/mcp/tools/penalties/money";
+import { alone } from "@/lib/mcp/turns";
 import { MAX_PENALTY } from "@/lib/penalties";
 import { prisma } from "@/lib/prisma";
 
@@ -37,11 +45,33 @@ async function bonusFor(ctx: ToolContext, bonus_id: string) {
   return prisma.bonus.findFirst({
     where: { id: bonus_id, user: offered },
     select: {
+      userId: true,
       amount: true,
       note: true,
       createdAt: true,
       user: { select: { name: true, email: true } },
     },
+  });
+}
+
+/**
+ * `change` with nobody paying the person at the same moment. The action looks
+ * whether the bonus was paid out and then writes, so a payment in between would
+ * leave another amount in the ledger than the one that was paid. The bonus is read
+ * once more when the turn comes.
+ */
+async function withBonus(
+  ctx: ToolContext,
+  bonus_id: string,
+  change: (
+    bonus: NonNullable<Awaited<ReturnType<typeof bonusFor>>>,
+  ) => Promise<ToolResult>,
+): Promise<ToolResult> {
+  const found = await bonusFor(ctx, bonus_id);
+  if (!found) return refused(NOT_FOUND, "bonus_id");
+  return alone(ctx.user.id, moneyOf(found.userId), async () => {
+    const bonus = await bonusFor(ctx, bonus_id);
+    return bonus ? change(bonus) : refused(NOT_FOUND, "bonus_id");
   });
 }
 
@@ -107,28 +137,27 @@ const changeBonus = defineTool({
     })
     .strict(),
   available,
-  run: async (ctx, { bonus_id, ...given }) => {
-    const bonus = await bonusFor(ctx, bonus_id);
-    if (!bonus) return refused(NOT_FOUND, "bonus_id");
-    const amount_usd = given.amount_usd ?? bonus.amount;
-    const words =
-      (given.note === undefined ? bonus.note : given.note?.trim()) || null;
-    if (amount_usd === bonus.amount && words === bonus.note)
-      return refused("That's how the bonus already is, so nothing was sent.");
-    return fromThrowing(() => editBonus(bonus_id, amount_usd, words ?? ""), {
-      refusals: [
-        GONE,
-        "Not authorized",
-        PAID_OUT,
-        "Enter a valid bonus amount.",
-      ],
-      worked: () =>
-        done(
-          `${nameOf(bonus.user)}'s bonus of ${dayOf(bonus.createdAt)} is ${amount_usd === bonus.amount ? `still ${usd(amount_usd)}` : `${usd(amount_usd)} now, not ${usd(bonus.amount)}`}, ${words ? `with the note “${words}”` : "without a note"}. They were notified.${amount_usd === bonus.amount ? "" : ` ${staysOn()}`}`,
-          { bonus_id, amount_usd, note: words },
-        ),
-    });
-  },
+  run: (ctx, { bonus_id, ...given }) =>
+    withBonus(ctx, bonus_id, async (bonus) => {
+      const amount_usd = given.amount_usd ?? bonus.amount;
+      const words =
+        (given.note === undefined ? bonus.note : given.note?.trim()) || null;
+      if (amount_usd === bonus.amount && words === bonus.note)
+        return refused("That's how the bonus already is, so nothing was sent.");
+      return fromThrowing(() => editBonus(bonus_id, amount_usd, words ?? ""), {
+        refusals: [
+          GONE,
+          "Not authorized",
+          PAID_OUT,
+          "Enter a valid bonus amount.",
+        ],
+        worked: () =>
+          done(
+            `${nameOf(bonus.user)}'s bonus of ${dayOf(bonus.createdAt)} is ${amount_usd === bonus.amount ? `still ${usd(amount_usd)}` : `${usd(amount_usd)} now, not ${usd(bonus.amount)}`}, ${words ? `with the note “${words}”` : "without a note"}. They were notified.${amount_usd === bonus.amount ? "" : ` ${staysOn()}`}`,
+            { bonus_id, amount_usd, note: words },
+          ),
+      });
+    }),
 });
 
 const removeBonus = defineTool({
@@ -140,14 +169,13 @@ const removeBonus = defineTool({
   kind: "destructive",
   input: z.object({ bonus_id: bonusId }).strict(),
   available,
-  run: async (ctx, { bonus_id }) => {
-    const bonus = await bonusFor(ctx, bonus_id);
-    if (!bonus) return refused(NOT_FOUND, "bonus_id");
-    return fromThrowing(() => deleteBonus(bonus_id), {
-      refusals: ["Not authorized", PAID_OUT],
-      worked: `Removed ${nameOf(bonus.user)}'s ${usd(bonus.amount)} bonus of ${dayOf(bonus.createdAt)}${bonus.note ? ` (${bonus.note})` : ""}. They were notified.`,
-    });
-  },
+  run: (ctx, { bonus_id }) =>
+    withBonus(ctx, bonus_id, async (bonus) => {
+      return fromThrowing(() => deleteBonus(bonus_id), {
+        refusals: ["Not authorized", PAID_OUT],
+        worked: `Removed ${nameOf(bonus.user)}'s ${usd(bonus.amount)} bonus of ${dayOf(bonus.createdAt)}${bonus.note ? ` (${bonus.note})` : ""}. They were notified.`,
+      });
+    }),
 });
 
 export const bonusTools: AnyTool[] = [giveBonus, changeBonus, removeBonus];

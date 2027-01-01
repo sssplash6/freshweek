@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NOT_FOUND } from "@/lib/mcp/define";
+import { done, NOT_FOUND } from "@/lib/mcp/define";
 import { forgetHits } from "@/lib/mcp/limits";
 import { anAdmin, aTeam, noticesOf } from "@/lib/mcp/tools/people/fixtures";
+import { moneyOf } from "@/lib/mcp/tools/penalties/money";
+import { alone } from "@/lib/mcp/turns";
 import { prisma } from "@/lib/prisma";
 import { aPerson, callTool, wordsOf } from "@/test/mcp";
 import type { Prisma } from "@/generated/prisma/client";
@@ -226,6 +228,37 @@ describe("a bonus", () => {
     const removed = await callTool(lead, "delete_bonus", { bonus_id });
     expect(wordsOf(removed)).toContain("Member's $200 USD bonus");
     expect(await now()).toBeNull();
+  });
+
+  it("waits for a payment in progress, and is not changed after it", async () => {
+    const { lead, member } = await aTeam();
+    for (const [tool, change] of [
+      ["edit_bonus", { amount_usd: 90 }],
+      ["delete_bonus", {}],
+    ] as const) {
+      const { id: bonus_id } = await given(member.id, 60);
+      const request = await prisma.payrollSubmission.findFirst();
+      const { id: payrollSubmissionId } =
+        request ?? (await aPayRequest(member.id));
+      let pay: (() => void) | undefined;
+      const payment = alone(lead.id, moneyOf(member.id), async () => {
+        await new Promise<void>((resolve) => (pay = resolve));
+        await prisma.bonus.update({
+          where: { id: bonus_id },
+          data: { payrollSubmissionId },
+        });
+        return done("Paid.");
+      });
+      await vi.waitUntil(() => pay, { interval: 1 });
+      const changed = callTool(lead, tool, { bonus_id, ...change });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      pay?.();
+      await payment;
+      expect(wordsOf(await changed)).toContain("already paid out");
+      expect(
+        await prisma.bonus.findUnique({ where: { id: bonus_id } }),
+      ).toMatchObject({ amount: 60 });
+    }
   });
 
   it("can't be touched once payroll has paid it", async () => {

@@ -224,6 +224,14 @@ describe("submit_pay_request", () => {
     expect(wordsOf(again)).toContain(first.id);
     expect((await mine(member)).baseSalary).toBe(1000);
 
+    // The same expenses sent along once more, as an app rewriting it may do.
+    const twice = await callTool(member, "submit_pay_request", {
+      replace_request_id: first.id,
+      expenses: [{ label: "Taxi", amount_usd: 10 }],
+    });
+    expect(wordsOf(twice)).toMatch(/^expenses: There is already a line/);
+    expect((await mine(member)).expensesTotalCents).toBe(3050);
+
     const [taxi, books] = first.expenses;
     const edited = await callTool(member, "submit_pay_request", {
       replace_request_id: first.id,

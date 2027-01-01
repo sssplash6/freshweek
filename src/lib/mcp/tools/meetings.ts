@@ -23,6 +23,7 @@ import {
   pageOf,
   paging,
   refused,
+  unsure,
   siteUrl,
   type AnyTool,
   type ToolResult,
@@ -681,10 +682,11 @@ const sendNotes = defineTool({
     const members = people.filter((p) => p.email).map((p) => p.name ?? p.email);
     const recipients = [...members, ...guests];
     const sent = await sendMeetingNotes(meeting_id);
-    // Some did go out, and which ones is not known. In the action's own words
-    // an app would call this nothing and send it to everybody once more.
+    // Some did go out, and which ones is not known. Without the mark, or in the
+    // action's own words, an app would call this nothing and send it to everybody
+    // once more.
     if (!sent.ok && sent.error === SOME_FAILED)
-      return refused(
+      return unsure(
         "Some of the emails didn't go out, and it isn't known which. The others have arrived. Sending again mails everybody on the list again, guests included, so ask the person first.",
       );
     const count = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;

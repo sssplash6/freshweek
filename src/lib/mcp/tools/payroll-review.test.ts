@@ -630,6 +630,51 @@ describe("finance's own tools", () => {
     expect((await requestOf(c.member)).bonusesTotal).toBe(120);
   });
 
+  it("adds no expense twice when the same correction comes again later", async () => {
+    const c = await company();
+    const id = await filed(c.member, {
+      expenses: [{ label: "Books", amount_usd: 20 }],
+    });
+    const add = (label: string, amount_usd: number, more: object = {}) =>
+      callTool(c.finance, "edit_pay_request_figures", {
+        request_id: id,
+        reason: "A taxi was left out",
+        expenses: [{ label, amount_usd }],
+        ...more,
+      });
+    expect((await add("Taxi", 50)).isError).toBeFalsy();
+    // Once the repeat guard has forgotten the first, and in a model's own spelling.
+    await prisma.mcpAnswer.deleteMany();
+    for (const again of [
+      await add("Taxi", 50),
+      await add(" taxi", 50, { salary_usd: 1 }),
+    ]) {
+      expect(again.isError).toBe(true);
+      expect(wordsOf(again)).toMatch(/^expenses: There is already a line/);
+      expect(again.structuredContent).toBeUndefined();
+    }
+    expect(await requestOf(c.member)).toMatchObject({
+      baseSalary: 1000,
+      expensesTotalCents: 7000,
+    });
+    // A second taxi is another line by its words or its price.
+    expect((await add("Taxi back", 50)).isError).toBeFalsy();
+    expect((await add("Taxi", 12.5)).isError).toBeFalsy();
+    // And one taken out may come back in the same change.
+    const [books] = (await requestOf(c.member)).expenses;
+    const swapped = await callTool(c.finance, "edit_pay_request_figures", {
+      request_id: id,
+      reason: "Entered anew",
+      salary_usd: 1100,
+      expenses: [
+        { expense_id: books.id, remove: true },
+        { label: "Books", amount_usd: 20 },
+      ],
+    });
+    expect(swapped.isError, wordsOf(swapped)).toBeFalsy();
+    expect((await requestOf(c.member)).expenses).toHaveLength(4);
+  });
+
   it("corrects one department's salary of a split request", async () => {
     const c = await company();
     const id = await inTwo(c);
