@@ -15,9 +15,19 @@ const TICK_MS = 200;
 // ponytail: fixed silence threshold; make it adaptive if loud rooms never pause.
 const QUIET_RMS = 0.015;
 const QUIET_TICKS = 3; // 600 ms of quiet
+// Below this it isn't a quiet room but a microphone that gives nothing (muted,
+// unplugged, or taken by a call in another tab). Said after a minute of it, or
+// after ten seconds of plain zeros, which no working microphone sends.
+const NO_SOUND_RMS = 0.002;
+const NO_SOUND_MS = 60_000;
+const DEAD_MS = 10_000;
+const NO_SOUND_TICKS = 20; // a throttled tab ticks rarely: don't judge on one sample
+// How long after an upload to ask the server whether it found words in it.
+const WORDS_CHECK_MS = 45_000;
 
 type Phase = "idle" | "starting" | "recording" | "paused" | "ending";
-type Piece = { seq: number; blob: Blob; ms: number };
+// `peak` is the loudest the meter read, null when it never ran.
+type Piece = { seq: number; blob: Blob; ms: number; peak: number | null };
 
 function pickMime(): string {
   if (typeof MediaRecorder === "undefined") return "";
@@ -27,6 +37,11 @@ function pickMime(): string {
     ) ?? ""
   );
 }
+
+const minutes = (ms: number) => {
+  const n = Math.max(1, Math.round(ms / 60_000));
+  return n === 1 ? "minute" : `${n} minutes`;
+};
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -58,6 +73,9 @@ export function Recorder({
   const [level, setLevel] = useState(0);
   const [uploadedMs, setUploadedMs] = useState(0); // this session
   const [waiting, setWaiting] = useState(0); // pieces not yet on the server
+  const [silentMs, setSilentMs] = useState(0); // no sound from the microphone, 0 while all is well
+  const [micName, setMicName] = useState("");
+  const [noWordsMs, setNoWordsMs] = useState(0); // latest stretch the server found no words in
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,6 +91,13 @@ export function Recorder({
     totalMs: 0,
     lastTick: 0,
     quiet: 0,
+    silentMs: 0,
+    silentTicks: 0,
+    deadMs: 0,
+    warned: false, // the no-sound warning has been shown
+    peak: null as number | null, // of the current piece
+    wordsFrom: nextSeq, // parts from before the microphone was (re)started don't count
+    wordsTimer: 0 as unknown as ReturnType<typeof setTimeout>,
     ticker: 0 as unknown as ReturnType<typeof setInterval>,
     queue: [] as Piece[],
     pumping: false,
@@ -98,7 +123,7 @@ export function Recorder({
       let status = 0;
       try {
         const res = await fetch(
-          `/api/meeting-notes/${meetingId}/pieces?seq=${piece.seq}&ms=${Math.round(piece.ms)}`,
+          `/api/meeting-notes/${meetingId}/pieces?seq=${piece.seq}&ms=${Math.round(piece.ms)}${piece.peak == null ? "" : `&peak=${piece.peak.toFixed(4)}`}`,
           {
             method: "POST",
             body: piece.blob,
@@ -114,6 +139,8 @@ export function Recorder({
         setWaiting(s.queue.length);
         setUploadedMs((v) => v + piece.ms);
         setNotice(null);
+        clearTimeout(s.wordsTimer);
+        s.wordsTimer = setTimeout(() => void checkWords(), WORDS_CHECK_MS);
         delay = 2000;
         continue;
       }
@@ -133,6 +160,16 @@ export function Recorder({
       delay = Math.min(delay * 2, 30_000);
     }
     s.pumping = false;
+  }
+
+  /** Ask how much of the latest audio came back without words. */
+  async function checkWords() {
+    try {
+      const res = await fetch(`/api/meeting-notes/${meetingId}/pieces?from=${r.current.wordsFrom}`);
+      if (res.ok) setNoWordsMs((await res.json()).noWordsMs ?? 0);
+    } catch {
+      // Offline: the next upload asks again.
+    }
   }
 
   /** Start a recorder for a new piece; its chunks collect in s.chunks. */
@@ -157,17 +194,22 @@ export function Recorder({
     s.rec = rec;
     s.chunks = chunks;
     s.pieceMs = 0;
+    s.peak = null;
     s.quiet = 0;
   }
 
   /** Stop a piece's recorder and queue its file once the last chunk is in. */
-  function finishPiece(rec: MediaRecorder, chunks: Blob[], seq: number, ms: number) {
+  function finishPiece(
+    rec: MediaRecorder,
+    chunks: Blob[],
+    { seq, ms, peak }: Omit<Piece, "blob">,
+  ) {
     const s = r.current;
     s.stopping++;
     rec.onstop = () => {
       s.stopping--;
       if (chunks.length === 0) return;
-      s.queue.push({ seq, ms, blob: new Blob(chunks, { type: rec.mimeType || s.mime }) });
+      s.queue.push({ seq, ms, peak, blob: new Blob(chunks, { type: rec.mimeType || s.mime }) });
       setWaiting(s.queue.length);
       void pump();
     };
@@ -179,7 +221,7 @@ export function Recorder({
     const s = r.current;
     const rec = s.rec;
     if (!rec || rec.state === "inactive") return;
-    finishPiece(rec, s.chunks, s.seq++, s.pieceMs);
+    finishPiece(rec, s.chunks, { seq: s.seq++, ms: s.pieceMs, peak: s.peak });
     s.rec = null;
   }
 
@@ -189,10 +231,9 @@ export function Recorder({
     const old = s.rec;
     if (!old || old.state === "inactive") return;
     const oldChunks = s.chunks;
-    const seq = s.seq++;
-    const ms = s.pieceMs;
+    const closed = { seq: s.seq++, ms: s.pieceMs, peak: s.peak };
     openPiece();
-    finishPiece(old, oldChunks, seq, ms);
+    finishPiece(old, oldChunks, closed);
   }
 
   // --- the clock -----------------------------------------------------------
@@ -217,6 +258,28 @@ export function Recorder({
     setLevel(Math.min(1, rms * 8));
     s.quiet = rms < QUIET_RMS ? s.quiet + 1 : 0;
 
+    // A sleeping meter reads zero too, so it only counts while it runs.
+    const metering = s.ctx?.state === "running" && s.analyser != null;
+    const muted = s.stream?.getAudioTracks()[0]?.muted ?? false;
+    const silent = muted || (metering && rms < NO_SOUND_RMS);
+    if (metering) s.peak = Math.max(s.peak ?? 0, rms);
+    s.silentMs = silent ? s.silentMs + delta : 0;
+    s.silentTicks = silent ? s.silentTicks + 1 : 0;
+    s.deadMs = muted || (metering && rms === 0) ? s.deadMs + delta : 0;
+    const said = s.silentMs >= NO_SOUND_MS || s.deadMs >= DEAD_MS;
+    if (said && s.silentTicks >= NO_SOUND_TICKS) {
+      s.warned = true;
+      setSilentMs(s.silentMs);
+    } else {
+      setSilentMs(0);
+      if (s.warned && !silent) {
+        // Sound is back: what was silent before is no longer worth a warning.
+        s.warned = false;
+        s.wordsFrom = s.seq + 1;
+        setNoWordsMs(0);
+      }
+    }
+
     if (
       s.pieceMs >= PIECE_MAX_MS ||
       (s.pieceMs >= PIECE_MIN_MS && s.quiet >= QUIET_TICKS)
@@ -239,6 +302,8 @@ export function Recorder({
     const s = r.current;
     setError(null);
     setNotice(null);
+    setNoWordsMs(0);
+    s.wordsFrom = s.seq;
     s.mime = pickMime();
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setError("This browser can't record audio. Try Chrome or Safari.");
@@ -254,6 +319,7 @@ export function Recorder({
       setError("The microphone is blocked. Allow it for this site in the browser's settings, then try again.");
       return;
     }
+    setMicName(s.stream.getAudioTracks()[0]?.label ?? "");
     s.stream.getAudioTracks()[0]?.addEventListener("ended", () => {
       if (s.phase === "recording" || s.phase === "paused") {
         closePiece();
@@ -296,8 +362,20 @@ export function Recorder({
     go("recording");
   }
 
+  /** Let go of the microphone and ask for it again, in the same meeting. */
+  function restartMic() {
+    closePiece();
+    teardown();
+    void start();
+  }
+
   function teardown() {
     const s = r.current;
+    s.silentMs = 0;
+    s.silentTicks = 0;
+    s.deadMs = 0;
+    s.warned = false;
+    setSilentMs(0);
     clearInterval(s.ticker);
     s.stream?.getTracks().forEach((t) => t.stop());
     s.stream = null;
@@ -345,9 +423,34 @@ export function Recorder({
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("beforeunload", onLeave);
       clearInterval(s.ticker);
+      clearTimeout(s.wordsTimer);
       s.stream?.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  const warning =
+    phase !== "recording"
+      ? null
+      : silentMs > 0
+        ? silentMs < NO_SOUND_MS
+          ? "No sound from the microphone."
+          : `No sound for the last ${minutes(silentMs)}.`
+        : noWordsMs > 0
+          ? `No words heard in the last ${minutes(noWordsMs)} of the recording.`
+          : null;
+  const warned = warning != null;
+  const noSound = silentMs > 0;
+  const mic = micName && ` (${micName})`;
+
+  // The recorder usually sits in a background tab: say it in the tab's name too.
+  useEffect(() => {
+    if (!warned) return;
+    const was = document.title;
+    document.title = noSound ? "No sound! Check the microphone" : "No words heard! Check the microphone";
+    return () => {
+      document.title = was;
+    };
+  }, [warned, noSound]);
 
   // --- view ----------------------------------------------------------------
 
@@ -420,12 +523,35 @@ export function Recorder({
             </div>
           )}
 
+          {warning && (
+            <div
+              role="alert"
+              className="mx-auto mt-4 max-w-md rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent-ink"
+            >
+              <p className="font-semibold">{warning}</p>
+              <p className="mt-1">
+                {noSound
+                  ? `Check that the microphone${mic} is on and that no call in another tab or app is using it. Earlier parts stay saved.`
+                  : `There is sound, but no words could be made out. Move closer to the microphone${mic}, or pick another one in the computer's settings and restart it here.`}
+              </p>
+              <button
+                type="button"
+                onClick={restartMic}
+                className="mt-2 font-semibold underline underline-offset-2"
+              >
+                Restart the microphone
+              </button>
+            </div>
+          )}
+
           <p className="mt-4 text-xs text-muted-fg">
             {waiting > 0
               ? `${waiting === 1 ? "1 part" : `${waiting} parts`} waiting to upload.`
               : unsentMs > 1000
                 ? `Saved up to ${clock(baseMs + uploadedMs)}. The rest uploads every few minutes.`
-                : "Everything so far is saved."}{" "}
+                : warned
+                  ? ""
+                  : "Everything so far is saved."}{" "}
             Keep this page open.
           </p>
         </>

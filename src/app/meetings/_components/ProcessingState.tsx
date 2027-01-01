@@ -14,12 +14,15 @@ export function ProcessingState({
   error,
   stale,
   canRetry,
+  noSpeech,
 }: {
   meetingId: string;
   failed: boolean;
   error: string | null;
   stale: boolean;
   canRetry: boolean;
+  /** It failed because no speech was found in the recording. */
+  noSpeech: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -49,7 +52,11 @@ export function ProcessingState({
       ) : (
         <>
           <p className="text-sm font-semibold text-ink">
-            {failed ? "The notes couldn't be written." : "This took too long and was interrupted."}
+            {noSpeech
+              ? "No notes: no speech was heard."
+              : failed
+                ? "The notes couldn't be written."
+                : "This took too long and was interrupted."}
           </p>
           {error && <p className="mx-auto mt-1 max-w-md text-xs text-muted-fg">{error}</p>}
           {canRetry && (
@@ -65,7 +72,7 @@ export function ProcessingState({
               }
               className="mt-4 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
             >
-              {pending ? "Retrying..." : "Retry"}
+              {pending ? "Retrying..." : noSpeech ? "Listen again" : "Retry"}
             </button>
           )}
           {retryError && <p className="mt-2 text-xs text-red-600">{retryError}</p>}

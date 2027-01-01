@@ -4,7 +4,7 @@ import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
 import { formatDateTimeTz, formatYmd, toYmd } from "@/lib/dates";
-import { WRITTEN_NOTES, formatDuration, readReport } from "@/lib/meetingNotes";
+import { WRITTEN_NOTES, formatDuration, isNoSpeech, readReport } from "@/lib/meetingNotes";
 import { UNREADABLE, isStale, meetingAccess, meetingPeople } from "@/lib/meetingNotesJobs";
 import { manageableUserIds } from "@/lib/manage";
 import { BackLink } from "@/app/_components/BackLink";
@@ -117,6 +117,13 @@ export default async function MeetingPage({
   const unreadable = m.pieces.filter(
     (p) => p.transcript == null && p.error?.startsWith(UNREADABLE),
   ).length;
+  // No speech found: trying again only makes sense while some audio is left.
+  const noSpeech = m.status === "FAILED" && isNoSpeech(m.error);
+  const audioLeft =
+    noSpeech &&
+    (await prisma.meetingNotePiece.count({
+      where: { meetingNoteId: id, audio: { not: null } },
+    })) > 0;
   const nextSeq = m.pieces.length > 0 ? m.pieces[m.pieces.length - 1].seq + 1 : 0;
 
   return (
@@ -159,7 +166,8 @@ export default async function MeetingPage({
           failed={m.status === "FAILED"}
           error={m.error}
           stale={stale}
-          canRetry={isOwner}
+          canRetry={isOwner && (!noSpeech || audioLeft)}
+          noSpeech={noSpeech}
         />
       )}
 

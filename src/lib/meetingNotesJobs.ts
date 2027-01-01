@@ -15,8 +15,11 @@ import {
   REPORT_SCHEMA,
   WRITTEN_NOTES,
   audioFormat,
+  barelyHeard,
+  formatDuration,
   matchOwner,
   notesPrompt,
+  nothingSaid,
   parseAiReport,
 } from "@/lib/meetingNotes";
 
@@ -30,12 +33,19 @@ const EMPTY_PIECE_BYTES = 1024;
  */
 export const UNREADABLE = "Unreadable audio:";
 
+const MIC_HINT = "The microphone was probably off, too far away, or used by another call.";
+
 /** How long PROCESSING may sit untouched before it counts as interrupted. */
 export const STALE_MS = 10 * 60 * 1000;
 
 /** A PROCESSING meeting nobody has touched for STALE_MS was cut short. */
 export function isStale(status: string, updatedAt: Date): boolean {
   return status === "PROCESSING" && Date.now() - updatedAt.getTime() > STALE_MS;
+}
+
+/** A recording that got no audio for an hour (a part arrives every few minutes). */
+export function isLeftOpen(status: string, updatedAt: Date): boolean {
+  return status === "RECORDING" && Date.now() - updatedAt.getTime() > 60 * 60 * 1000;
 }
 
 /**
@@ -102,8 +112,10 @@ async function attendeeInfo(meetingNoteId: string) {
 
 /**
  * Transcribe one stored piece, if it still needs it. Saves the text and drops
- * the audio in the same write; on failure records the error and keeps the
- * audio for a retry. "refused" means the providers rejected the file itself.
+ * the audio in the same write, unless hardly a word came back: then the audio
+ * stays until the notes are written, as the only trace of what went wrong. On
+ * failure records the error and keeps the audio for a retry. "refused" means
+ * the providers rejected the file itself.
  */
 export async function transcribePiece(
   pieceId: string,
@@ -113,6 +125,7 @@ export async function transcribePiece(
     select: {
       meetingNoteId: true,
       mimeType: true,
+      durationMs: true,
       audio: true,
       transcript: true,
     },
@@ -151,7 +164,11 @@ export async function transcribePiece(
     const text = await transcribeAudio(piece.audio, format, names);
     await prisma.meetingNotePiece.update({
       where: { id: pieceId },
-      data: { transcript: text, audio: null, error: null },
+      data: {
+        transcript: text,
+        error: null,
+        ...(!barelyHeard({ transcript: text, durationMs: piece.durationMs }) && { audio: null }),
+      },
     });
     return "ok";
   } catch (e) {
@@ -217,19 +234,36 @@ export async function processMeeting(id: string): Promise<void> {
     const texts = await prisma.meetingNotePiece.findMany({
       where: { meetingNoteId: id },
       orderBy: { seq: "asc" },
-      select: { transcript: true, error: true },
+      select: { transcript: true, error: true, durationMs: true },
     });
     const transcript = texts
       .map((t) => t.transcript?.trim() ?? "")
       .filter(Boolean)
       .join("\n\n");
+    // A few stray words in a long recording: notes from them would be made up.
+    const durationMs = texts.reduce((sum, t) => sum + (t.transcript == null ? 0 : t.durationMs), 0);
+    const barely = !written && nothingSaid(texts);
+    if (!transcript || barely) {
+      // Parts that kept their audio are listened to again on Retry.
+      await prisma.meetingNotePiece.updateMany({
+        where: { meetingNoteId: id, audio: { not: null }, transcript: { not: null } },
+        data: { transcript: null },
+      });
+    }
     if (!transcript) {
       const why = texts.find((t) => t.error?.startsWith(UNREADABLE))?.error;
       return fail(
         id,
         refused > 0 && why
           ? `The transcription service couldn't read the recording. ${why}`
-          : "No speech was picked up in the recording.",
+          : `No speech was picked up in the recording. ${MIC_HINT}`,
+      );
+    }
+
+    if (barely) {
+      return fail(
+        id,
+        `Almost no speech was picked up in ${formatDuration(durationMs)} of recording, so there is nothing to write notes from. ${MIC_HINT}`,
       );
     }
 
@@ -275,6 +309,10 @@ export async function processMeeting(id: string): Promise<void> {
           suggestedUserId: matchOwner(t.owner, users, everyone),
           due: t.due ? new Date(`${t.due}T00:00:00Z`) : null,
         })),
+      });
+      await tx.meetingNotePiece.updateMany({
+        where: { meetingNoteId: id, transcript: { not: null }, audio: { not: null } },
+        data: { audio: null },
       });
       await tx.meetingNote.update({
         where: { id },

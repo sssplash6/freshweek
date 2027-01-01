@@ -13,7 +13,7 @@ import { after } from "next/server";
 import { auth } from "@/auth";
 import { isApprovedUser } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
-import { audioFormat } from "@/lib/meetingNotes";
+import { audioFormat, noWordsMs } from "@/lib/meetingNotes";
 import { transcribePiece } from "@/lib/meetingNotesJobs";
 
 // The proxy buffers request bodies up to 10 MB (Next's default). A piece is a
@@ -23,6 +23,30 @@ const MAX_BYTES = 8 * 1024 * 1024;
 // Anyone can record, and every piece is paid transcription: a meeting stops
 // taking audio past this. Pieces close every 3-4 minutes, so 150 is ~9 hours.
 const MAX_PIECES = 150;
+
+/** For the recorder: how much of the latest audio, from part `from` on, has no words. */
+export async function GET(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await auth();
+  const user = session?.user;
+  if (!user?.id) return new Response("Sign in required", { status: 401 });
+  if (!(await isApprovedUser(user))) return new Response("Not allowed", { status: 403 });
+  const { id } = await params;
+  const from = Number(new URL(req.url).searchParams.get("from") ?? 0);
+  if (!Number.isInteger(from) || from < 0) return new Response("Bad from", { status: 400 });
+  const meeting = await prisma.meetingNote.findUnique({
+    where: { id },
+    select: {
+      createdById: true,
+      pieces: { where: { seq: { gte: from } }, orderBy: { seq: "desc" }, select: { transcript: true, durationMs: true } },
+    },
+  });
+  if (!meeting) return new Response("No such meeting", { status: 404 });
+  if (meeting.createdById !== user.id) return new Response("Not allowed", { status: 403 });
+  return Response.json({ noWordsMs: noWordsMs(meeting.pieces) });
+}
 
 export async function POST(
   req: Request,
@@ -37,6 +61,7 @@ export async function POST(
   const url = new URL(req.url);
   const seq = Number(url.searchParams.get("seq"));
   const ms = Number(url.searchParams.get("ms"));
+  const peak = Number(url.searchParams.get("peak") ?? NaN); // loudest level, NaN if not measured
   const mimeType = (req.headers.get("content-type") ?? "").slice(0, 100);
   // The cap rides on seq, which is unique per meeting, so parallel uploads
   // can't slip past it the way a count-then-insert could.
@@ -84,6 +109,8 @@ export async function POST(
       });
       return p;
     });
+    // The only trace of a dead microphone once the audio is gone (20 Dec 2026).
+    console.log(`meeting ${id} part ${seq}: ${audio.length} bytes, ${durationMs} ms, peak ${peak}`);
     after(() => transcribePiece(piece.id));
   } catch (e) {
     // Two copies of the same piece raced: the other one won, which is fine.

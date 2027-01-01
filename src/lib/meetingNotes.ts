@@ -279,6 +279,44 @@ export function speakerTurns(words: unknown): string | null {
   return lines.length > 0 ? lines.join("\n") : null;
 }
 
+/**
+ * A minute or more of audio with next to no words in it. Real meetings run at
+ * 250 letters a minute and up; under 20 the microphone gave nothing usable.
+ */
+export function barelyHeard(p: { transcript: string | null; durationMs: number }): boolean {
+  if (p.transcript == null || p.durationMs < 60_000) return false;
+  return p.transcript.trim().length < (p.durationMs / 60_000) * 20;
+}
+
+/**
+ * Nothing in the whole recording to write notes from: a minute or more, and no
+ * part with real talk. Judged part by part, so a talk at the start survives a
+ * recording that nobody stopped for hours.
+ */
+export function nothingSaid(pieces: { transcript: string | null; durationMs: number }[]): boolean {
+  const heard = pieces.filter((p) => p.transcript != null);
+  return (
+    heard.reduce((sum, p) => sum + p.durationMs, 0) >= 60_000 &&
+    heard.every((p) => barelyHeard({ ...p, durationMs: Math.max(p.durationMs, 60_000) }))
+  );
+}
+
+/** Whether a failed meeting's error says that no speech was found in it. */
+export function isNoSpeech(error: string | null): boolean {
+  return /^(No|Almost no) speech /.test(error ?? "");
+}
+
+/** How much of the latest audio has no words in it. Pieces newest first. */
+export function noWordsMs(pieces: { transcript: string | null; durationMs: number }[]): number {
+  let ms = 0;
+  for (const p of pieces) {
+    if (p.transcript == null) continue; // not listened to yet
+    if (!barelyHeard(p)) break;
+    ms += p.durationMs;
+  }
+  return ms;
+}
+
 /** The transcription `format` for a recorded MIME type, or null if unsupported. */
 export function audioFormat(mime: string): string | null {
   const base = mime.split(";")[0].trim().toLowerCase();

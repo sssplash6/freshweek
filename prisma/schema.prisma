@@ -1360,7 +1360,7 @@ model MeetingNoteAttendee {
 // A few minutes of audio, uploaded while the meeting is still going so a
 // closed tab loses at most the piece in progress. The bytes are dropped as
 // soon as the piece is transcribed (they would otherwise bloat every nightly
-// dump); unique on (meeting, seq) so a retried upload is idempotent.
+// dump), or with the finished notes when hardly a word was found in them; unique on (meeting, seq) so a retried upload is idempotent.
 model MeetingNotePiece {
   id            String   @id @default(cuid())
   meetingNoteId String

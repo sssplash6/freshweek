@@ -5,8 +5,8 @@ import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
 import { formatDateTimeTz } from "@/lib/dates";
-import { formatDuration, readReport } from "@/lib/meetingNotes";
-import { visibleMeetingsWhere } from "@/lib/meetingNotesJobs";
+import { formatDuration, isNoSpeech, readReport } from "@/lib/meetingNotes";
+import { isLeftOpen, visibleMeetingsWhere } from "@/lib/meetingNotesJobs";
 import { openRouterConfigured } from "@/lib/openrouter";
 import { BackLink } from "@/app/_components/BackLink";
 
@@ -17,6 +17,8 @@ const LIMIT = 300;
 
 const STATUS: Record<string, { label: string; className: string }> = {
   RECORDING: { label: "Recording", className: "text-red-700" },
+  NO_SPEECH: { label: "No speech heard", className: "text-muted-fg" },
+  UNFINISHED: { label: "Not finished", className: "text-accent-ink" },
   PROCESSING: { label: "Writing notes", className: "text-brand" },
   FAILED: { label: "Needs a retry", className: "text-red-700" },
   DRAFT: { label: "Not sent yet", className: "text-accent-ink" },
@@ -42,10 +44,12 @@ export default async function MeetingsPage() {
       title: true,
       createdById: true,
       status: true,
+      error: true,
       report: true,
       durationMs: true,
       sentAt: true,
       createdAt: true,
+      updatedAt: true,
       file: { select: { filename: true } },
       _count: { select: { attendees: true, todos: true } },
     },
@@ -93,7 +97,15 @@ export default async function MeetingsPage() {
         <ul className="divide-y divide-line panel-flush">
           {meetings.map((m) => {
             const status =
-              m.status === "READY" ? (m.sentAt ? STATUS.SENT : STATUS.DRAFT) : STATUS[m.status];
+              m.status === "READY"
+                ? m.sentAt
+                  ? STATUS.SENT
+                  : STATUS.DRAFT
+                : isLeftOpen(m.status, m.updatedAt)
+                  ? STATUS.UNFINISHED
+                  : m.status === "FAILED" && isNoSpeech(m.error)
+                    ? STATUS.NO_SPEECH
+                    : STATUS[m.status];
             const title =
               m.title ??
               readReport(m.report)?.title ??

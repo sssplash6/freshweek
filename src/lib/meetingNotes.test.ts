@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   audioFormat,
+  barelyHeard,
   isEmail,
   isPdf,
   matchOwner,
+  noWordsMs,
+  nothingSaid,
   notesEmailText,
   notesPrompt,
   parseAiReport,
@@ -34,6 +37,30 @@ describe("matchOwner", () => {
   it("returns null for nobody or a stranger", () => {
     expect(matchOwner("", people, people)).toBeNull();
     expect(matchOwner("Sanjar", people, people)).toBeNull();
+  });
+});
+
+describe("audio without words", () => {
+  const talk = { transcript: "x".repeat(800), durationMs: 188_000 };
+  const silent = { transcript: "", durationMs: 240_000 };
+  it("tells a dead microphone from a slow meeting", () => {
+    expect(barelyHeard(talk)).toBe(false);
+    expect(barelyHeard(silent)).toBe(true);
+    expect(barelyHeard({ transcript: "Speaker 1: Assalomu alayku", durationMs: 231_000 })).toBe(true);
+    expect(barelyHeard({ transcript: "", durationMs: 20_000 })).toBe(false); // too short to say
+    expect(barelyHeard({ transcript: null, durationMs: 240_000 })).toBe(false); // not listened to
+  });
+  it("keeps a talk at the start of a recording nobody stopped", () => {
+    expect(nothingSaid([talk, talk, ...Array(30).fill(silent)])).toBe(false);
+    expect(nothingSaid([{ transcript: "Speaker 1: Assalomu alayku", durationMs: 231_000 }, silent])).toBe(true);
+    expect(nothingSaid([silent, { transcript: "", durationMs: 5_000 }])).toBe(true);
+    expect(nothingSaid([{ transcript: "Test, one two", durationMs: 20_000 }])).toBe(false);
+  });
+  it("counts only the latest stretch and skips what is still being read", () => {
+    const pending = { transcript: null, durationMs: 200_000 };
+    expect(noWordsMs([pending, silent, silent, talk, silent])).toBe(480_000);
+    expect(noWordsMs([talk, silent])).toBe(0);
+    expect(noWordsMs([])).toBe(0);
   });
 });
 
