@@ -14,3 +14,8 @@ docker rm -f fw-test-pg
 ```
 
 Or point `TEST_DATABASE_URL` at any other Postgres database named `*_test`.
+
+A test that calls server actions stands in for `@/auth`, which starts Auth.js:
+`vi.mock("@/auth", () => import("@/test/auth"))`. The tools of the Claude and
+ChatGPT connector are tested through `callTool` in [`mcp.ts`](mcp.ts), which
+runs one as a person with a real connection.

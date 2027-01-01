@@ -11,16 +11,10 @@ import { PENALTY_LABEL } from "@/lib/penalties";
 import {
   canReadPayrollWhileClosed,
   canSeeAllPayroll,
-  ensureCurrentPeriod,
-  expireLapsedSubmissions,
   filingWindowState,
-  filingWindowStateFor,
   formatTashkent,
-  inFlightSubmission,
-  pullLedgerSnapshot,
-  reconcilePayrollReminders,
-  submissionNeedingPaymentDetails,
 } from "@/lib/payroll";
+import { loadMyPayroll } from "@/lib/payrollMine";
 import {
   paymentDetailLines,
   paymentSummary,
@@ -31,7 +25,6 @@ import {
   isHeldOpenPeriod,
   isPayrollOpenFor,
   isPayrollRolloutTester,
-  payrollFilingsAllowed,
   PAYROLL_STATUS_BADGE,
   PAYROLL_STATUS_LABEL,
 } from "@/lib/payrollTypes";
@@ -40,18 +33,14 @@ import {
   anyPartPaid,
   filesSplit,
   partAmount,
-  payDepartmentsFor,
   splitLine,
 } from "@/lib/payrollParts";
 import { PayrollComingSoon } from "./_components/PayrollComingSoon";
-import { PART_VIEW_SELECT, partViews } from "./_components/partViews";
+import { partViews } from "./_components/partViews";
 import { PayrollForm } from "./_components/PayrollForm";
-import type { HoursView } from "./_components/HoursBreakdown";
 import { AskHoursChange } from "./_components/HoursChangeForms";
-import { billFor, hoursSourceFor } from "@/lib/hoursBilling";
-import { adjustmentDeciders, openForAdjustment } from "@/lib/hoursAdjust";
 import { freshlogConfigured } from "@/lib/freshlog/client";
-import { HOURS_VIEW_SELECT, hoursViewOf, hoursViewOfBill, missedViewOf } from "@/lib/hoursViews";
+import { hoursViewOf } from "@/lib/hoursViews";
 import type { LedgerLineView } from "./_components/LedgerBreakdown";
 import { EditableSubmission } from "./_components/EditableSubmission";
 import {
@@ -106,18 +95,13 @@ export default async function PayrollPage() {
   if (!me) redirect("/signin");
   if (me.memberships.length === 0) redirect("/onboarding");
 
-  // The lazy sweeps every payroll surface runs before reading: lapse dead
-  // decline windows, and fire the once-per-period filing reminder when due.
   const now = new Date();
-  await expireLapsedSubmissions(now);
-  await reconcilePayrollReminders(now);
-  const period = await ensureCurrentPeriod(prisma, now);
+  const mine = await loadMyPayroll(me, now);
+  const { period, filingWindow, filingOpen, current, history, latest } = mine;
+  const { payDepartments, needsDetails, filingAgain, blocking } = mine;
+  const { canFileFresh, canResubmit, canEdit } = mine;
+  const { hoursPreview, hoursBlocked, hoursAdjustable } = mine;
   const label = payrollPeriodLabel(period.year, period.month);
-  // Where we are in the filing window. Everything the page offers to DO keys
-  // off this; the server action re-checks it, so this only decides what is
-  // worth showing.
-  const filingWindow = filingWindowStateFor(me.email, period, now);
-  const filingOpen = filingWindow === "OPEN";
   // Held open by hand (PAYROLL_HELD_OPEN): the month has no cutoff until
   // someone lifts it, so every "closes …" on this page has no date to name.
   const heldOpen = isHeldOpenPeriod(period);
@@ -134,90 +118,8 @@ export default async function PayrollPage() {
   // in the copy — "the 1st" on its own reads as this month's. December wraps.
   const nextMonthName = payrollMonthName(period.month === 12 ? 1 : period.month + 1);
 
-  // The month's current request is its latest filing; an earlier one only
-  // exists for someone allowed a second request (PAYROLL_EXTRA_FILINGS), and
-  // is listed with the past requests.
-  const current = await prisma.payrollSubmission.findFirst({
-    where: { userId: me.id, periodId: period.id },
-    orderBy: { filing: "desc" },
-    select: {
-      id: true,
-      filing: true,
-      status: true,
-      baseSalary: true,
-      bonusesTotal: true,
-      finesTotal: true,
-      expensesTotalCents: true,
-      netTotal: true,
-      paymentMethod: true,
-      paymentDetails: true,
-      resubmitDeadline: true,
-      processedAt: true,
-      bonusLines: {
-        orderBy: { awardedAt: "asc" },
-        select: { id: true, amount: true, note: true, awardedAt: true },
-      },
-      fineLines: {
-        orderBy: { issuedAt: "asc" },
-        select: { id: true, amount: true, type: true, note: true, issuedAt: true },
-      },
-      expenses: {
-        orderBy: { position: "asc" },
-        select: {
-          id: true,
-          label: true,
-          amountCents: true,
-          receipt: { select: { id: true, filename: true } },
-        },
-      },
-      events: {
-        orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          fromStatus: true,
-          toStatus: true,
-          partAction: true,
-          note: true,
-          createdAt: true,
-          actor: { select: { name: true, email: true } },
-        },
-      },
-      parts: PART_VIEW_SELECT,
-      ...HOURS_VIEW_SELECT,
-    },
-  });
-
-  const history = await prisma.payrollSubmission.findMany({
-    where: { userId: me.id, ...(current ? { NOT: { id: current.id } } : {}) },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      filing: true,
-      periodId: true,
-      status: true,
-      netTotal: true,
-      submittedAt: true,
-      period: { select: { year: true, month: true } },
-    },
-  });
-
-  // Prefill the form with how this person was paid last time.
-  const latest = await prisma.payrollSubmission.findFirst({
-    where: { userId: me.id },
-    orderBy: { createdAt: "desc" },
-    select: {
-      baseSalary: true,
-      paymentMethod: true,
-      paymentDetails: true,
-      parts: {
-        select: { departmentId: true, salary: true, carriesLedger: true, carriesHours: true },
-      },
-    },
-  });
-
   // The departments that pay this person. Two or more and the form asks for a
   // salary from each, and the request is split by department (PayrollPart).
-  const payDepartments = await payDepartmentsFor(prisma, me.id);
   const formDepartments = filesSplit(payDepartments)
     ? payDepartments.map((d) => ({ id: d.id, name: d.name }))
     : undefined;
@@ -250,82 +152,29 @@ export default async function PayrollPage() {
     details: parsePaymentDetails(latest?.paymentDetails),
   };
 
-  // A request filed before the card/bank fields existed has nothing finance
-  // can pay from, and the filer has no way to know. Ask, here and on the
-  // dashboard, until it's answered.
-  const needsDetails = await submissionNeedingPaymentDetails(session.user.id);
-
-  // Allowed another request this month, and the last one is paid: the form
-  // opens again below the paid request. The action re-checks all of it.
-  const filingAgain =
-    current?.status === "PROCESSED" &&
-    current.filing < payrollFilingsAllowed(me.email, period);
-  const nextRequest = filingAgain ? requestName(current.filing + 1) : null;
-  const canFileFresh = (!current || filingAgain) && filingOpen;
-  const canResubmit = current?.status === "DECLINED"; // lapsed ones were swept above
-  // Still in the queue (with the lead or finance), untouched by a reviewer, and
-  // the window is still open. The review is the other bound: an admin acting on
-  // it closes editing early, whatever the clock says.
-  // A department that has already paid its part freezes the request too.
-  const canEdit =
-    (current?.status === "SUBMITTED" || current?.status === "WITH_LEAD") &&
-    filingOpen &&
-    !anyPartPaid(current.parts);
-  const blocking = canFileFresh ? await inFlightSubmission(prisma, me.id) : null;
+  const nextRequest = filingAgain && current ? requestName(current.filing + 1) : null;
 
   const dateOf = (d: Date) => formatYmd(toYmd(d), period.year);
-  const snapshot =
-    (canFileFresh && !blocking) || canResubmit || canEdit
-      ? await pullLedgerSnapshot(prisma, me.id).then((s) => ({
-          bonuses: s.bonusLines.map((l) => ({
-            id: l.bonusId,
-            label: "Bonus",
-            dateLabel: dateOf(l.awardedAt),
-            note: l.note,
-            amount: l.amount,
-          })),
-          fines: s.fineLines.map((l) => ({
-            id: l.penaltyId,
-            label: PENALTY_LABEL[l.type],
-            dateLabel: dateOf(l.issuedAt),
-            note: l.note,
-            amount: l.amount,
-          })),
-          bonusesTotal: s.bonusesTotal,
-          finesTotal: s.finesTotal,
-        }))
-      : null;
-
-  // Paid by the hour? Then the form shows the Freshlog hours this filing would
-  // bill instead of a salary box — worked out exactly as the submit action
-  // will (lib/hoursBilling.ts), against everything already billed except this
-  // request's own lines. `hoursBlocked` replaces the form with the reason.
-  let hoursPreview: HoursView | undefined;
-  let hoursBlocked: string | null = null;
-  if (snapshot) {
-    const source = await hoursSourceFor(prisma, me, period);
-    if (source.state === "blocked") hoursBlocked = source.reason;
-    if (source.state === "hourly") {
-      try {
-        const bill = await billFor(prisma, {
-          userId: me.id,
-          mentor: source.mentor,
-          excludeSubmissionId: canResubmit || canEdit ? current!.id : null,
-        });
-        if (bill.salary < 0) {
-          hoursBlocked = `Corrections to sessions you were already paid for come to more than your new hours this month (${formatMoney(bill.salary)}). Tell finance — this one is settled by hand.`;
-        } else {
-          // The month's missed sessions ride along to be shown apart; the
-          // bill above has none of them in it.
-          hoursPreview = { ...hoursViewOfBill(bill), missed: missedViewOf(source.mentor, period) };
-        }
-      } catch (e) {
-        console.error("[payroll] hours preview failed", e);
-        hoursBlocked =
-          "Your Freshlog hours don't add up against what was already paid, so this can't be filed. Tell finance.";
+  const snapshot = mine.snapshot
+    ? {
+        bonuses: mine.snapshot.bonusLines.map((l) => ({
+          id: l.bonusId,
+          label: "Bonus",
+          dateLabel: dateOf(l.awardedAt),
+          note: l.note,
+          amount: l.amount,
+        })),
+        fines: mine.snapshot.fineLines.map((l) => ({
+          id: l.penaltyId,
+          label: PENALTY_LABEL[l.type],
+          dateLabel: dateOf(l.issuedAt),
+          note: l.note,
+          amount: l.amount,
+        })),
+        bonusesTotal: mine.snapshot.bonusesTotal,
+        finesTotal: mine.snapshot.finesTotal,
       }
-    }
-  }
+    : null;
 
   // The last decline's note, for the reopened form's banner.
   const declineNote =
@@ -462,16 +311,6 @@ export default async function PayrollPage() {
           hours: hoursViewOf(current),
         }
       : null;
-  // The filer may ask for a change to an hours salary while the request is
-  // on the desk of whoever decides it (lib/hoursAdjust.ts openForAdjustment)
-  // and nothing is already waiting.
-  const hoursAdjustable =
-    current?.hoursPay &&
-    !current.hoursAdjustments.some((a) => a.status === "PENDING") &&
-    openForAdjustment(
-      current.status,
-      await adjustmentDeciders(prisma, { userId: me.id, parts: current.parts }),
-    );
   const hoursAction =
     current && hoursAdjustable ? (
       <AskHoursChange submissionId={current.id} />

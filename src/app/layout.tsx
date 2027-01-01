@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { isDailyReporter, isDailyReportRecipient } from "@/lib/dailyReports";
 import { isAdmin } from "@/lib/admin";
 import { isMarketingUser } from "@/lib/marketingAccess";
+import { mcpEnabled } from "@/lib/mcp/config";
 import { prisma } from "@/lib/prisma";
 import { isLead } from "@/lib/team";
 import { SiteNav, type NavUser } from "./_components/SiteNav";
@@ -48,7 +49,7 @@ async function navUser(user: {
     prisma.user
       .findUnique({
         where: { id: user.id },
-        select: { name: true, avatar: true, memberships: { select: { role: true } } },
+        select: { name: true, avatar: true, aiAccess: true, memberships: { select: { role: true } } },
       })
       .catch(() => null),
     isMarketingUser(user).catch(() => false),
@@ -57,6 +58,7 @@ async function navUser(user: {
     name: me?.name ?? user.name ?? null,
     email: user.email ?? null,
     avatar: me?.avatar ?? null,
+    canConnect: mcpEnabled() && me?.aiAccess === true,
     isAdmin: isAdmin(user.email),
     isLead: isLead(me?.memberships ?? []),
     showDailyReports: isDailyReporter(user.email) || isDailyReportRecipient(user.email),

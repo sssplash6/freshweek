@@ -4,14 +4,11 @@ import { redirect } from "next/navigation";
 export const metadata: Metadata = { title: "Notifications" };
 import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
-import { prisma } from "@/lib/prisma";
 import { formatDateTimeTz } from "@/lib/dates";
+import { NOTIFICATION_LIMIT, notificationsOf } from "@/lib/notificationList";
 import { NOTIFICATION_DOT } from "@/lib/notificationTypes";
 import { BackLink } from "@/app/_components/BackLink";
 import { MarkAllReadButton } from "./_components/MarkAllReadButton";
-
-/** How many notifications one page load carries. */
-const NOTIFICATION_LIMIT = 200;
 
 type Row = {
   id: string;
@@ -31,22 +28,7 @@ export default async function NotificationsPage() {
   if (!session?.user?.id) redirect("/signin");
   await assertApproved(session.user);
 
-  // Fetch one past the limit purely to learn whether there are older ones —
-  // the page claims to show everything, so if it can't, it has to say so.
-  const page = await prisma.notification.findMany({
-    where: { userId: session.user.id },
-    orderBy: { createdAt: "desc" },
-    take: NOTIFICATION_LIMIT + 1,
-    select: {
-      id: true,
-      type: true,
-      message: true,
-      createdAt: true,
-      readAt: true,
-    },
-  });
-  const truncated = page.length > NOTIFICATION_LIMIT;
-  const notifications = truncated ? page.slice(0, NOTIFICATION_LIMIT) : page;
+  const { notifications, truncated } = await notificationsOf(session.user.id);
   const hasUnread = notifications.some((n) => n.readAt == null);
 
   const cutoff = Date.now() - 48 * 60 * 60 * 1000;

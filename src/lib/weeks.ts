@@ -147,6 +147,18 @@ export async function getArchivedWeeks(userId: string) {
 }
 
 /**
+ * The most recent archived week, loaded with full goal/subtask/share detail —
+ * it's the one past week the archive lets the user edit.
+ */
+export async function getEditableArchivedWeek(userId: string) {
+  return prisma.week.findFirst({
+    where: { userId, isCurrent: false },
+    orderBy: { startDate: "desc" },
+    include: weekInclude,
+  });
+}
+
+/**
  * Whether closing a week hands this goal on to the next week instead of
  * archiving it: something delegated in (a whole goal, or a goal made to hold a
  * delegated subtask) after the next week had already opened. A Saturday

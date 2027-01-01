@@ -2,28 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { ROLE_LABEL } from "@/lib/team";
-import { COMPANY_TIME_ZONE } from "@/lib/dates";
-import { buildXlsx, downloadXlsx, type XlsxColumn } from "@/lib/xlsx";
-
-/**
- * One person as the directory shows them: already shaped by the page, so the
- * two layouts below and the search over them all read the same list.
- */
-export type TeamRow = {
-  id: string;
-  name: string | null;
-  isYou: boolean;
-  emoji: string;
-  bg: string;
-  department: string | null;
-  lead: boolean;
-  email: string | null;
-  workPhone: string | null;
-  telegram: string | null;
-  linkedin: string | null;
-  instagram: string | null;
-  birthdayLabel: string | null;
-};
+import {
+  searchTeam,
+  searchTerms,
+  teamWorkbook,
+  teamWorkbookName,
+  type TeamRow,
+} from "@/lib/teamDirectory";
+import { downloadXlsx } from "@/lib/xlsx";
 
 /** A LinkedIn value (URL or handle) → a full https URL. */
 function linkedinUrl(v: string): string {
@@ -31,22 +17,6 @@ function linkedinUrl(v: string): string {
   const handle = v.replace(/^.*linkedin\.com\/(in\/)?/i, "").replace(/^@/, "");
   return `https://www.linkedin.com/in/${handle}`;
 }
-
-/**
- * The roster as a spreadsheet: how to reach someone, and nothing else. The
- * social handles and birthdays the page carries are deliberately left behind —
- * an exported file gets mailed around and outlives the roster it came from, so
- * the personal columns stay on the page, where they're only ever seen by
- * someone signed in and current.
- */
-const EXPORT_COLUMNS: XlsxColumn[] = [
-  { header: "Name", width: 24 },
-  { header: "Department", width: 30 },
-  { header: "Role", width: 12 },
-  { header: "Email", width: 30 },
-  { header: "Work phone", width: 18 },
-  { header: "Telegram", width: 18 },
-];
 
 /**
  * The directory itself: a search box over the whole roster, then the same
@@ -57,65 +27,18 @@ const EXPORT_COLUMNS: XlsxColumn[] = [
 export function TeamDirectory({ rows }: { rows: TeamRow[] }) {
   const [query, setQuery] = useState("");
 
-  // Every field a person is listed by, flattened into one lowercase string, so
-  // a search reaches a department, a handle or a phone number — not just a
-  // name. Whoever you're looking for, you can type what you remember of them.
-  const searchable = useMemo(
-    () =>
-      rows.map((r) => ({
-        row: r,
-        haystack: [
-          r.name,
-          r.department,
-          r.lead ? ROLE_LABEL.LEAD : ROLE_LABEL.MEMBER,
-          r.email,
-          r.workPhone,
-          r.telegram,
-          r.linkedin,
-          r.instagram,
-          r.birthdayLabel,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase(),
-      })),
-    [rows],
-  );
-
-  // Terms match independently, so "marketing lead" narrows by both rather than
-  // hunting for that exact phrase inside a single field.
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const visible = searchable
-    .filter(({ haystack }) => terms.every((t) => haystack.includes(t)))
-    .map(({ row }) => row);
+  const terms = searchTerms(query);
+  const visible = useMemo(() => searchTeam(rows, query), [rows, query]);
 
   /**
    * The people currently on screen, as an .xlsx. Deliberately `visible` and
    * not `rows`: the button sits inside the same toolbar as the search, and a
    * search that has narrowed the page to one department should narrow the
    * export with it — otherwise the file quietly disagrees with what was on
-   * screen when it was asked for. Empty cells stay empty rather than taking
-   * the table's em dash, which a spreadsheet would treat as a value.
+   * screen when it was asked for.
    */
   function downloadExcel() {
-    const today = new Date().toLocaleDateString("en-CA", {
-      timeZone: COMPANY_TIME_ZONE,
-    });
-    downloadXlsx(
-      buildXlsx({
-        sheetName: "Team",
-        columns: EXPORT_COLUMNS,
-        rows: visible.map((r) => [
-          r.name ?? "",
-          r.department ?? "",
-          r.lead ? ROLE_LABEL.LEAD : ROLE_LABEL.MEMBER,
-          r.email ?? "",
-          r.workPhone ?? "",
-          r.telegram ? `@${r.telegram}` : "",
-        ]),
-      }),
-      `team-${today}.xlsx`,
-    );
+    downloadXlsx(teamWorkbook(visible), teamWorkbookName());
   }
 
   return (

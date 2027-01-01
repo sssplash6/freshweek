@@ -3,6 +3,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/auth.config";
+import { answeringAsActing } from "@/lib/acting-session";
 import { ensureAvatar } from "@/lib/assignAvatar";
 import { isCompanyEmail } from "@/lib/company";
 
@@ -44,10 +45,19 @@ const devProviders = devLoginEnabled
     ]
   : [];
 
+/**
+ * Signing in with Google is always signing in AS that Google account, whoever
+ * the browser was signed in as before: FreshWeek has no feature for joining two
+ * Google accounts. With JWT sessions the adapter's `getUser` has one use, finding
+ * who is signed in already, so it finds nobody. src/auth.test.ts goes through the
+ * real callback, for the day Auth.js asks some other way.
+ */
+const adapter = { ...PrismaAdapter(prisma), getUser: async () => null };
+
 // Full server-side Auth.js instance: the Prisma adapter persists users and
 // OAuth accounts, while sessions are stored as JWTs (edge-compatible proxy).
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  adapter: PrismaAdapter(prisma),
+const nextAuth = NextAuth({
+  adapter,
   session: { strategy: "jwt" },
   ...authConfig,
   providers: [...authConfig.providers, ...devProviders],
@@ -79,3 +89,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
 });
+
+export const { handlers, signIn, signOut } = nextAuth;
+
+// While the MCP connector runs a tool for somebody, `auth()` is them
+// (lib/acting-as.ts). Otherwise this is Auth.js's own, whichever way it is used.
+export const auth = answeringAsActing(nextAuth.auth);

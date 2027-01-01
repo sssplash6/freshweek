@@ -11,6 +11,8 @@ export type NavAccount = {
   name: string | null;
   email: string | null;
   avatar: string | null;
+  /** The Claude and ChatGPT connector is on, and an admin turned it on for them (lib/mcp). */
+  canConnect: boolean;
 };
 
 const MENU_ID = "account-menu";
@@ -46,7 +48,7 @@ export function AccountMenuButton({
 }
 
 /**
- * Name, edit profile, light or dark, sign out. A native popover: Escape and a
+ * Name, edit profile, light or dark, the AI apps that are connected, sign out. A native popover: Escape and a
  * click outside close it, and it sits above everything without a z-index.
  */
 export function AccountMenu({ account }: { account: NavAccount }) {
@@ -82,6 +84,17 @@ export function AccountMenu({ account }: { account: NavAccount }) {
       </div>
 
       <div className="my-1 border-t border-line" />
+
+      {account.canConnect && (
+        <Link
+          href="/connect"
+          onClick={(e) => e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover()}
+          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink transition hover:bg-canvas"
+        >
+          <NavSymbol name="connect" hue="grey" className="h-5 w-5" />
+          Claude and ChatGPT
+        </Link>
+      )}
 
       <button
         type="button"

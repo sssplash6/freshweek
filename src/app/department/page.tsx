@@ -12,7 +12,9 @@ import { resolveAvatar } from "@/lib/avatar";
 import { weekPercent } from "@/lib/progress";
 import { formatDateTimeTz } from "@/lib/dates";
 import { formatMoney } from "@/lib/penalties";
+import { ledDepartments, panelWeek } from "@/lib/departmentPanel";
 import { ensureCurrentPeriod } from "@/lib/payroll";
+import { pendingSignups } from "@/lib/pendingSignups";
 import { approvalScopeFor } from "@/lib/payrollApproval";
 import {
   approvableDepartments,
@@ -44,93 +46,9 @@ export default async function DepartmentPanelPage() {
   const userId = session.user.id;
 
   const [led, pendingUsers, approvedUsers] = await Promise.all([
-    prisma.departmentMembership.findMany({
-    where: { userId, role: "LEAD" },
-    orderBy: { department: { name: "asc" } },
-    select: {
-      department: {
-        select: {
-          id: true,
-          name: true,
-          memberships: {
-            // The whole department, leads included — the viewer is a seat in
-            // their own team list, not an absence from it. Leads first (enum
-            // order puts LEAD before MEMBER), then alphabetically.
-            orderBy: [
-              { role: "asc" },
-              { user: { name: "asc" } },
-              { user: { email: "asc" } },
-            ],
-            select: {
-              role: true,
-              user: {
-                select: {
-                  id: true,
-                  name: true,
-                  email: true,
-                  avatar: true,
-                  // Every seat they hold, for canDeleteAccount: deleting an
-                  // account is only offered when all of them are yours.
-                  memberships: { select: { departmentId: true, role: true } },
-                  weeks: {
-                    where: { isCurrent: true },
-                    select: {
-                      submittedAt: true,
-                      createdAt: true,
-                      goals: {
-                        select: {
-                          completedAt: true,
-                          manualPercent: true,
-                          subtasks: { select: { isDone: true } },
-                        },
-                      },
-                    },
-                  },
-                  penalties: {
-                    where: { paidAt: null },
-                    select: { amount: true, paidAmount: true },
-                  },
-                  assignedTasks: {
-                    where: { completedAt: null },
-                    select: { id: true },
-                  },
-                  // Their bonuses, so a lead can fix one they got wrong
-                  // instead of asking an admin to. Capped: the panel is for
-                  // correcting a recent award, not an audit trail.
-                  bonuses: {
-                    orderBy: { createdAt: "desc" },
-                    take: 10,
-                    select: {
-                      id: true,
-                      amount: true,
-                      note: true,
-                      createdAt: true,
-                      payrollSubmissionId: true,
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    }),
+    ledDepartments(userId),
     // Sign-ups waiting to be let in — reviewing them is a lead power too.
-    // The department each one named on /pending comes along: it is what tells
-    // a lead whose new joiner this is, and every lead sees the whole queue.
-    prisma.user.findMany({
-      where: { approvedAt: null },
-      orderBy: { createdAt: "asc" },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        avatar: true,
-        createdAt: true,
-        requestedDepartment: { select: { name: true } },
-      },
-    }),
+    pendingSignups(),
     // Everyone approved — the pool a lead adds new members from. Unapproved
     // sign-ups are deliberately excluded: letting them in is what the approve
     // queue above is for, and a membership would put them on rosters early.
@@ -171,19 +89,12 @@ export default async function DepartmentPanelPage() {
     };
   });
 
-  const departments: LeadDepartment[] = led.map(({ department: d }) => ({
+  const departments: LeadDepartment[] = led.map((d) => ({
     id: d.id,
     name: d.name,
     people: d.memberships.map(({ role, user: u }) => {
       const av = resolveAvatar(u.avatar, u.email ?? u.id);
-      // A redeploy race can leave duplicate current weeks; prefer the
-      // submitted one, then the fullest (same tie-break as getOrCreate).
-      const week = [...u.weeks].sort(
-        (a, b) =>
-          Number(b.submittedAt != null) - Number(a.submittedAt != null) ||
-          b.goals.length - a.goals.length ||
-          a.createdAt.getTime() - b.createdAt.getTime(),
-      )[0];
+      const week = panelWeek(u);
       return {
         id: u.id,
         name: u.name ?? u.email ?? "—",

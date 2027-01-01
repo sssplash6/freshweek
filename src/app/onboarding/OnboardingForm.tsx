@@ -21,11 +21,14 @@ export function OnboardingForm({
   departments,
   defaults,
   takenByOthers: takenList,
+  next,
 }: {
   departments: { id: string; name: string }[];
   defaults: Defaults;
   /** Animals worn by teammates — excludes this person's own. */
   takenByOthers: string[];
+  /** Where to go when this is done, when it isn't the dashboard. */
+  next?: string;
 }) {
   const [state, action, isPending] = useActionState(completeProfile, initial);
   const [selected, setSelected] = useState<string[]>(defaults.departmentIds);
@@ -57,6 +60,7 @@ export function OnboardingForm({
 
   return (
     <form action={action} className="mt-6 flex flex-col gap-4">
+      {next && <input type="hidden" name="next" value={next} />}
       <Field
         label="Full name"
         name="name"

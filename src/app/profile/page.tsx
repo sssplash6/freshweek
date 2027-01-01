@@ -5,6 +5,7 @@ export const metadata: Metadata = { title: "Your profile" };
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
+import { mcpEnabled } from "@/lib/mcp/config";
 import { prisma } from "@/lib/prisma";
 import { toYmd } from "@/lib/dates";
 import { BackLink } from "@/app/_components/BackLink";
@@ -35,6 +36,7 @@ export default async function ProfilePage() {
         birthday: true,
         linkedin: true,
         instagram: true,
+        aiAccess: true,
       },
     }),
     prisma.department.findMany({
@@ -104,6 +106,22 @@ export default async function ProfilePage() {
         />
 
         <ProfileDepartments memberships={memberships} joinable={joinable} />
+
+        {mcpEnabled() && user.aiAccess && (
+          <div className="mt-4 panel">
+            <h2 className="sec-title">Claude and ChatGPT</h2>
+            <p className="mt-1 text-sm text-muted-fg">
+              Use FreshWeek from your own Claude or ChatGPT, and see which apps
+              you have connected.
+            </p>
+            <Link
+              href="/connect"
+              className="mt-3 inline-block text-sm font-semibold text-brand hover:underline"
+            >
+              Connect an app
+            </Link>
+          </div>
+        )}
         </div>
       </div>
     </main>

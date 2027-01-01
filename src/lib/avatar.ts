@@ -151,6 +151,22 @@ export function hashSeed(seed: string | null | undefined): number {
   return h;
 }
 
+/**
+ * The animal to offer somebody setting up: their own if they somehow have one
+ * already, else a seed-derived pick from what's left (the same offset trick
+ * lib/assignAvatar.ts uses, so people don't all land on the first animal in the
+ * list). Null when every one is worn.
+ */
+export function suggestedAnimal(
+  own: string | null | undefined,
+  takenByOthers: readonly string[],
+  seed: string,
+): string | null {
+  if (own != null) return own;
+  const free = AVATAR_EMOJIS.filter((e) => !takenByOthers.includes(e));
+  return free.length > 0 ? free[hashSeed(seed) % free.length] : null;
+}
+
 /** Deterministically pick a preset avatar for a seed (e.g. user id or email). */
 export function presetAvatar(seed: string | null | undefined): Avatar {
   return AVATARS[hashSeed(seed) % AVATARS.length];
