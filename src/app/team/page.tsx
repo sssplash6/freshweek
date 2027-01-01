@@ -16,10 +16,10 @@ export default async function TeamPage() {
   const rows = await teamRoster(session.user.id);
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-      <header className="mb-8 flex items-start justify-between gap-4">
+    <main className="page-wrap">
+      <header className="page-head">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Team</h1>
+          <h1 className="page-title">Team</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {`${rows.length} ${rows.length === 1 ? "person" : "people"} · ${
               rows.filter((r) => r.lead).length

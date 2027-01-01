@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 import { assertApproved } from "@/lib/approval";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/admin";
-import { resolveAvatar } from "@/lib/avatar";
+import { initials, resolveAvatar } from "@/lib/avatar";
 import { formatDateTimeTz } from "@/lib/dates";
 import { BackLink } from "@/app/_components/BackLink";
 import { ReportList, type ReportView } from "../_components/ReportList";
@@ -78,7 +78,7 @@ export default async function ColleagueReportsPage({
       : {
           id: "",
           name: r.legacyReporter ?? "A former colleague",
-          emoji: "👤",
+          emoji: initials(r.legacyReporter ?? "Former colleague"),
           bg: "bg-canvas",
         },
     subjects: r.subjects.map((s) => person(s.user)),
@@ -93,10 +93,10 @@ export default async function ColleagueReportsPage({
   }));
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-      <header className="mb-6 flex items-start justify-between gap-4">
+    <div className="page-wrap">
+      <header className="page-head">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Colleague reports</h1>
+          <h1 className="page-title">Colleague reports</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {viewerIsAdmin
               ? "Everything filed from the report form, and what was done about it."
@@ -115,16 +115,16 @@ export default async function ColleagueReportsPage({
                 key={f.key}
                 href={`/penalties/reports?status=${f.key}`}
                 aria-current={on ? "page" : undefined}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                   on
-                    ? "border-brand bg-brand text-white"
+                    ? "border-brand bg-brand-soft text-brand"
                     : "border-line text-muted-fg hover:bg-canvas hover:text-ink"
                 }`}
               >
                 {f.label}
                 {f.status === "OPEN" && openCount > 0 && (
                   <span
-                    className={`ml-1.5 tabular-nums ${on ? "text-white/80" : "text-muted-fg"}`}
+                    className={`ml-1.5 tabular-nums ${on ? "text-brand" : "text-muted-fg"}`}
                   >
                     {openCount}
                   </span>

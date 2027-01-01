@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import {
+  CheckIcon,
   PencilIcon,
   PlusIcon,
   TrashIcon,
@@ -238,8 +239,8 @@ function ProgressBar({ percent }: { percent: number }) {
 }
 
 const DUE_TEXT: Record<TaskDue, string> = {
-  overdue: "font-semibold text-chart-bad",
-  today: "font-semibold text-chart-warn",
+  overdue: "font-semibold text-red-700",
+  today: "font-semibold text-amber-700",
   later: "text-muted-fg",
   none: "text-muted-fg",
 };
@@ -266,7 +267,7 @@ export function TaskItem({
   const done = () => setMode("view");
 
   return (
-    <li id={id} className={`px-4 py-3${highlighted ? " bg-brand-soft/40" : ""}`}>
+    <li id={id} className={`py-2.5${highlighted ? " -mx-2 rounded-lg bg-brand-soft/40 px-2" : ""}`}>
       <div className="flex items-start gap-3">
         {task.canMove ? (
           <button
@@ -279,12 +280,10 @@ export function TaskItem({
             className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition disabled:opacity-50 ${
               task.done
                 ? "border-chart-good bg-chart-good text-white"
-                : "border-muted-fg text-transparent hover:border-chart-good hover:text-chart-good"
+                : "border-muted-fg text-transparent hover:border-chart-good hover:text-green-700"
             }`}
           >
-            <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3.5 8.5l3 3 6-6.5" />
-            </svg>
+            <CheckIcon className="h-3 w-3" />
           </button>
         ) : (
           <span
@@ -367,7 +366,7 @@ export function TaskItem({
       </div>
 
       {mode === "edit" && (
-        <div className="mt-3 rounded-lg border border-line bg-canvas p-3">
+        <div className="mt-3 border-t border-line pt-3">
           <TaskForm
             members={members}
             initial={task}
@@ -440,7 +439,7 @@ export function TasksPanel({
   ];
 
   return (
-    <section id="tasks" className="scroll-mt-6">
+    <section id="tasks" className="card scroll-mt-4">
       <PanelHeader
         title="Team tasks"
         hint="Work you hand each other. Separate from your weekly goals — it doesn’t count toward them."
@@ -461,7 +460,7 @@ export function TasksPanel({
       </PanelHeader>
 
       {composing && (
-        <div className="mb-4 rounded-xl border border-line bg-surface p-4 shadow-sm">
+        <div className="mb-4 panel">
           <TaskForm
             members={members}
             submitLabel="Hand it over"
@@ -486,7 +485,7 @@ export function TasksPanel({
       <div
         role="group"
         aria-label="Show tasks"
-        className="mb-2 inline-flex rounded-lg border border-line bg-surface p-0.5"
+        className="mb-2 inline-flex gap-1 rounded-full border border-line bg-surface p-1"
       >
         {tabs.map((t) => (
           <button
@@ -494,7 +493,7 @@ export function TasksPanel({
             type="button"
             aria-pressed={filter === t.id}
             onClick={() => setFilter(t.id)}
-            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+            className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${
               filter === t.id ? "bg-brand-soft text-brand" : "text-muted-fg hover:text-ink"
             }`}
           >

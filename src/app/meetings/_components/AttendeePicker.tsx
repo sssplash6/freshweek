@@ -1,5 +1,6 @@
 "use client";
 
+import { XIcon } from "@/app/dashboard/_components/icons";
 import { useState } from "react";
 import { Picker } from "@/app/_components/Picker";
 import { isEmail } from "@/lib/meetingNotes";
@@ -77,7 +78,7 @@ export function AttendeePicker({
           onPick={(id) => onChange([...userIds, id], emails)}
         />
         <form
-          className="flex min-w-0 flex-1 items-center gap-2"
+          className="flex min-w-0 flex-1 items-center gap-2 max-sm:basis-full"
           onSubmit={(e) => {
             e.preventDefault();
             addGuest();
@@ -97,7 +98,7 @@ export function AttendeePicker({
           <button
             type="submit"
             disabled={!draft.trim()}
-            className="shrink-0 rounded-lg border border-line px-3 py-1.5 text-sm font-semibold text-brand transition hover:bg-canvas disabled:opacity-50"
+            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-sm font-semibold text-brand transition hover:bg-canvas disabled:opacity-50"
           >
             Add guest
           </button>
@@ -125,11 +126,9 @@ function Chip({
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${label}`}
-        className="flex h-5 w-5 items-center justify-center rounded-full text-muted-fg transition hover:bg-line hover:text-ink"
+        className="flex h-5 w-5 items-center justify-center rounded-full text-muted-fg transition hover:bg-canvas hover:text-ink"
       >
-        <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
+        <XIcon className="h-3 w-3" />
       </button>
     </li>
   );

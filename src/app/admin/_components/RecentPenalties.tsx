@@ -16,7 +16,7 @@ export type PenaltyRow = {
 
 export function RecentPenalties({ penalties }: { penalties: PenaltyRow[] }) {
   if (penalties.length === 0) {
-    return <p className="px-1 text-sm text-muted-fg">No penalties yet. 🎉</p>;
+    return <p className="text-sm text-muted-fg">No penalties yet. 🎉</p>;
   }
   return (
     <ul className="flex flex-col gap-2">
@@ -31,8 +31,8 @@ function PenaltyItem({ penalty: p }: { penalty: PenaltyRow }) {
   const [isPending, startTransition] = useTransition();
 
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-line bg-surface p-4">
-      <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600">
+    <li className="flex items-center gap-3 panel">
+      <span className="shrink-0 text-xs font-semibold text-red-600">
         {p.label}
       </span>
       <div className="min-w-0 flex-1">

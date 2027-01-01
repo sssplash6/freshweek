@@ -1,5 +1,6 @@
 "use client";
 
+import { XIcon } from "@/app/dashboard/_components/icons";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "@/lib/useModalFocus";
@@ -97,7 +98,7 @@ export function SettleDialog({
 
   return createPortal(
     <div
-      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -129,9 +130,9 @@ export function SettleDialog({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="shrink-0 rounded-lg px-2 py-1 text-muted-fg transition hover:bg-canvas hover:text-ink"
+            className="shrink-0 rounded-full px-2 py-1 text-muted-fg transition hover:bg-canvas hover:text-ink"
           >
-            ✕
+            <XIcon className="h-4 w-4" />
           </button>
         </div>
 
@@ -139,12 +140,12 @@ export function SettleDialog({
           {/* The amount cut from their salary. */}
           <label
             htmlFor="settle-amount"
-            className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg"
+            className="text-xs font-semibold text-muted-fg"
           >
             Amount deducted
           </label>
           <div className="mt-1.5 flex items-center gap-3">
-            <div className="flex items-baseline gap-1 rounded-xl border border-line bg-canvas px-3 py-2 focus-within:border-brand">
+            <div className="flex items-baseline gap-1 rounded-xl border border-line px-3 py-2 focus-within:border-brand">
               <span className="text-xl font-bold text-muted-fg">$</span>
               <input
                 id="settle-amount"
@@ -195,7 +196,7 @@ export function SettleDialog({
           />
 
           {/* Where the money lands, live. */}
-          <p className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+          <p className="mt-4 text-xs font-semibold text-muted-fg">
             {single ? "This fine" : "Applied oldest first"}
           </p>
           <ul className="mt-1.5 flex flex-col">
@@ -238,7 +239,7 @@ export function SettleDialog({
             type="button"
             onClick={submit}
             disabled={value <= 0 || isPending}
-            className="shrink-0 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+            className="shrink-0 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
           >
             {isPending ? "Settling…" : `Settle ${formatMoney(plan.applied)}`}
           </button>
@@ -327,7 +328,7 @@ function PreviewLine({
       {/* The date and the running total sit under the reason rather than
           beside it — three columns of text on one line stopped fitting the
           moment a fine carried a note. */}
-      <p className="mt-0.5 pl-4 text-[10px] tabular-nums text-muted-fg">
+      <p className="mt-0.5 pl-4 text-xs tabular-nums text-muted-fg">
         {f.dateLabel}
         {allocation.pay > 0 && (
           <>

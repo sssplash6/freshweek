@@ -16,8 +16,6 @@ import { BackLink } from "@/app/_components/BackLink";
 import { CopyButton } from "./_components/CopyButton";
 import { DisconnectButton } from "./_components/DisconnectButton";
 
-const CARD = "mt-4 rounded-2xl border border-line bg-surface p-8 shadow-sm";
-
 /**
  * How to use FreshWeek from your own Claude or ChatGPT, and which of them can.
  *
@@ -39,21 +37,22 @@ export default async function ConnectPage() {
   const bot = telegramBot();
 
   return (
-    <main className="flex flex-1 justify-center bg-canvas px-6 py-10">
-      <div className="w-full max-w-lg">
-        <BackLink href="/profile" label="Your profile" />
-
-        <div className={CARD}>
-          <h1 className="text-2xl font-bold text-ink">Claude and ChatGPT</h1>
-          <p className="mt-2 text-sm text-muted-fg">
+    <main className="page-wrap">
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">Claude and ChatGPT</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-fg">
             Use FreshWeek from your own Claude or ChatGPT: ask about your work
             there, or have it done. It acts as you and can do only what you can
             do here. Card and bank details stay on the website.
           </p>
+        </div>
+        <BackLink href="/profile" label="Your profile" />
+      </header>
 
-          <h2 className="mt-6 text-sm font-semibold text-ink">
-            Your connector address
-          </h2>
+      <div className="flex max-w-3xl flex-col gap-4">
+        <div className="panel">
+          <h2 className="sec-title">Your connector address</h2>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <code className="min-w-0 flex-1 break-all rounded-lg bg-canvas px-3 py-2 text-sm text-ink">
               {address}
@@ -66,8 +65,8 @@ export default async function ConnectPage() {
         </div>
 
         {grants.length > 0 && (
-          <section className={CARD}>
-            <h2 className="text-lg font-bold text-ink">Connected apps</h2>
+          <section className="panel">
+            <h2 className="sec-title">Connected apps</h2>
             <ul className="mt-2 flex flex-col">
               {grants.map((grant) => (
                 <li
@@ -114,8 +113,8 @@ export default async function ConnectPage() {
         {/* Written for one person with a plan of their own: nobody here has an
             admin who adds it for them. Menus are named loosely where the
             products keep renaming them. */}
-        <section className={CARD}>
-          <h2 className="text-lg font-bold text-ink">In Claude</h2>
+        <section className="panel">
+          <h2 className="sec-title">In Claude</h2>
           <Steps>
             <li>
               On a computer, open claude.ai and go to Settings, then Connectors.
@@ -139,8 +138,8 @@ export default async function ConnectPage() {
           </p>
         </section>
 
-        <section className={CARD}>
-          <h2 className="text-lg font-bold text-ink">In ChatGPT</h2>
+        <section className="panel">
+          <h2 className="sec-title">In ChatGPT</h2>
           <Steps>
             <li>
               On a computer, open chatgpt.com and go to Settings, then Apps or
@@ -166,8 +165,8 @@ export default async function ConnectPage() {
           </p>
         </section>
 
-        <section className={CARD}>
-          <h2 className="text-lg font-bold text-ink">In another AI app</h2>
+        <section className="panel">
+          <h2 className="sec-title">In another AI app</h2>
           <Steps>
             <li>
               In the app&rsquo;s settings, find where it adds a connector. It
@@ -205,8 +204,8 @@ export default async function ConnectPage() {
         </section>
 
         {bot && (
-          <section className={CARD}>
-            <h2 className="text-lg font-bold text-ink">In Telegram</h2>
+          <section className="panel">
+            <h2 className="sec-title">In Telegram</h2>
             <Steps>
               <li>
                 Open{" "}

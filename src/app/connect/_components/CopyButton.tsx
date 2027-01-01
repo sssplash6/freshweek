@@ -17,7 +17,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
           // Clipboard blocked: the value is beside the button to select by hand.
         }
       }}
-      className="shrink-0 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
+      className="shrink-0 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
     >
       <span aria-live="polite">{copied ? "Copied" : label}</span>
     </button>

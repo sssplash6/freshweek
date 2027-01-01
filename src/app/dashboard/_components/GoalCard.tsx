@@ -11,7 +11,7 @@ import {
 import { clampPercent, subtaskPercent } from "@/lib/progress";
 import type { ActionResult } from "@/lib/actionResult";
 import { formatStamp } from "@/lib/dates";
-import { useDismissible } from "@/lib/useDismissible";
+import { keepOnScreen, useDismissible } from "@/lib/useDismissible";
 import {
   addSubtask,
   deleteGoal,
@@ -274,9 +274,7 @@ export function GoalCard({
 
   return (
     <article
-      className={`rounded-2xl border bg-surface p-5 shadow-sm transition-colors ${
-        completed ? "border-brand ring-1 ring-brand/20" : "border-line"
-      }`}
+      className="border-t border-line py-4 first:border-t-0 first:pt-0 last:pb-0"
     >
       <div className="flex flex-col gap-2">
         <div className="flex items-start gap-3">
@@ -334,7 +332,7 @@ export function GoalCard({
                   className={`${CONTROL_PILL} ${PRIORITY_TEXT[priority]}`}
                   title={`Priority: ${PRIORITY_LABEL[priority]}`}
                 >
-                  <FlagIcon className="h-3.5 w-3.5" filled />
+                  <FlagIcon className="h-3.5 w-3.5" />
                   {PRIORITY_LABEL[priority]}
                 </span>
               )}
@@ -342,7 +340,7 @@ export function GoalCard({
                 <span
                   className={`${CONTROL_PILL} tabular-nums ${
                     overdue
-                      ? "bg-red-50 text-red-600"
+                      ? "bg-red-50 text-red-700"
                       : "bg-brand-soft text-brand"
                   }`}
                   title="Deadline"
@@ -399,12 +397,12 @@ export function GoalCard({
       {(goal.receivedFrom || goal.sharedTo.length > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-10">
           {goal.receivedFrom && (
-            <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand">
+            <span className="rounded bg-brand-soft px-1.5 py-0.5 text-xs font-medium text-brand">
               From {goal.receivedFrom}
             </span>
           )}
           {goal.sharedTo.length > 0 && (
-            <span className="text-[11px] text-muted-fg">
+            <span className="text-xs text-muted-fg">
               Shared to {goal.sharedTo.join(", ")}
             </span>
           )}
@@ -428,7 +426,7 @@ export function GoalCard({
         <div className="rise-in">
           {/* subtasks */}
           {subtasks.length > 0 && (
-            <ul className="mt-4 flex flex-col gap-1">
+            <ul className="mt-2.5 flex flex-col gap-0.5">
               {subtasks.map((s) => (
                 <SubtaskRow
                   key={s.id}
@@ -459,7 +457,7 @@ export function GoalCard({
 
       {confirmComplete && (
         <div
-          className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+          className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
           onClick={() => setConfirmComplete(false)}
           role="dialog"
           aria-modal="true"
@@ -476,7 +474,7 @@ export function GoalCard({
               How much of it did you actually finish? You can edit this later.
             </p>
             <label className="mt-4 flex items-center justify-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-fg">
+              <span className="text-xs font-semibold text-muted-fg">
                 Completion rate
               </span>
               <span className="flex items-center rounded-lg border border-accent px-2 py-1 text-sm font-semibold text-accent-ink focus-within:ring-2 focus-within:ring-accent/30">
@@ -504,14 +502,14 @@ export function GoalCard({
               <button
                 type="button"
                 onClick={() => setConfirmComplete(false)}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
+                className="rounded-full px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
               >
                 Not yet
               </button>
               <button
                 type="button"
                 onClick={confirmCompletion}
-                className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
               >
                 Mark complete
               </button>
@@ -643,7 +641,7 @@ function CompleteButton({
         onClick={onToggle}
         title="Completed — click to reopen"
         aria-label="Mark goal as not completed"
-        className={`${CONTROL_PILL} bg-brand text-white hover:bg-brand-dark`}
+        className={`${CONTROL_PILL} bg-brand-soft text-brand hover:bg-brand-soft/70`}
       >
         <CheckCircleIcon className="h-3.5 w-3.5" />
         Done
@@ -689,7 +687,7 @@ function SubtaskRow({
   const isTemp = s.id.startsWith("temp-");
 
   return (
-    <li className="group flex items-start gap-3 rounded-lg px-1 py-1.5 hover:bg-canvas">
+    <li className="group flex items-start gap-4.5 rounded-lg py-1.5 pl-1.5 pr-1 hover:bg-canvas">
       <input
         type="checkbox"
         checked={s.isDone}
@@ -714,12 +712,12 @@ function SubtaskRow({
         {(s.receivedFrom || s.sharedTo.length > 0) && (
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
             {s.receivedFrom && (
-              <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand">
+              <span className="rounded bg-brand-soft px-1.5 py-0.5 text-xs font-medium text-brand">
                 From {s.receivedFrom}
               </span>
             )}
             {s.sharedTo.length > 0 && (
-              <span className="text-[11px] text-muted-fg">
+              <span className="text-xs text-muted-fg">
                 Shared to {s.sharedTo.join(", ")}
               </span>
             )}
@@ -754,14 +752,14 @@ function DeleteSubtaskButton({ onDelete }: { onDelete: () => void }) {
         <button
           type="button"
           onClick={onDelete}
-          className="rounded bg-red-500 px-1.5 py-0.5 font-medium text-white transition hover:bg-red-600"
+          className="rounded-full bg-danger px-2.5 py-0.5 font-medium text-white transition hover:bg-danger-dark"
         >
           Delete
         </button>
         <button
           type="button"
           onClick={() => setConfirming(false)}
-          className="rounded px-1.5 py-0.5 text-muted-fg transition hover:bg-canvas"
+          className="rounded-full px-1.5 py-0.5 text-muted-fg transition hover:bg-canvas"
         >
           Cancel
         </button>
@@ -773,7 +771,7 @@ function DeleteSubtaskButton({ onDelete }: { onDelete: () => void }) {
     <button
       type="button"
       onClick={() => setConfirming(true)}
-      className="mt-0.5 text-red-500 transition hover:text-red-600"
+      className="mt-0.5 text-red-600 transition hover:text-red-600"
       aria-label="Delete subtask"
     >
       <TrashIcon className="h-4 w-4" />
@@ -854,8 +852,8 @@ function SharePicker({
       </button>
 
       {open && (
-        <div
-          className={`pop-in absolute z-10 mt-1 w-60 rounded-xl border border-line bg-surface p-1 shadow-lg ${
+        <div ref={keepOnScreen}
+          className={`pop-in absolute z-45 mt-1 w-60 rounded-xl border border-line bg-surface p-1 shadow-lg ${
             align === "left" ? "left-0" : "right-0"
           }`}
         >
@@ -890,7 +888,7 @@ function SharePicker({
                 className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-ink transition hover:bg-canvas disabled:cursor-default disabled:text-muted-fg disabled:hover:bg-transparent"
               >
                 <span className="truncate">{m.name}</span>
-                {done && <span className="text-[11px] text-brand">shared</span>}
+                {done && <span className="text-xs text-brand">shared</span>}
               </button>
             );
           })}
@@ -1016,14 +1014,14 @@ function DeleteGoalButton({
         <button
           type="button"
           onClick={() => void deleteGoal(goalId).catch(onError)}
-          className="rounded bg-red-500 px-2 py-1 font-medium text-white hover:bg-red-600"
+          className="rounded-full bg-danger px-2.5 py-1 font-medium text-white hover:bg-danger-dark"
         >
           Delete
         </button>
         <button
           type="button"
           onClick={() => setConfirming(false)}
-          className="rounded px-2 py-1 text-muted-fg hover:bg-canvas"
+          className="rounded-full px-2 py-1 text-muted-fg hover:bg-canvas"
         >
           Cancel
         </button>
@@ -1035,7 +1033,7 @@ function DeleteGoalButton({
     <button
       type="button"
       onClick={() => setConfirming(true)}
-      className={`${CONTROL_PILL} text-red-500 hover:bg-red-50 hover:text-red-600`}
+      className={`${CONTROL_PILL} text-red-600 hover:bg-red-50 hover:text-red-600`}
       aria-label="Delete goal"
     >
       <TrashIcon className="h-3.5 w-3.5" />

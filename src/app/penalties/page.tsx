@@ -51,10 +51,10 @@ export default async function PenaltiesPage() {
     });
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-      <header className="mb-6 flex items-start justify-between gap-4">
+    <div className="page-wrap">
+      <header className="page-head">
         <div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Penalties</h1>
+          <h1 className="page-title">Penalties</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {viewerIsAdmin
               ? "The penalty policy, everyone’s current fines, and a direct line to report a colleague."
@@ -64,38 +64,39 @@ export default async function PenaltiesPage() {
         <BackLink href="/dashboard" label="Dashboard" />
       </header>
 
-      <ReportForm colleagues={colleagues} />
-
       {/* Where a filed report goes next. Reports used to be a notification and
           nothing else; this is the desk they sit on. */}
-      <div className="mt-2 flex justify-end">
+      <ReportForm colleagues={colleagues}>
         <Link
           href="/penalties/reports"
-          className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink"
+          className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink"
         >
           {viewerIsAdmin
             ? `Reports filed${reportCount > 0 ? ` · ${reportCount} open` : ""}`
             : `Reports you've filed${reportCount > 0 ? ` · ${reportCount}` : ""}`}
         </Link>
-      </div>
+      </ReportForm>
 
-      <section className="mt-8">
-        <h2 className="mb-3 px-1 text-sm font-semibold text-ink">
+      <section className="sec">
+        <div className="sec-head"><h2>
           Penalty policy
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+        </h2></div>
+        <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
           {POLICY.map((p) => (
             <div
               key={p.title}
-              className={`rounded-xl border border-line border-t-2 bg-surface p-4 ${p.edge}`}
+              className="border-t border-line pt-3 max-sm:first:border-t-0 max-sm:first:pt-0 sm:border-t-0 sm:pt-0"
             >
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className={`text-sm font-bold ${p.heading}`}>{p.title}</h3>
-                <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-fg">
+              <div className="flex items-baseline justify-between gap-x-3 xl:flex-col">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${p.dot}`} aria-hidden="true" />
+                  {p.title}
+                </h3>
+                <span className="shrink-0 text-xs font-semibold text-muted-fg">
                   {p.scope}
                 </span>
               </div>
-              <ul className="mt-3 flex flex-col">
+              <ul className="mt-1.5 flex flex-col">
                 {p.rows.map((r) => (
                   <li
                     key={r.label}
@@ -109,7 +110,7 @@ export default async function PenaltiesPage() {
                       {r.label}
                     </span>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${p.chip}`}
+                      className="shrink-0 text-xs font-semibold tabular-nums text-ink"
                     >
                       {r.amount}
                     </span>
@@ -124,31 +125,31 @@ export default async function PenaltiesPage() {
             </div>
           ))}
         </div>
-        <p className="mt-3 px-1 text-xs text-muted-fg">
+        <p className="mt-3 text-xs text-muted-fg">
           {POLICY_EXCEPTIONS}
         </p>
       </section>
 
       {viewerIsAdmin && (grandOutstanding > 0 || grandPaid > 0) && (
-        <section className="mt-8">
-          <h2 className="mb-3 px-1 text-sm font-semibold text-ink">
+        <section className="sec">
+          <div className="sec-head"><h2>
             Where the team stands
-          </h2>
+          </h2></div>
           <LedgerBar settled={grandPaid} outstanding={grandOutstanding} />
         </section>
       )}
 
       {viewerIsAdmin && (
-        <section className="mt-8">
-          <h2 className="mb-1 px-1 text-sm font-semibold text-ink">
+        <section className="sec">
+          <div className="sec-head"><h2>
             Active fines
           </h2>
-          <p className="mb-3 px-1 text-xs text-muted-fg">
+          <p className="mt-1 text-sm text-muted-fg">
             Outstanding fines by reason — what each person still owes. Tap a
             person to see each fine. Settle any amount once it&rsquo;s been cut
             from their salary: it clears their oldest fines first, and whatever
             it doesn&rsquo;t cover stays here as a part-paid balance.
-          </p>
+          </p></div>
           {rows.length > 0 ? (
             <PenaltyMatrix
               rows={rows}
@@ -156,7 +157,7 @@ export default async function PenaltiesPage() {
               viewerIsAdmin={viewerIsAdmin}
             />
           ) : (
-            <div className="rounded-xl border border-line bg-surface px-4 py-8 text-center">
+            <div className="panel text-center">
               <p className="text-sm font-semibold text-green-700">
                 No outstanding fines 🎉
               </p>
@@ -169,15 +170,15 @@ export default async function PenaltiesPage() {
       )}
 
       {viewerIsAdmin && archiveRows.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-1 px-1 text-sm font-semibold text-ink">
+        <section className="sec">
+          <div className="sec-head"><h2>
             Settled
           </h2>
-          <p className="mb-3 px-1 text-xs text-muted-fg">
+          <p className="mt-1 text-sm text-muted-fg">
             Every settlement recorded — cut from a salary and put against their
             fines. {formatMoney(grandPaid)} paid to date. Tap a person for the
             receipts; undo one and the fines it paid go back to outstanding.
-          </p>
+          </p></div>
           <FineArchive rows={archiveRows} viewerIsAdmin={viewerIsAdmin} />
         </section>
       )}

@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // Development only: its badge would sit on the account button otherwise.
+  devIndicators: { position: "top-right" },
   experimental: {
     serverActions: {
       // The payroll filing form uploads expense receipts (≤4MB each, capped in

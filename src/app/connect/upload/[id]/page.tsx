@@ -23,9 +23,9 @@ export default async function UploadPage({
   const upload = await uploadFor(user.id, (await params).id);
 
   return (
-    <main className="flex flex-1 justify-center bg-canvas px-6 py-10">
-      <div className="w-full max-w-lg self-start rounded-2xl border border-line bg-surface p-8 shadow-sm">
-        <h1 className="break-words text-2xl font-bold text-ink">
+    <main className="page-wrap">
+      <div className="panel mx-auto max-w-lg">
+        <h1 className="page-title break-words">
           {upload ? upload.label : "Upload a file"}
         </h1>
         {!upload ? (

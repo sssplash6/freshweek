@@ -1,8 +1,9 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useRef, useState, useTransition } from "react";
 import { reportColleagues } from "../actions";
-import { useDismissible } from "@/lib/useDismissible";
+import { keepOnScreen, useDismissible } from "@/lib/useDismissible";
 
 export type Colleague = {
   id: string;
@@ -16,7 +17,14 @@ export type Colleague = {
  * field plus a multi-select dropdown of colleagues. Submitting delivers the
  * report to the admin accounts (lib/admin.ts) via the notification system.
  */
-export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
+export function ReportForm({
+  colleagues,
+  children,
+}: {
+  colleagues: Colleague[];
+  /** What sits at the end of the heading row: the way to the filed reports. */
+  children?: React.ReactNode;
+}) {
   const [reason, setReason] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false);
@@ -54,14 +62,17 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
   }
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold text-ink">Report a colleague</h2>
-      <p className="mt-0.5 text-xs text-muted-fg">
+    <section className="sec">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="sec-title">Report a colleague</h2>
+        {children}
+      </div>
+      <p className="mb-2.5 mt-1 text-sm text-muted-fg">
         Goes straight to the admin team. Say what happened and pick who
         it&rsquo;s about — e.g. no response within 2 business days.
       </p>
 
-      <div className="mt-3 flex flex-wrap items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <input
           type="text"
           value={reason}
@@ -81,7 +92,7 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
             onClick={() => setOpen((v) => !v)}
             aria-haspopup="true"
             aria-expanded={open}
-            className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition hover:border-brand/40"
+            className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition hover:border-brand/40"
           >
             {chosen.length === 0 ? (
               <span className="text-muted-fg">Select colleagues…</span>
@@ -91,7 +102,7 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
                   {chosen.slice(0, 4).map((c) => (
                     <span
                       key={c.id}
-                      className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ring-1 ring-surface ${c.bg}`}
+                      className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ring-1 ring-surface ${c.bg}`}
                       aria-hidden="true"
                     >
                       {c.emoji}
@@ -103,12 +114,7 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
                   : `${chosen.length} colleagues`}
               </span>
             )}
-            <span
-              className={`text-muted-fg transition-transform ${open ? "rotate-180" : ""}`}
-              aria-hidden="true"
-            >
-              ▾
-            </span>
+            <ChevronIcon className={`h-3.5 w-3.5 text-muted-fg transition-transform ${open ? "-rotate-90" : "rotate-90"}`} />
           </button>
 
           {/* Real checkboxes rather than a hand-rolled listbox. The roles that
@@ -118,7 +124,7 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
               the first place. A checkbox group is what this control actually
               is, and the browser handles the keyboard for free. */}
           {open && (
-            <ul
+            <ul ref={keepOnScreen}
               role="group"
               aria-label="Colleagues to report"
               className="pop-in absolute right-0 z-10 mt-2 max-h-72 w-64 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg"
@@ -155,7 +161,7 @@ export function ReportForm({ colleagues }: { colleagues: Colleague[] }) {
           type="button"
           disabled={!canSubmit}
           onClick={submit}
-          className="shrink-0 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="shrink-0 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isPending ? "Sending…" : "Send report"}
         </button>

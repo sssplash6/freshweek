@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PenIcon } from "./icons";
+import { CheckIcon, ChevronIcon, PenIcon } from "./icons";
 import { EditArchivedWeekModal } from "./EditArchivedWeekModal";
 import type { GoalView, TeamMember } from "./GoalCard";
 
@@ -71,19 +71,19 @@ export function WeekArchive({
   }
 
   return (
-    <div>
-      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-fg">
+    <div className="card">
+      <h2 className="sec-title">
         Archive
       </h2>
 
       {weeks.length === 0 ? (
-        <p className="mt-3 px-1 text-sm text-muted-fg">
+        <p className="mt-3 text-sm text-muted-fg">
           No past {periodNoun}s yet.
         </p>
       ) : (
-        <ul className="mt-3 flex flex-col gap-1.5">
+        <ul className="mt-1 flex flex-col">
           {weeks.slice(0, limit).map((week) => (
-            <li key={week.id}>
+            <li key={week.id} className="border-t border-line first:border-t-0">
               <WeekRow
                 week={week}
                 periodNoun={periodNoun}
@@ -139,17 +139,17 @@ function WeekRow({
 }) {
   const assigned = week.assignedTasks ?? [];
   return (
-    <div className="rounded-xl border border-line bg-surface">
+    <div>
       <div className="flex items-center">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left transition hover:bg-canvas ${
-            editable ? "rounded-l-xl" : "rounded-xl"
-          }`}
+          className={`flex min-w-0 flex-1 items-center gap-2 py-2.5 text-left transition hover:row-wash`}
         >
-          <Chevron open={open} />
+          <ChevronIcon
+            className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition-transform ${open ? "rotate-90" : ""}`}
+          />
           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
             {week.label}
           </span>
@@ -163,7 +163,7 @@ function WeekRow({
             onClick={onEdit}
             aria-label={`Edit week ${week.label}`}
             title="Edit this week"
-            className="mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-fg transition hover:bg-brand-soft hover:text-brand"
+            className="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-fg transition hover:bg-brand-soft hover:text-brand"
           >
             <PenIcon className="h-3.5 w-3.5" />
           </button>
@@ -171,7 +171,7 @@ function WeekRow({
       </div>
 
       {open && (
-        <div className="rise-in border-t border-line px-3 py-3">
+        <div className="rise-in border-t border-line py-2">
           {week.goals.length === 0 && assigned.length === 0 ? (
             <p className="text-sm text-muted-fg">No goals this {periodNoun}.</p>
           ) : (
@@ -207,19 +207,17 @@ function AssignedSummary({
 }) {
   return (
     <div className={spaced ? "mt-3 border-t border-line pt-3" : ""}>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+      <p className="text-xs font-semibold text-muted-fg">
         Assigned by admin
       </p>
       <ul className="mt-1.5 flex flex-col gap-1">
         {tasks.map((t) => (
           <li key={t.id} className="flex items-start gap-1.5 text-xs">
-            <span className="mt-px shrink-0 text-accent-ink" aria-hidden>
-              ✓
-            </span>
+            <CheckIcon className="mt-0.5 h-3 w-3 shrink-0 text-accent-ink" />
             <span className="min-w-0 flex-1 break-words text-muted-fg">
               <span className="line-through">{t.title}</span>
               {t.deadlineLabel && (
-                <span className="whitespace-nowrap text-[11px]">
+                <span className="whitespace-nowrap text-xs">
                   {` · due ${t.deadlineLabel}`}
                 </span>
               )}
@@ -248,14 +246,17 @@ function GoalSummary({ goal }: { goal: ArchivedGoal }) {
             hasSubtasks ? "cursor-pointer" : "cursor-default"
           }`}
         >
-          {hasSubtasks && <Chevron open={open} />}
+          {hasSubtasks && <ChevronIcon
+            className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition-transform ${open ? "rotate-90" : ""}`}
+          />}
           <span className="min-w-0 flex-1 break-words text-sm font-medium text-ink">
             {goal.title}
           </span>
         </button>
         {goal.completed && (
-          <span className="shrink-0 text-xs font-semibold text-brand">
-            ✓ Completed
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand">
+            <CheckIcon className="h-3 w-3" />
+            Completed
           </span>
         )}
         <span className="shrink-0 text-xs font-semibold tabular-nums text-accent-ink">
@@ -274,14 +275,14 @@ function GoalSummary({ goal }: { goal: ArchivedGoal }) {
         <ul className="rise-in mt-2 flex flex-col gap-0.5">
           {goal.subtasks.map((s) => (
             <li key={s.id} className="flex items-start gap-1.5 text-xs">
-              <span
-                className={`mt-px shrink-0 ${
-                  s.isDone ? "text-accent-ink" : "text-muted-fg"
-                }`}
-                aria-hidden
-              >
-                {s.isDone ? "✓" : "○"}
-              </span>
+              {s.isDone ? (
+                <CheckIcon className="mt-0.5 h-3 w-3 shrink-0 text-accent-ink" />
+              ) : (
+                <span
+                  className="mx-0.5 mt-1 h-2 w-2 shrink-0 rounded-full border border-muted-fg"
+                  aria-hidden="true"
+                />
+              )}
               <span
                 className={
                   s.isDone ? "text-muted-fg line-through" : "text-ink"
@@ -294,34 +295,15 @@ function GoalSummary({ goal }: { goal: ArchivedGoal }) {
         </ul>
       )}
 
-      <p className="mt-1.5 text-[11px] text-muted-fg">
+      <p className="mt-1.5 text-xs text-muted-fg">
         {done}/{goal.subtasks.length} done
       </p>
 
       {goal.incompleteReason && (
-        <p className="mt-1 text-[11px] italic text-muted-fg">
+        <p className="mt-1 text-xs italic text-muted-fg">
           “{goal.incompleteReason}”
         </p>
       )}
     </li>
-  );
-}
-
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition-transform ${
-        open ? "rotate-90" : ""
-      }`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M6 4l4 4-4 4" />
-    </svg>
   );
 }

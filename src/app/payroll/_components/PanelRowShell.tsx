@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useState, type ReactNode } from "react";
 import { PanelFlags, type PanelFlag } from "./PanelFlags";
 
@@ -64,14 +65,14 @@ export function PanelRowShell({
   const [open, setOpen] = useState(false);
 
   return (
-    <li className="rounded-xl border border-line bg-surface">
+    <li className="panel-flush">
       <div className="flex items-center">
-        {select && <span className="pl-2">{select}</span>}
+        {select && <span className="empty:hidden">{select}</span>}
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-3 px-4 py-3 text-left"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-2 text-left"
         >
           <span
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base ${summary.bg}`}
@@ -87,35 +88,35 @@ export function PanelRowShell({
               {[summary.deptLine, summary.metaLine].filter(Boolean).join(" · ") || "—"}
             </span>
           </span>
+          {/* Under the name on phones, where there is no room beside it. */}
+          <span className="flex flex-wrap items-center gap-x-3 max-sm:-mt-2 max-sm:w-full max-sm:pl-11 sm:contents">
           <PanelFlags flags={summary.flags} />
           {/* Finance pays out per source, so it belongs on the row itself and
               not only in the detail — a run of rows reads as a payout list. */}
           {summary.sourceLabel && (
-            <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold text-muted-fg">
+            <span className="shrink-0 text-xs font-semibold text-muted-fg">
               {summary.sourceLabel}
             </span>
           )}
           {summary.statusLabel && (
             <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${summary.statusBadge ?? ""}`}
+              className={`shrink-0 text-xs font-semibold ${summary.statusBadge ?? ""}`}
             >
               {summary.statusLabel}
             </span>
           )}
+          <span className="flex shrink-0 items-center gap-3">
           <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">
             {summary.netLabel}
           </span>
-          <span
-            className={`shrink-0 text-muted-fg transition-transform ${open ? "rotate-180" : ""}`}
-            aria-hidden="true"
-          >
-            ▾
+          <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition-transform ${open ? "-rotate-90" : "rotate-90"}`} />
+          </span>
           </span>
         </button>
       </div>
 
       {open && (
-        <div className="rise-in border-t border-line px-4 py-3">
+        <div className="rise-in pb-5">
           {children}
           {footer}
         </div>

@@ -29,10 +29,10 @@ export function PendingSignups({
 }) {
   if (signups.length === 0) return null;
   return (
-    <section className="rounded-xl border border-amber-200 bg-amber-50/40">
-      <div className="flex items-baseline gap-2 border-b border-amber-200/70 px-4 py-3">
-        <h2 className="text-sm font-bold text-ink">Waiting for approval</h2>
-        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-amber-800">
+    <section className="card">
+      <div className="flex items-baseline gap-2 border-b border-line pb-2.5">
+        <h2 className="sec-title">Waiting for approval</h2>
+        <span className="text-xs font-semibold tabular-nums text-amber-800">
           {signups.length}
         </span>
         <span className="min-w-0 flex-1 truncate text-xs text-muted-fg">
@@ -72,7 +72,7 @@ function SignupRow({
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-3 border-b border-amber-200/50 px-4 py-3 last:border-0">
+    <li className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-b-0">
       <span
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg ${s.bg}`}
         aria-hidden="true"
@@ -93,12 +93,12 @@ function SignupRow({
         {error && <p className="text-xs text-red-600">{error}</p>}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:pl-12">
         <button
           type="button"
           disabled={isPending}
           onClick={() => run(() => approveSignup(s.id))}
-          className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+          className="shrink-0 whitespace-nowrap rounded-full bg-brand px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
         >
           {isPending ? "…" : "Approve"}
         </button>
@@ -108,7 +108,7 @@ function SignupRow({
               type="button"
               disabled={isPending}
               onClick={() => run(() => rejectSignup(s.id))}
-              className="whitespace-nowrap rounded bg-red-500 px-2 py-1 font-medium text-white transition hover:bg-red-600 disabled:opacity-50"
+              className="whitespace-nowrap rounded-full bg-danger px-2.5 py-1 font-medium text-white transition hover:bg-danger-dark disabled:opacity-50"
             >
               {isPending ? "Removing…" : "Remove account"}
             </button>
@@ -116,7 +116,7 @@ function SignupRow({
               type="button"
               disabled={isPending}
               onClick={() => setConfirming(false)}
-              className="rounded px-2 py-1 text-muted-fg transition hover:bg-canvas"
+              className="rounded-full px-2 py-1 text-muted-fg transition hover:bg-canvas"
             >
               Cancel
             </button>
@@ -126,7 +126,7 @@ function SignupRow({
             type="button"
             disabled={isPending}
             onClick={() => setConfirming(true)}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+            className="shrink-0 whitespace-nowrap rounded-full border border-red-200 px-3 py-1.5 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
           >
             Remove
           </button>

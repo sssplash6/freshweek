@@ -93,7 +93,7 @@ export function FinanceRow({
               type="button"
               disabled={isPending}
               onClick={confirm}
-              className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isPending && !declining ? "Confirming…" : "Confirm payment"}
             </button>
@@ -105,7 +105,7 @@ export function FinanceRow({
                   setError(null);
                   setEditing(true);
                 }}
-                className="rounded-lg border border-line px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-full border border-line px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Edit figures…
               </button>
@@ -117,7 +117,7 @@ export function FinanceRow({
                 setError(null);
                 setDeclining(true);
               }}
-              className="rounded-lg border border-red-200 px-3.5 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50/60 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full border border-red-200 px-3.5 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50/60 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Decline…
             </button>
@@ -135,7 +135,7 @@ export function FinanceRow({
 
           {declining && (
             <div
-              className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+              className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
               role="dialog"
               aria-modal="true"
               aria-label={`Decline ${summary.name}'s request`}
@@ -163,7 +163,7 @@ export function FinanceRow({
                     type="button"
                     disabled={isPending}
                     onClick={() => setDeclining(false)}
-                    className="rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-canvas"
+                    className="rounded-full border border-line px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-canvas"
                   >
                     Cancel
                   </button>
@@ -171,7 +171,7 @@ export function FinanceRow({
                     type="button"
                     disabled={isPending || note.trim().length === 0}
                     onClick={decline}
-                    className="rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-full bg-danger px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-danger-dark disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isPending ? "Declining…" : "Decline request"}
                   </button>

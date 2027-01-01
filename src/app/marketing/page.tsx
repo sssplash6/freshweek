@@ -102,19 +102,19 @@ export default async function MarketingPage() {
             : "Nothing overdue",
     },
   ];
-  const toneText = { plain: "text-ink", warn: "text-chart-warn", bad: "text-chart-bad" };
+  const toneText = { plain: "text-ink", warn: "text-amber-700", bad: "text-red-700" };
 
   return (
     <div
       data-readonly={viewOnly ? "" : undefined}
-      className="mx-auto w-full max-w-6xl flex-1 px-4 py-8"
+      className="page-wrap"
     >
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="page-head">
         <div className="min-w-0">
-          <div className="text-xs font-semibold uppercase tracking-widest text-brand">
+          <div className="text-base text-muted-fg">
             Marketing
           </div>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Content plan</h1>
+          <h1 className="page-title">Content plan</h1>
           <p className="mt-1 text-sm text-muted-fg">
             {viewOnly
               ? "View only: the marketing team runs this plan."
@@ -126,7 +126,7 @@ export default async function MarketingPage() {
       </header>
 
       {memberViews.length === 0 && (
-        <div className="mb-6 rounded-xl border border-chart-warn/50 bg-surface px-4 py-3 text-sm text-ink">
+        <div className="mb-4 rounded-xl border border-chart-warn/50 bg-surface px-4 py-3 text-sm text-ink">
           Nobody is in the Marketing department yet, so there’s no one to assign
           shoots or tasks to.{" "}
           {access.manager && (
@@ -139,15 +139,15 @@ export default async function MarketingPage() {
 
       <nav
         aria-label="Content plan at a glance"
-        className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4"
+        className="card mb-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4"
       >
         {tiles.map((t) => (
           <a
             key={t.label}
             href={t.href}
-            className="group rounded-xl border border-line bg-surface px-4 py-3 transition hover:border-brand/40 hover:bg-canvas"
+            className="group"
           >
-            <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+            <span className="block text-xs font-semibold text-muted-fg transition group-hover:text-brand">
               {t.label}
             </span>
             <span className={`mt-1 block text-2xl font-bold tabular-nums ${toneText[t.tone]}`}>
@@ -164,7 +164,7 @@ export default async function MarketingPage() {
         ))}
       </nav>
 
-      <div className="mb-10">
+      <div className="mb-4">
         <CalendarPanel
           shoots={shootRows}
           posts={postRows}
@@ -175,7 +175,7 @@ export default async function MarketingPage() {
         />
       </div>
 
-      <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-8">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <ShootsPanel
           awaiting={awaitingShoots}
           upcoming={upcomingShoots}
@@ -192,7 +192,7 @@ export default async function MarketingPage() {
         />
       </div>
 
-      <div className="mt-10">
+      <div className="mt-4">
         <TasksPanel
           open={openTasks}
           done={doneTasks}

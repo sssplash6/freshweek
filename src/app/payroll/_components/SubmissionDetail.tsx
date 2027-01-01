@@ -48,7 +48,7 @@ export function SubmissionDetail({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-lg border border-line bg-canvas/60 p-3">
+      <div className="border-t border-line pt-3">
         <dl className="flex flex-col gap-1">
           {mathRows.map((r) => (
             <div key={r.label} className="flex items-center justify-between text-sm">
@@ -87,7 +87,7 @@ export function SubmissionDetail({
       />
 
       {view.expenses.length > 0 && (
-        <div className="rounded-lg border border-line p-3">
+        <div className="border-t border-line pt-3">
           <h4 className="text-xs font-semibold text-ink">Expenses</h4>
           <ul className="mt-2 flex flex-col">
             {view.expenses.map((e) => (
@@ -128,7 +128,7 @@ export function SubmissionDetail({
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-fg">
             Source
-            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand">
+            <span className="text-xs font-semibold text-brand">
               {view.paymentLine}
             </span>
           </p>
@@ -151,14 +151,14 @@ export function SubmissionDetail({
           href={`/payroll/submissions/${view.id}/pdf`}
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 whitespace-nowrap rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-canvas"
+          className="shrink-0 whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-canvas"
         >
           Invoice PDF ↗
         </a>
       </div>
 
       <div className="border-t border-line pt-2">
-        <h4 className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <h4 className="text-xs font-semibold text-muted-fg">
           History
         </h4>
         <ul className="mt-1.5 flex flex-col gap-1">

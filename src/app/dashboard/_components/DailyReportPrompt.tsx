@@ -1,5 +1,6 @@
+import { NavSymbol } from "@/app/_components/navSymbols";
 import Link from "next/link";
-import { PenIcon, ChevronIcon } from "./icons";
+import { ChevronIcon } from "./icons";
 
 /**
  * The reporter's way into /daily-reports from the dashboard (which hides the
@@ -20,26 +21,21 @@ export function DailyReportPrompt({
   return (
     <Link
       href="/daily-reports"
-      className="group flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 transition hover:bg-canvas"
+      className="card group flex items-center gap-3 transition hover:border-brand/40"
     >
-      <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
-        aria-hidden="true"
-      >
-        <PenIcon className="h-4 w-4" />
-      </span>
+      <NavSymbol name="daily" hue="orange" />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-ink">
           Daily report
         </span>
         <span className="block text-xs">
           {yesterdayOpen ? (
-            <span className="font-medium text-chart-warn">
+            <span className="font-medium text-amber-700">
               Yesterday not sent — due by 5 AM
             </span>
           ) : sentTimeLabel ? (
             <>
-              <span className="font-medium text-chart-good">
+              <span className="font-medium text-green-700">
                 {`Sent ${sentTimeLabel}`}
               </span>
               <span className="text-muted-fg"> · edit anytime</span>

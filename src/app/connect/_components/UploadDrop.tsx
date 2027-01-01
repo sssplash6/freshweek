@@ -83,7 +83,7 @@ export function UploadDrop({
         {megabytes(maxBytes)}.
       </p>
       <label
-        className={`cursor-pointer rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${
+        className={`cursor-pointer rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${
           busy ? "pointer-events-none opacity-60" : ""
         }`}
       >

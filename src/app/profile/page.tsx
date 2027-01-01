@@ -66,20 +66,22 @@ export default async function ProfilePage() {
   const joinable = departments.filter((d) => !mine.has(d.id));
 
   return (
-    <main className="flex flex-1 justify-center bg-canvas px-6 py-10">
-      <div className="w-full max-w-lg">
-        <BackLink href="/dashboard" label="My dashboard" />
-
-        <div className="mt-4 rounded-2xl border border-line bg-surface p-8 shadow-sm">
-          <h1 className="mt-1 text-2xl font-bold text-ink">Your profile</h1>
-          <p className="mt-2 text-sm text-muted-fg">
+    <main className="page-wrap">
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">Your profile</h1>
+          <p className="mt-1 text-sm text-muted-fg">
             Update your details. Socials appear on{" "}
             <Link href="/team" className="font-medium text-brand hover:underline">
               Team
             </Link>
             .
           </p>
-
+        </div>
+        <BackLink href="/dashboard" label="My dashboard" />
+      </header>
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <div className="panel">
           <ProfileForm
             defaults={{
               name: user.name ?? "",
@@ -93,6 +95,7 @@ export default async function ProfilePage() {
           />
         </div>
 
+        <div>
         <ProfileAnimal
           assigned={user.avatar}
           seed={user.email ?? user.name}
@@ -104,8 +107,8 @@ export default async function ProfilePage() {
         <ProfileDepartments memberships={memberships} joinable={joinable} />
 
         {mcpEnabled() && (
-          <div className="mt-4 rounded-2xl border border-line bg-surface p-8 shadow-sm">
-            <h2 className="text-lg font-bold text-ink">Claude and ChatGPT</h2>
+          <div className="mt-4 panel">
+            <h2 className="sec-title">Claude and ChatGPT</h2>
             <p className="mt-1 text-sm text-muted-fg">
               Use FreshWeek from your own Claude or ChatGPT, and see which apps
               you have connected.
@@ -118,6 +121,7 @@ export default async function ProfilePage() {
             </Link>
           </div>
         )}
+        </div>
       </div>
     </main>
   );

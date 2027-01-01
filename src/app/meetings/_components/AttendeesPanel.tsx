@@ -58,7 +58,7 @@ export function AttendeesPanel({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
+    <div className="space-y-3 panel">
       <AttendeePicker
         people={people}
         userIds={userIds}
@@ -73,7 +73,7 @@ export function AttendeesPanel({
         <button
           type="button"
           onClick={() => setEditing(false)}
-          className="rounded-lg px-3 py-1.5 text-sm font-semibold text-muted-fg transition hover:text-ink"
+          className="rounded-full px-3 py-1.5 text-sm font-semibold text-muted-fg transition hover:text-ink"
         >
           Cancel
         </button>
@@ -81,7 +81,7 @@ export function AttendeesPanel({
           type="button"
           onClick={save}
           disabled={pending}
-          className="rounded-lg bg-brand px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+          className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
         >
           {pending ? "Saving..." : "Save attendees"}
         </button>

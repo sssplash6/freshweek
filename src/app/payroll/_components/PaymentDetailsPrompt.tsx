@@ -1,5 +1,6 @@
 "use client";
 
+import { NavSymbol } from "@/app/_components/navSymbols";
 import { useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "@/lib/useModalFocus";
@@ -110,9 +111,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
       onClick={() => setReopened(true)}
       className="rise-in mb-4 flex w-full items-center gap-3 rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-3 text-left transition hover:bg-orange-50"
     >
-      <span className="text-lg" aria-hidden="true">
-        💳
-      </span>
+      <NavSymbol name="payroll" hue="green" />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-orange-800">
           {`Finance needs your ${PAYROLL_METHOD_LABEL[pending.method]} details`}
@@ -121,7 +120,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
           {`Your ${pending.periodLabel} pay request can't be paid until they're in.`}
         </span>
       </span>
-      <span className="shrink-0 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white">
+      <span className="shrink-0 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white">
         Add details
       </span>
     </button>
@@ -134,7 +133,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+            className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
             onClick={() => !isPending && close()}
             role="dialog"
             aria-modal="true"
@@ -155,7 +154,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
               <div className="mt-4 flex flex-col gap-3">
                 {fields.map((f) => (
                   <label key={f.key} className="flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-muted-fg">
+                    <span className="text-xs font-medium text-muted-fg">
                       {f.label}
                     </span>
                     {f.kind === "note" ? (
@@ -202,7 +201,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
                   type="button"
                   disabled={isPending}
                   onClick={close}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-muted-fg transition hover:bg-line"
+                  className="rounded-full px-3 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
                 >
                   Not now
                 </button>
@@ -210,7 +209,7 @@ export function PaymentDetailsPrompt({ pending }: { pending: PendingDetails }) {
                   type="button"
                   disabled={isPending}
                   onClick={submit}
-                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+                  className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
                 >
                   {isPending ? "Sending…" : "Send to finance"}
                 </button>

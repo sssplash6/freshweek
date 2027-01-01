@@ -49,7 +49,7 @@ export function PdfNotes({
     });
   }
 
-  const quiet = "rounded-lg px-3 py-2 text-sm font-semibold text-muted-fg transition hover:text-ink";
+  const quiet = "rounded-full px-3 py-2 text-sm font-semibold text-muted-fg transition hover:text-ink";
 
   return (
     <div className="space-y-3">
@@ -72,7 +72,7 @@ export function PdfNotes({
           <button
             type="submit"
             disabled={pending}
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
           >
             Save
           </button>
@@ -95,7 +95,7 @@ export function PdfNotes({
                     }),
                 )
               }
-              className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
               {sentAtLabel ? "Send again" : "Send to attendees"}
             </button>
@@ -104,7 +104,7 @@ export function PdfNotes({
             href={src}
             target="_blank"
             rel="noopener"
-            className="rounded-lg border border-line px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
+            className="rounded-full border border-line px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
           >
             Open
           </a>
@@ -151,7 +151,7 @@ export function PdfNotes({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="rounded-lg px-3 py-2 text-sm font-semibold text-red-600 transition hover:text-red-700"
+                className="rounded-full px-3 py-2 text-sm font-semibold text-red-600 transition hover:text-red-700"
               >
                 Delete
               </button>

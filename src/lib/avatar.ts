@@ -187,3 +187,12 @@ export function resolveAvatar(
   }
   return presetAvatar(seed);
 }
+
+/** What stands in for the animal of somebody who has no account any more. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/);
+  return [words[0], words.length > 1 ? words[words.length - 1] : ""]
+    .map((w) => [...w][0] ?? "")
+    .join("")
+    .toUpperCase();
+}

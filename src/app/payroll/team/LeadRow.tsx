@@ -87,7 +87,7 @@ export function LeadRow({
               type="button"
               disabled={isPending}
               onClick={approve}
-              className="rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full bg-brand px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isPending && !sendingBack
                 ? "Approving…"
@@ -100,7 +100,7 @@ export function LeadRow({
                 setError(null);
                 setSendingBack(true);
               }}
-              className="rounded-lg border border-red-200 px-3.5 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50/60 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full border border-red-200 px-3.5 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50/60 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Send back…
             </button>
@@ -109,7 +109,7 @@ export function LeadRow({
 
           {sendingBack && (
             <div
-              className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+              className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
               role="dialog"
               aria-modal="true"
               aria-label={`Send ${summary.name}'s request back`}
@@ -138,7 +138,7 @@ export function LeadRow({
                     type="button"
                     disabled={isPending}
                     onClick={() => setSendingBack(false)}
-                    className="rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-canvas"
+                    className="rounded-full border border-line px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-canvas"
                   >
                     Cancel
                   </button>
@@ -146,7 +146,7 @@ export function LeadRow({
                     type="button"
                     disabled={isPending || note.trim().length === 0}
                     onClick={sendBack}
-                    className="rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-full bg-danger px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-danger-dark disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isPending ? "Sending back…" : "Send it back"}
                   </button>

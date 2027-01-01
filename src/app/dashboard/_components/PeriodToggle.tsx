@@ -16,7 +16,7 @@ export function PeriodToggle({
   showDaily?: boolean;
 }) {
   return (
-    <nav className="mb-6 flex gap-6 border-b border-line">
+    <nav className="mb-4 flex gap-6 border-b border-line">
       {showDaily && (
         <Tab href="/daily-reports" active={false}>
           Daily

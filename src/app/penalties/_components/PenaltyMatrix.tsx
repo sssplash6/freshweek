@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { Fragment, useState } from "react";
 import { formatMoney } from "@/lib/penalties";
 import { REASONS } from "../reasons";
@@ -56,13 +57,13 @@ export function PenaltyMatrix({
   } | null>(null);
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+    <div className="overflow-x-auto panel-flush">
       <table className="w-full min-w-[52rem] text-sm">
         <thead>
-          <tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
-            <th className="px-4 py-3 font-semibold">Employee</th>
+          <tr className="border-b border-line text-left text-xs font-semibold text-muted-fg">
+            <th className="px-4 py-2 font-semibold">Employee</th>
             {REASONS.map((r) => (
-              <th key={r.type} className="px-3 py-3 font-semibold">
+              <th key={r.type} className="px-3 py-2 font-semibold">
                 <span className="flex items-center gap-1.5">
                   <span
                     className={`h-2 w-2 rounded-full ${r.dot}`}
@@ -72,8 +73,8 @@ export function PenaltyMatrix({
                 </span>
               </th>
             ))}
-            <th className="px-4 py-3 text-right font-semibold">Outstanding</th>
-            <th className="px-4 py-3 font-semibold">
+            <th className="px-4 py-2 text-right font-semibold">Outstanding</th>
+            <th className="px-4 py-2 font-semibold">
               {viewerIsAdmin ? "Settle" : "Status"}
             </th>
           </tr>
@@ -86,8 +87,8 @@ export function PenaltyMatrix({
               <Fragment key={r.id}>
                 <tr
                   className={`border-b border-line transition last:border-b-0 ${
-                    canExpand ? "hover:bg-canvas/60" : ""
-                  } ${open ? "bg-canvas/60" : ""}`}
+                    canExpand ? "hover:row-wash" : ""
+                  } ${open ? "row-wash" : ""}`}
                 >
                   <td className="px-4 py-2.5">
                     {/* The expand toggle is a real button so keyboard users can
@@ -118,14 +119,9 @@ export function PenaltyMatrix({
                         )}
                       </span>
                       {canExpand && (
-                        <span
-                          className={`shrink-0 text-muted-fg transition group-hover:text-ink ${
+                        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition group-hover:text-ink ${
                             open ? "rotate-90" : ""
-                          }`}
-                          aria-hidden="true"
-                        >
-                          ›
-                        </span>
+                          }`} />
                       )}
                     </button>
                   </td>
@@ -133,7 +129,7 @@ export function PenaltyMatrix({
                     <td key={REASONS[i].type} className="px-3 py-2.5">
                       {amount > 0 ? (
                         <span
-                          className={`inline-block rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${REASONS[i].chip}`}
+                          className={`inline-block text-xs font-semibold tabular-nums ${REASONS[i].chip}`}
                         >
                           {formatMoney(amount)}
                         </span>
@@ -143,7 +139,7 @@ export function PenaltyMatrix({
                     </td>
                   ))}
                   <td className="px-4 py-2.5 text-right">
-                    <span className="font-bold tabular-nums text-red-600">
+                    <span className="font-bold tabular-nums text-red-700">
                       {formatMoney(r.outstanding)}
                     </span>
                     {/* Only worth the extra line once part of the balance has
@@ -154,7 +150,7 @@ export function PenaltyMatrix({
                           paid={r.partPaid}
                           total={r.partPaid + r.outstanding}
                         />
-                        <span className="mt-0.5 block text-[10px] tabular-nums text-green-700">
+                        <span className="mt-0.5 block text-xs tabular-nums text-green-700">
                           {formatMoney(r.partPaid)} paid of{" "}
                           {formatMoney(r.partPaid + r.outstanding)}
                         </span>
@@ -173,12 +169,12 @@ export function PenaltyMatrix({
                           })
                         }
                         title="Record money cut from this person's salary"
-                        className="shrink-0 rounded-lg bg-brand px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-brand-dark"
+                        className="shrink-0 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-brand-dark"
                       >
                         Settle…
                       </button>
                     ) : (
-                      <span className="text-xs font-semibold tabular-nums text-red-600">
+                      <span className="text-xs font-semibold tabular-nums text-red-700">
                         {formatMoney(r.outstanding)} unpaid
                       </span>
                     )}
@@ -203,7 +199,7 @@ export function PenaltyMatrix({
                           />
                         ))}
                       </ul>
-                      <p className="mt-1.5 text-[10px] text-muted-fg">
+                      <p className="mt-1.5 text-xs text-muted-fg">
                         A settlement is applied to the oldest fine first.
                       </p>
                     </td>
@@ -217,12 +213,12 @@ export function PenaltyMatrix({
           <tfoot>
             <tr className="border-t border-line bg-canvas/60">
               <td
-                className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-fg"
+                className="py-2.5 text-xs font-semibold text-muted-fg"
                 colSpan={1 + REASONS.length}
               >
                 Team total outstanding
               </td>
-              <td className="px-4 py-2.5 text-right font-bold tabular-nums text-red-600">
+              <td className="px-4 py-2.5 text-right font-bold tabular-nums text-red-700">
                 {formatMoney(grandOutstanding)}
               </td>
               <td className="px-4 py-2.5" />
@@ -266,16 +262,16 @@ function FineLine({
         {reason.label}
         {f.note && <span className="text-muted-fg"> · {f.note}</span>}
       </span>
-      <span className="shrink-0 text-[11px] text-muted-fg">{f.dateLabel}</span>
+      <span className="shrink-0 text-xs text-muted-fg">{f.dateLabel}</span>
       {f.paidAmount > 0 && (
         <span className="flex shrink-0 items-center gap-1.5">
           <PaidBar paid={f.paidAmount} total={f.amount} className="w-14" />
-          <span className="text-[10px] tabular-nums text-green-700">
+          <span className="text-xs tabular-nums text-green-700">
             {formatMoney(f.paidAmount)} paid
           </span>
         </span>
       )}
-      <span className="shrink-0 text-xs font-bold tabular-nums text-red-600">
+      <span className="shrink-0 text-xs font-bold tabular-nums text-red-700">
         {formatMoney(owed)}
       </span>
       {viewerIsAdmin && (
@@ -283,7 +279,7 @@ function FineLine({
           type="button"
           onClick={onSettle}
           title="Settle this fine, in full or in part"
-          className="shrink-0 rounded-lg border border-line px-2 py-0.5 text-[11px] font-semibold text-ink transition hover:border-green-300 hover:bg-green-50 hover:text-green-700"
+          className="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs font-semibold text-ink transition hover:border-green-300 hover:bg-green-50 hover:text-green-700"
         >
           Settle
         </button>

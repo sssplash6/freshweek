@@ -195,7 +195,7 @@ export function ShootForm({
       </Field>
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-muted-fg">
+        <p className="text-xs text-muted-fg">
           {assigneeId
             ? "They’ll be notified now and reminded 24h before."
             : "Assign someone to send them a reminder 24h before."}
@@ -232,7 +232,7 @@ function ReportForm({
   const ready = finished.trim() !== "" || raw.trim() !== "";
   return (
     <form
-      className="rise-in mt-2.5 flex flex-col gap-2.5 rounded-lg border border-line bg-canvas p-3"
+      className="rise-in mt-2.5 flex flex-col gap-2.5 border-t border-line pt-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready || pending) return;
@@ -304,7 +304,7 @@ export function ShootItem({
   const done = () => setMode("view");
 
   return (
-    <li id={id} className={`px-4 py-3${highlighted ? " bg-brand-soft/40" : ""}`}>
+    <li id={id} className={`py-2.5${highlighted ? " -mx-2 rounded-lg bg-brand-soft/40 px-2" : ""}`}>
       <div className="flex items-start gap-3">
         <RowClock clock={clock} dayLabel={shoot.dayLabel} timeLabel={shoot.timeLabel} />
         <div className="min-w-0 flex-1">
@@ -320,7 +320,7 @@ export function ShootItem({
             {shoot.assignee ? (
               <MemberChip m={shoot.assignee} />
             ) : (
-              <span className="font-medium text-chart-warn">Nobody filming yet</span>
+              <span className="font-medium text-amber-700">Nobody filming yet</span>
             )}
             {shoot.postCount > 0 && (
               <span>
@@ -350,7 +350,7 @@ export function ShootItem({
             </div>
           )}
           {shoot.reportedLabel && (
-            <p className="mt-1 text-[11px] text-muted-fg">{shoot.reportedLabel}</p>
+            <p className="mt-1 text-xs text-muted-fg">{shoot.reportedLabel}</p>
           )}
           {shoot.state === "awaiting-report" && mode === "view" && (
             <button type="button" onClick={() => toggle("report")} className={`${primaryBtn} mt-2`}>
@@ -395,7 +395,7 @@ export function ShootItem({
       </div>
 
       {mode === "edit" && (
-        <div className="mt-3 rounded-lg border border-line bg-canvas p-3">
+        <div className="mt-3 border-t border-line pt-3">
           <ShootForm
             members={members}
             initial={shoot}
@@ -460,7 +460,7 @@ export function ShootsPanel({
   const empty = awaiting.length === 0 && upcoming.length === 0;
 
   return (
-    <section id="shoots" className="scroll-mt-6">
+    <section id="shoots" className="card scroll-mt-4">
       <PanelHeader
         title="Production calendar"
         hint="What gets filmed, when, where and by whom."
@@ -481,7 +481,7 @@ export function ShootsPanel({
       </PanelHeader>
 
       {composing && (
-        <div className="mb-4 rounded-xl border border-line bg-surface p-4 shadow-sm">
+        <div className="mb-4 panel">
           <ShootForm
             members={members}
             defaultDate={todayYmd}

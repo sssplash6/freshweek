@@ -17,17 +17,14 @@ export type AssignedTaskView = {
  * their own weekly goals and NOT counted in their week percent. Golden-bordered
  * to set it apart. Each task can be checked off by the assignee.
  *
- * Deliberately a light "sticky note" in both themes (like SubmitReminder), so
- * the tint is opaque rather than alpha-blended — over the dark canvas a
- * translucent cream turns muddy khaki. Text inside therefore uses fixed dark
- * tones, not `text-ink`, which flips to near-white in the dark theme.
+ * Amber marks it as somebody else's ask; globals.css re-steps the ambers for dark.
  */
 export function AssignedTasks({ tasks }: { tasks: AssignedTaskView[] }) {
   if (tasks.length === 0) return null;
   // No header of its own — the "Assigned by leadership" section headline
   // above carries the framing.
   return (
-    <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
+    <div>
       <ul className="flex flex-col gap-1.5">
         {tasks.map((t) => (
           <AssignedRow key={t.id} task={t} />
@@ -76,12 +73,12 @@ function AssignedRow({ task }: { task: AssignedTaskView }) {
           {task.title}
         </span>
         {task.deadlineLabel && (
-          <span className="ml-2 whitespace-nowrap rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">
+          <span className="ml-2 whitespace-nowrap text-xs font-medium text-amber-700">
             Due {task.deadlineLabel}
           </span>
         )}
         {task.note && (
-          <span className="mt-0.5 block break-words text-xs text-amber-700/70">
+          <span className="mt-0.5 block break-words text-xs text-amber-700">
             {task.note}
           </span>
         )}

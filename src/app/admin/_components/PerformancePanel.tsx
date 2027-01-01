@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useState } from "react";
 import { resolveAvatar } from "@/lib/avatar";
 import { formatMoney } from "@/lib/penalties";
@@ -47,10 +48,10 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
   const department = active.departments.find((d) => d.name === deptName) ?? null;
 
   return (
-    <div>
+    <div className="mt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex rounded-lg border border-line bg-surface p-0.5"
+          className="inline-flex gap-1 rounded-full border border-line bg-surface p-1"
           role="tablist"
           aria-label="Performance range"
         >
@@ -61,9 +62,9 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
               role="tab"
               aria-selected={range === r.key}
               onClick={() => setRange(r.key)}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                 range === r.key
-                  ? "bg-brand text-white"
+                  ? "bg-brand-soft text-brand"
                   : "text-muted-fg hover:text-ink"
               }`}
             >
@@ -76,7 +77,7 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
 
       <TeamStrip report={active} />
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <Panel title={range === "all" ? "Completion by week" : "Completion by person"}>
           {range === "all" ? (
             active.trend.length > 0 ? (
@@ -118,17 +119,17 @@ export function PerformancePanel({ report }: { report: PerformanceReport }) {
         </Panel>
       </div>
 
-      <section className="mt-8">
-        <h3 className="mb-2 px-3 text-sm font-semibold text-ink">
+      <section className="card mt-4">
+        <h3 className="sec-title mb-2">
           People ({active.employees.length})
         </h3>
 
         {active.employees.length === 0 ? (
           <Empty>No users yet.</Empty>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-line bg-surface">
+          <div className="panel-flush -mx-3">
             <div
-              className={`${ROW} border-b border-line px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-fg`}
+              className={`${ROW} border-b border-line px-3 py-2 text-xs font-semibold text-muted-fg`}
               aria-hidden="true"
             >
               <span className="text-center">#</span>
@@ -211,7 +212,7 @@ function TeamStrip({ report }: { report: RangeReport }) {
     },
   ];
   return (
-    <section className="mt-4 flex flex-wrap gap-x-8 gap-y-4 border-y border-line px-3 py-4">
+    <section className="card mt-4 flex flex-wrap gap-x-8 gap-y-4">
       {stats.map((s) => (
         <div key={s.label}>
           <div
@@ -219,7 +220,7 @@ function TeamStrip({ report }: { report: RangeReport }) {
           >
             {s.value}
           </div>
-          <div className="mt-0.5 text-[11px] text-muted-fg">{s.label}</div>
+          <div className="mt-0.5 text-xs text-muted-fg">{s.label}</div>
         </div>
       ))}
     </section>
@@ -241,9 +242,9 @@ function ScoreChip({ score }: { score: number | null }) {
   }
   const tone = scoreBand(score).tone;
   const cls = {
-    good: "bg-chart-good/12 text-chart-good",
-    warn: "bg-chart-warn/12 text-chart-warn",
-    bad: "bg-chart-bad/12 text-chart-bad",
+    good: "bg-chart-good/12 text-green-800",
+    warn: "bg-chart-warn/12 text-amber-800",
+    bad: "bg-chart-bad/12 text-red-700",
   }[tone];
   return (
     <span
@@ -270,23 +271,13 @@ function DepartmentRow({
       className={`${ROW} w-full border-t border-line bg-canvas px-3 py-2 text-left transition hover:bg-brand-soft`}
     >
       <span className="flex justify-center text-muted-fg" aria-hidden="true">
-        <svg
-          viewBox="0 0 16 16"
-          className="h-3 w-3"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M6 4l4 4-4 4" />
-        </svg>
+        <ChevronIcon className="h-3 w-3" />
       </span>
       <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate text-xs font-bold uppercase tracking-wide text-ink">
+        <span className="truncate text-xs font-bold text-ink">
           {d.name}
         </span>
-        <span className="shrink-0 text-[11px] tabular-nums text-muted-fg">
+        <span className="shrink-0 text-xs tabular-nums text-muted-fg">
           {d.headcount}
         </span>
       </span>
@@ -323,7 +314,7 @@ function PersonRow({
       type="button"
       onClick={() => onOpen(e.id)}
       aria-label={`Open ${e.name}'s performance card`}
-      className={`${ROW} w-full px-3 py-2.5 text-left transition hover:bg-canvas`}
+      className={`${ROW} w-full px-3 py-2.5 text-left transition hover:row-wash`}
     >
       <span className="text-center text-xs tabular-nums text-muted-fg">
         {e.rank ?? "—"}
@@ -340,7 +331,7 @@ function PersonRow({
           <span className="block truncate text-sm font-semibold text-ink">
             {e.name}
           </span>
-          <span className="block truncate text-[11px] text-muted-fg">
+          <span className="block truncate text-xs text-muted-fg">
             {e.goals.set > 0
               ? `${e.goals.done}/${e.goals.set} goals · ${e.goals.subtasksDone}/${e.goals.subtasksTotal} subtasks`
               : "no goals in range"}
@@ -360,7 +351,7 @@ function PersonRow({
           percent={e.goals.avgPercent}
           label={`Completion ${e.goals.avgPercent ?? "no data"}`}
         />
-        <span className="mt-1 block text-[10px] tabular-nums text-muted-fg">
+        <span className="mt-1 block text-xs tabular-nums text-muted-fg">
           {e.goals.avgPercent != null
             ? `${e.goals.avgPercent}%${e.goals.live ? " so far" : ""}`
             : "—"}
@@ -376,7 +367,7 @@ function PersonRow({
           {rate(e.reporting.rate)}
         </span>
         {e.reporting.missed > 0 && (
-          <span className={`block text-[10px] ${TONE_TEXT.bad}`}>
+          <span className={`block text-xs ${TONE_TEXT.bad}`}>
             {`${e.reporting.missed} missed`}
           </span>
         )}
@@ -407,8 +398,8 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-line bg-surface p-4">
-      <h3 className="mb-3 text-sm font-semibold text-ink">{title}</h3>
+    <section className="panel">
+      <h3 className="sec-title mb-3">{title}</h3>
       {children}
     </section>
   );

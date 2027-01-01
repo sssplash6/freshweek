@@ -71,9 +71,9 @@ export function FeedbackButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Share feedback"
-        className="group fixed bottom-6 right-6 z-40 inline-flex items-center rounded-full border border-line bg-surface px-2.5 py-2 text-sm font-medium text-muted-fg shadow-md transition hover:text-ink"
+        className="group fixed bottom-[calc(var(--nav-b)+1.5rem)] right-6 z-40 lg:right-2.5 inline-flex items-center rounded-full border border-line bg-surface p-2.5 text-sm font-medium text-muted-fg shadow-md transition hover:text-ink"
       >
-        <ChatIcon className="h-4 w-4 shrink-0" />
+        <ChatIcon className="h-5 w-5 shrink-0 text-(--color-sym-blue)" />
         <span className="ml-0 max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover:ml-2 group-hover:max-w-[8rem] group-hover:opacity-100">
           Share feedback
         </span>
@@ -83,7 +83,7 @@ export function FeedbackButton() {
 
   return (
     <div
-      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
       onClick={() => !isPending && close()}
       role="dialog"
       aria-modal="true"
@@ -105,7 +105,7 @@ export function FeedbackButton() {
             <button
               type="button"
               onClick={close}
-              className="mt-5 w-full rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
+              className="mt-5 w-full rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark"
             >
               Done
             </button>
@@ -139,7 +139,7 @@ export function FeedbackButton() {
                 type="button"
                 disabled={isPending}
                 onClick={close}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-line"
+                className="rounded-full px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
               >
                 Cancel
               </button>
@@ -147,7 +147,7 @@ export function FeedbackButton() {
                 type="button"
                 disabled={isPending || !canSend}
                 onClick={submit}
-                className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isPending ? "Sending…" : "Send feedback"}
               </button>

@@ -22,13 +22,13 @@ export function ReporterHistory({ rows }: { rows: HistoryRow[] }) {
   const [openYmd, setOpenYmd] = useState<string | null>(null);
 
   return (
-    <ul className="rounded-xl border border-line bg-surface px-4 py-1">
+    <ul className="panel">
       {rows.map((r) => {
         const open = openYmd === r.ymd;
         return (
           <li
             key={r.ymd}
-            className="border-t border-line py-3 first:border-t-0"
+            className="border-t border-line py-2 first:border-t-0"
           >
             <div className="flex items-baseline gap-3">
               <span
@@ -40,7 +40,7 @@ export function ReporterHistory({ rows }: { rows: HistoryRow[] }) {
               </span>
               <span
                 className={`min-w-0 flex-1 truncate text-sm ${
-                  r.missed ? "text-chart-bad" : "text-muted-fg"
+                  r.missed ? "text-red-700" : "text-muted-fg"
                 }`}
               >
                 {r.content

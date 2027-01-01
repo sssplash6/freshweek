@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Dashboard" };
 import { auth } from "@/auth";
-import { mcpEnabled } from "@/lib/mcp/config";
 import { prisma } from "@/lib/prisma";
 import { isProfileComplete } from "@/lib/profile";
 import { assertApproved } from "@/lib/approval";
@@ -52,7 +50,6 @@ import { resolveAvatar } from "@/lib/avatar";
 import { MARKETING_DEPARTMENT } from "@/lib/marketing";
 import { GoalCard } from "./_components/GoalCard";
 import { AddGoalCard } from "./_components/AddGoalCard";
-import { ProfileMenu } from "./_components/ProfileMenu";
 import { WeekProgress } from "./_components/WeekProgress";
 import { StartNewWeekButton } from "./_components/StartNewWeekButton";
 import { StartNewMonthButton } from "./_components/StartNewMonthButton";
@@ -154,8 +151,7 @@ export default async function DashboardPage({
     : null;
 
   // Backfill a unique avatar for users created before avatars existed.
-  const avatar =
-    profile.avatar ?? (await ensureAvatar(userId, session!.user.email));
+  if (!profile.avatar) await ensureAvatar(userId, session!.user.email);
 
   // The updates zone shows everything from the last 48 hours.
   const updatesSince = new Date(Date.now() - 48 * 60 * 60 * 1000);
@@ -411,7 +407,7 @@ export default async function DashboardPage({
   // the top of the main column instead.
   const moneyNotices =
     outstandingTotal > 0 || bonusTotal > 0 ? (
-      <>
+      <div className="card divide-y divide-line">
         {outstandingTotal > 0 && (
           <PenaltyNotice
             weekPenalties={weekPenalties}
@@ -422,7 +418,7 @@ export default async function DashboardPage({
           />
         )}
         {bonusTotal > 0 && <BonusNotice bonuses={bonusRows} total={bonusTotal} />}
-      </>
+      </div>
     ) : null;
 
   // The submit control sits above the goal list for everyone except the
@@ -448,58 +444,20 @@ export default async function DashboardPage({
         <SubmitReminder scope={view} />
       )}
 
-      <div className="mx-auto flex w-full max-w-6xl flex-1 gap-6 px-4 py-8">
-      <aside className="hidden w-64 shrink-0 lg:block">
-        <div className="sticky top-8">
-          {todaysReportRows.length > 0 && (
-            <div className="mb-6">
-              <TodaysReports rows={todaysReportRows} />
-            </div>
-          )}
-          {hoursWidget && (
-            <Suspense fallback={null}>
-              <HoursWidgetSlot userId={userId} hidden={hoursHidden} className="mb-6" />
-            </Suspense>
-          )}
-          {moneyNotices && (
-            <div className="mb-6 flex flex-col gap-3">{moneyNotices}</div>
-          )}
-          <WeekArchive
-            weeks={archive}
-            periodNoun={view}
-            editableWeek={
-              editableArchivedWeek && editableArchiveGoals
-                ? { id: editableArchivedWeek.id, goals: editableArchiveGoals }
-                : null
-            }
-            team={team}
-            todayYmd={todayYmd}
-            nowStamp={nowStamp}
-          />
-        </div>
-      </aside>
-
-      <main className="flex w-full min-w-0 max-w-3xl flex-1 flex-col">
-        <header className="mb-6 flex items-start justify-between gap-3 sm:gap-4">
+      {/* The extra room on the right is where the two round buttons float. */}
+      <div className="page-wrap lg:pr-14">
+        <header className="mb-4 flex items-start justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
-          <div className="text-xs font-semibold uppercase tracking-widest text-brand">
+          <div className="text-base text-muted-fg">
             freshman.academy
           </div>
-          <h1 className="mt-1 text-xl font-bold text-ink sm:text-2xl">
+          <h1 className="page-title max-sm:text-2xl lg:text-[1.625rem] xl:text-[2rem]">
             {isMonth
               ? monthLabel(period.startDate)
               : formatRange(period.startDate, period.endDate)}
           </h1>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-          {(viewerIsLead || viewerIsAdmin) && (
-            <Link
-              href={viewerIsLead ? "/department" : "/departments"}
-              className="hidden items-center whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-brand transition hover:bg-canvas hover:ring-2 hover:ring-brand-soft sm:inline-flex"
-            >
-              {viewerIsLead ? "My Department" : "Departments"}
-            </Link>
-          )}
           <WeekProgress percent={overall} label={isMonth ? "Month" : "Week"} />
           <div className="flex items-center gap-2">
             <SignupRequestsButton
@@ -512,18 +470,36 @@ export default async function DashboardPage({
               olderUnread={olderUnread}
               unreadCount={unreadCount}
             />
-            <ProfileMenu
-              name={session!.user.name}
-              email={session!.user.email}
-              avatar={avatar}
-              isAdmin={isAdmin(session!.user.email)}
-              isLead={viewerIsLead}
-              isMarketing={viewerIsMarketing || viewerIsLead}
-              canConnect={mcpEnabled()}
-            />
           </div>
         </div>
       </header>
+
+      <PeriodToggle view={view} showDaily={dailyReporter || reportRecipient} />
+
+      <div className="flex items-start gap-4">
+      <aside className="sticky top-4 hidden w-64 shrink-0 flex-col gap-4 lg:flex xl:w-72">
+          {todaysReportRows.length > 0 && <TodaysReports rows={todaysReportRows} />}
+          {hoursWidget && (
+            <Suspense fallback={null}>
+              <HoursWidgetSlot userId={userId} hidden={hoursHidden} className="" />
+            </Suspense>
+          )}
+          {moneyNotices}
+          <WeekArchive
+            weeks={archive}
+            periodNoun={view}
+            editableWeek={
+              editableArchivedWeek && editableArchiveGoals
+                ? { id: editableArchivedWeek.id, goals: editableArchiveGoals }
+                : null
+            }
+            team={team}
+            todayYmd={todayYmd}
+            nowStamp={nowStamp}
+          />
+      </aside>
+
+      <main className="flex w-full min-w-0 flex-1 flex-col gap-4">
 
       {needsPayoutDetails && (
         <PaymentDetailsPrompt
@@ -542,63 +518,27 @@ export default async function DashboardPage({
           in now and nagged here. */}
       {profile.birthday == null && <BirthdayPrompt maxYmd={todayYmd} />}
 
-      <PeriodToggle view={view} showDaily={dailyReporter || reportRecipient} />
-
       {dailyReportPrompt && (
-        <div className="mb-5">
-          <DailyReportPrompt {...dailyReportPrompt} />
-        </div>
+        <DailyReportPrompt {...dailyReportPrompt} />
       )}
 
-      {marketingPrompt && (
-        <div className="mb-5">
-          <MarketingPrompt {...marketingPrompt} />
-        </div>
-      )}
-
-      {todaysReportRows.length > 0 && (
-        <div className="mb-5 lg:hidden">
-          <TodaysReports rows={todaysReportRows} />
-        </div>
-      )}
+      {marketingPrompt && <MarketingPrompt {...marketingPrompt} />}
 
       {hoursWidget && (
         <Suspense fallback={null}>
-          <HoursWidgetSlot userId={userId} hidden={hoursHidden} className="mb-5 lg:hidden" />
+          <HoursWidgetSlot userId={userId} hidden={hoursHidden} className="lg:hidden" />
         </Suspense>
       )}
 
-      {moneyNotices && (
-        <div
-          className={`mb-5 grid items-start gap-3 lg:hidden ${
-            outstandingTotal > 0 && bonusTotal > 0 ? "sm:grid-cols-2" : ""
-          }`}
-        >
-          {moneyNotices}
-        </div>
-      )}
-
-      {/* xl:hidden, not lg — the card lives in the right sidebar now, which
-          only exists from xl up; between lg and xl it must stay inline. */}
-      {assignedByMeViews.length > 0 && (
-        <div className="mb-5 xl:hidden">
-          <AssignedByMe items={assignedByMeViews} />
-        </div>
-      )}
-
-      {notepad != null && (
-        <div className="mb-5 xl:hidden">
-          <Notepad initial={notepad} />
-        </div>
-      )}
+      {moneyNotices && <div className="lg:hidden">{moneyNotices}</div>}
 
       {assignedTaskViews.length > 0 && (
-        <section className="mb-6">
+        <section className="card">
           <div className="mb-3 flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-ink">
+            <h2 className="sec-title">
               Assigned by leadership
             </h2>
-            <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-fg">
+            <span className="text-xs font-semibold tabular-nums text-muted-fg">
               {assignedTaskViews.length}
             </span>
           </div>
@@ -607,16 +547,16 @@ export default async function DashboardPage({
       )}
 
       {inboxGoals.length > 0 && (
-        <section className="mb-6">
+        <section className="card">
           <div className="mb-3 flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-ink">
+            <h2 className="sec-title">
               Assigned by colleagues
             </h2>
-            <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-fg">
+            <span className="text-xs font-semibold tabular-nums text-muted-fg">
               {inboxGoals.length}
             </span>
           </div>
-          <div className="flex flex-col gap-4">
+          <div>
             {inboxGoals.map((goal, i) => (
               <GoalCard
                 key={goal.id}
@@ -632,9 +572,9 @@ export default async function DashboardPage({
         </section>
       )}
 
-      {!submitAtBottom && weekSubmit}
+      <section className="card">
+        {!submitAtBottom && weekSubmit}
 
-      <section className="flex flex-col gap-4">
         {myGoals.map((goal, i) => (
           <GoalCard
             key={goal.id}
@@ -656,26 +596,26 @@ export default async function DashboardPage({
         )}
 
         {myGoals.length === 0 && (
-          <p className="px-1 text-sm text-muted-fg">
+          <p className="text-sm text-muted-fg">
             Add your goals for the {view}, then break each one into subtasks.
           </p>
         )}
+
+        {submitAtBottom && weekSubmit}
       </section>
 
-      {submitAtBottom && weekSubmit}
-
       {sharedGoals.length > 0 && (
-        <section className="mt-8">
+        <section className="card">
           <div className="mb-3 flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-ink">Shared goals</h2>
-            <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-fg">
+            <h2 className="sec-title">Shared goals</h2>
+            <span className="text-xs font-semibold tabular-nums text-muted-fg">
               {sharedGoals.length}
             </span>
             <span className="text-xs text-muted-fg">
               with subtasks from your team
             </span>
           </div>
-          <div className="flex flex-col gap-4">
+          <div>
             {sharedGoals.map((goal, i) => (
               <GoalCard
                 key={goal.id}
@@ -692,9 +632,24 @@ export default async function DashboardPage({
       )}
 
       {/* Both sidebars are hidden on narrow screens (archive below lg, the
-          birthday board below xl); surface their content inline so nothing is
-          lost on mobile. */}
-      <div className="mt-8 lg:hidden">
+          rest below xl); surface their content inline, after the goals, so
+          nothing is lost on mobile. */}
+      {todaysReportRows.length > 0 && (
+        <div className="lg:hidden">
+          <TodaysReports rows={todaysReportRows} />
+        </div>
+      )}
+      {assignedByMeViews.length > 0 && (
+        <div className="xl:hidden">
+          <AssignedByMe items={assignedByMeViews} />
+        </div>
+      )}
+      {notepad != null && (
+        <div className="xl:hidden">
+          <Notepad initial={notepad} />
+        </div>
+      )}
+      <div className="lg:hidden">
         <WeekArchive
           weeks={archive}
           periodNoun={view}
@@ -709,12 +664,12 @@ export default async function DashboardPage({
         />
       </div>
       {birthdaysToday.length > 0 && (
-        <div className="mt-8 xl:hidden">
+        <div className="xl:hidden">
           <BirthdayBoard people={birthdaysToday} />
         </div>
       )}
 
-        <footer className="mt-10 border-t border-line pt-6">
+        <footer>
           {isMonth ? (
             <StartNewMonthButton
               incompleteGoals={incompleteGoals}
@@ -739,8 +694,7 @@ export default async function DashboardPage({
       {(assignedByMeViews.length > 0 ||
         birthdaysToday.length > 0 ||
         notepad != null) && (
-        <aside className="hidden w-64 shrink-0 xl:block">
-          <div className="sticky top-8 flex flex-col gap-6">
+        <aside className="sticky top-4 hidden w-72 shrink-0 flex-col gap-4 xl:flex">
             {notepad != null && <Notepad initial={notepad} />}
             {assignedByMeViews.length > 0 && (
               <AssignedByMe items={assignedByMeViews} />
@@ -748,9 +702,9 @@ export default async function DashboardPage({
             {birthdaysToday.length > 0 && (
               <BirthdayBoard people={birthdaysToday} />
             )}
-          </div>
         </aside>
       )}
+      </div>
 
       {/* Admins can assign to anyone; a department lead to the members under
           them (the action re-checks the same scope server-side). */}

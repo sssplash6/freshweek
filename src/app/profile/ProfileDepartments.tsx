@@ -40,8 +40,8 @@ export function ProfileDepartments({
   const onlySeat = memberships.length <= 1;
 
   return (
-    <div className="mt-4 rounded-2xl border border-line bg-surface p-8 shadow-sm">
-      <h2 className="text-lg font-bold text-ink">Your departments</h2>
+    <div className="mt-4 panel">
+      <h2 className="sec-title">Your departments</h2>
       <p className="mt-1 text-sm text-muted-fg">
         Where you sit and the hat you wear there. You can join other
         departments as a member; lead roles are handed out by the admins.
@@ -57,7 +57,7 @@ export function ProfileDepartments({
               {m.name}
             </span>
             {m.role === "LEAD" ? (
-              <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
+              <span className="shrink-0 text-xs font-semibold text-brand">
                 {ROLE_LABEL.LEAD}
               </span>
             ) : (
@@ -75,7 +75,7 @@ export function ProfileDepartments({
                     ? "You need at least one department — join another first."
                     : `Leave ${m.name}`
                 }
-                className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Leave
               </button>

@@ -31,9 +31,9 @@ export function PartsBreakdown({
 }) {
   if (parts.length === 0) return null;
   return (
-    <div className="rounded-lg border border-line p-3">
+    <div className="border-t border-line pt-3">
       <h4 className="text-xs font-semibold text-ink">Paid by department</h4>
-      <p className="mt-0.5 text-[11px] text-muted-fg">
+      <p className="mt-0.5 text-xs text-muted-fg">
         Each department&rsquo;s lead approves and pays its own part. The
         request is paid out once every part is.
       </p>
@@ -48,12 +48,12 @@ export function PartsBreakdown({
             <span className="min-w-0">
               <span className="font-semibold text-ink">{p.departmentName}</span>
               {p.mine && (
-                <span className="ml-1.5 text-[11px] font-medium text-brand">
+                <span className="ml-1.5 text-xs font-medium text-brand">
                   your department
                 </span>
               )}
               {p.carriesLedger && parts.length > 1 && (
-                <span className="block text-[11px] text-muted-fg">
+                <span className="block text-xs text-muted-fg">
                   {`${formatMoney(p.salary)} salary, plus the bonuses, fines and expenses`}
                 </span>
               )}
@@ -73,12 +73,12 @@ export function PartsBreakdown({
 
 function PartStatus({ part }: { part: PartView }) {
   const [tone, text] = part.paidLabel
-    ? ["bg-green-50 text-green-800", part.paidLabel]
+    ? ["text-green-800", part.paidLabel]
     : part.approved
-      ? ["bg-brand-soft text-brand", "Approved"]
-      : ["bg-amber-50 text-amber-800", "Waiting on its lead"];
+      ? ["text-brand", "Approved"]
+      : ["text-amber-800", "Waiting on its lead"];
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>
+    <span className={`text-xs font-semibold ${tone}`}>
       {text}
     </span>
   );

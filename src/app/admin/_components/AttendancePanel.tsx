@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useState, useTransition } from "react";
 import {
   ATTENDANCE_LABEL,
@@ -30,21 +31,19 @@ export function AttendancePanel({
   const [open, setOpen] = useState(false);
 
   if (roster.length === 0) {
-    return <p className="px-1 text-sm text-muted-fg">No people yet.</p>;
+    return <p className="text-sm text-muted-fg">No people yet.</p>;
   }
 
   const marked = roster.filter((r) => r.status != null).length;
   const skipped = roster.filter((r) => r.status === "SKIPPED").length;
 
   return (
-    <div className="rounded-xl border border-line bg-surface">
+    <div className="panel-flush">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className={`group flex w-full items-center justify-between gap-3 p-3 text-left transition hover:bg-canvas/60 ${
-          open ? "rounded-t-xl" : "rounded-xl"
-        }`}
+        className="group flex w-full items-center justify-between gap-3 py-2 text-left transition hover:row-wash"
       >
         <span className="text-sm font-medium text-ink">
           {marked}/{roster.length} marked
@@ -54,15 +53,10 @@ export function AttendancePanel({
             </span>
           )}
         </span>
-        <span
-          className={`shrink-0 text-muted-fg transition group-hover:text-ink ${open ? "rotate-180" : ""}`}
-          aria-hidden="true"
-        >
-          ▾
-        </span>
+        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition group-hover:text-ink ${open ? "-rotate-90" : "rotate-90"}`} />
       </button>
       {open && (
-        <ul className="rise-in flex flex-col gap-2 border-t border-line p-2">
+        <ul className="rise-in flex flex-col border-t border-line">
           {roster.map((r) => (
             <RosterRow key={r.id} entry={r} meetingLabel={meetingLabel} />
           ))}
@@ -103,14 +97,14 @@ function RosterRow({
   }
 
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line py-2 first:border-t-0">
       <span
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg ${r.bg}`}
         aria-hidden="true"
       >
         {r.emoji}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-sm:basis-3/4">
         <p className="truncate text-sm font-medium text-ink">{r.name}</p>
         {(r.status === "SKIPPED" || r.status === "LATE") && r.fine != null && (
           <p className="text-xs font-medium text-red-600">
@@ -120,8 +114,8 @@ function RosterRow({
       </div>
 
       {pending ? (
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="text-[11px] text-muted-fg">
+        <div className="flex shrink-0 items-center gap-1.5 max-sm:pl-12">
+          <span className="text-xs text-muted-fg">
             {pending === "LATE"
               ? `Fine ${formatMoney(MEETING_LATE_PENALTY)}?`
               : "Issue a skip fine?"}
@@ -129,7 +123,7 @@ function RosterRow({
           <button
             type="button"
             onClick={() => setPending(null)}
-            className="rounded-lg border border-line px-2 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas"
+            className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted-fg transition hover:bg-canvas"
           >
             Cancel
           </button>
@@ -141,13 +135,13 @@ function RosterRow({
               setPending(null);
               mark(next);
             }}
-            className="rounded-lg border border-red-300 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+            className="rounded-full border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-50"
           >
             {ATTENDANCE_LABEL[pending]}
           </button>
         </div>
       ) : (
-      <div className="flex shrink-0 items-center gap-1" role="group">
+      <div className="flex shrink-0 items-center gap-1 max-sm:pl-12" role="group">
         {STATUSES.map((s) => {
           const active = r.status === s;
           return (
@@ -157,15 +151,15 @@ function RosterRow({
               disabled={isPending}
               onClick={() => choose(s)}
               aria-pressed={active}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 ${
+              className={`rounded-full px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 max-sm:px-2 ${
                 active
                   ? s === "SKIPPED"
-                    ? "bg-red-500 text-white"
+                    ? "bg-red-50 font-semibold text-red-700"
                     : s === "LATE"
-                      ? "bg-orange-500 text-white"
+                      ? "bg-orange-50 font-semibold text-orange-700"
                       : s === "EXCUSED"
-                        ? "bg-amber-500 text-white"
-                        : "bg-brand text-white"
+                        ? "bg-amber-50 font-semibold text-amber-800"
+                        : "bg-brand-soft font-semibold text-brand"
                   : "border border-line text-muted-fg hover:bg-canvas hover:text-ink"
               }`}
             >

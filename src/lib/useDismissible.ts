@@ -33,3 +33,17 @@ export function useDismissible(
     };
   }, [open, onClose, ref]);
 }
+
+/**
+ * Give to a pop-up as its `ref`: one that would open past the edge of a narrow
+ * screen slides back in. Pop-ups mount when they open, so once is enough.
+ */
+export function keepOnScreen(el: HTMLElement | null) {
+  if (!el) return;
+  // From the layout, not from the pop-up's own box: that is still scaled down
+  // by the opening animation at this moment.
+  const left = (el.offsetParent?.getBoundingClientRect().left ?? 0) + el.offsetLeft;
+  const room = document.documentElement.clientWidth - 8;
+  const by = left < 8 ? 8 - left : Math.min(0, room - left - el.offsetWidth);
+  if (by) el.style.translate = `${by}px`;
+}

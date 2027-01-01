@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import { END_OF_DAY, formatStamp } from "@/lib/dates";
-import { CalendarIcon } from "./icons";
+import { CalendarIcon, ChevronIcon } from "./icons";
 import { CONTROL_PILL } from "./controlPill";
-import { useDismissible } from "@/lib/useDismissible";
+import { keepOnScreen, useDismissible } from "@/lib/useDismissible";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const MONTHS = [
@@ -79,7 +79,7 @@ export function DeadlinePicker({
         className={`${CONTROL_PILL} tabular-nums ${
           value
             ? overdue
-              ? "bg-red-50 text-red-600 hover:bg-red-100"
+              ? "bg-red-50 text-red-700 hover:bg-red-100"
               : "bg-brand-soft text-brand hover:bg-brand-soft/70"
             : `text-muted-fg hover:bg-brand-soft hover:text-brand ${
                 invalid ? "ring-1 ring-red-400" : ""
@@ -91,13 +91,13 @@ export function DeadlinePicker({
       </button>
 
       {open && (
-        <div
-          className={`pop-in absolute z-20 mt-1 w-64 rounded-xl border border-line bg-surface p-3 shadow-lg ${
+        <div ref={keepOnScreen}
+          className={`pop-in absolute z-45 mt-1 w-64 rounded-xl border border-line bg-surface p-3 shadow-lg ${
             align === "left" ? "left-0" : "right-0"
           }`}
         >
           {/* Typed date + time */}
-          <label className="block text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+          <label className="block text-xs font-semibold text-muted-fg">
             Deadline
           </label>
           <div className="mt-1 flex gap-2">
@@ -124,10 +124,10 @@ export function DeadlinePicker({
                   v.m === 0 ? { y: v.y - 1, m: 11 } : { y: v.y, m: v.m - 1 },
                 )
               }
-              className="flex h-6 w-6 items-center justify-center rounded text-muted-fg hover:bg-canvas"
+              className="flex h-6 w-6 items-center justify-center rounded-full text-muted-fg transition hover:bg-canvas"
               aria-label="Previous month"
             >
-              ‹
+              <ChevronIcon className="h-3.5 w-3.5 rotate-180" />
             </button>
             <span className="text-sm font-bold text-ink">
               {MONTHS[view.m]} {view.y}
@@ -139,10 +139,10 @@ export function DeadlinePicker({
                   v.m === 11 ? { y: v.y + 1, m: 0 } : { y: v.y, m: v.m + 1 },
                 )
               }
-              className="flex h-6 w-6 items-center justify-center rounded text-muted-fg hover:bg-canvas"
+              className="flex h-6 w-6 items-center justify-center rounded-full text-muted-fg transition hover:bg-canvas"
               aria-label="Next month"
             >
-              ›
+              <ChevronIcon className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -150,7 +150,7 @@ export function DeadlinePicker({
             {WEEKDAYS.map((w, i) => (
               <div
                 key={i}
-                className="text-[10px] font-semibold uppercase text-muted-fg"
+                className="text-xs font-semibold text-muted-fg"
               >
                 {w}
               </div>
@@ -178,7 +178,7 @@ export function DeadlinePicker({
                 onChange(null);
                 setOpen(false);
               }}
-              className="mt-3 w-full rounded-lg px-2 py-1.5 text-xs font-medium text-red-500 transition hover:bg-red-50"
+              className="mt-3 w-full rounded-full px-2 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50"
             >
               Clear deadline
             </button>

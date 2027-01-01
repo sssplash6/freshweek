@@ -21,7 +21,7 @@ export function DisconnectButton({
         type="button"
         onClick={() => setAsking(true)}
         aria-label={`Disconnect ${app}`}
-        className="shrink-0 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink"
+        className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-muted-fg transition hover:bg-canvas hover:text-ink"
       >
         Disconnect
       </button>
@@ -48,7 +48,7 @@ export function DisconnectButton({
               }
             })
           }
-          className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+          className="rounded-full bg-danger px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-danger-dark disabled:opacity-60"
         >
           {isPending ? "Disconnecting…" : "Yes, disconnect"}
         </button>
@@ -56,7 +56,7 @@ export function DisconnectButton({
           type="button"
           disabled={isPending}
           onClick={() => setAsking(false)}
-          className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted-fg transition hover:text-ink disabled:opacity-60"
+          className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted-fg transition hover:text-ink disabled:opacity-60"
         >
           Keep it
         </button>

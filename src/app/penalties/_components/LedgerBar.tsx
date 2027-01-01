@@ -17,10 +17,10 @@ export function LedgerBar({
   const pct = issued > 0 ? Math.round((settled / issued) * 100) : 0;
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-4">
+    <div className="panel">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+          <p className="text-xs font-semibold text-muted-fg">
             Settled
           </p>
           <p className="mt-0.5 text-xl font-bold leading-none tabular-nums text-green-700">
@@ -28,7 +28,7 @@ export function LedgerBar({
           </p>
         </div>
         <div className="text-right">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+          <p className="text-xs font-semibold text-muted-fg">
             Outstanding
           </p>
           <p className="mt-0.5 text-xl font-bold leading-none tabular-nums text-red-600">

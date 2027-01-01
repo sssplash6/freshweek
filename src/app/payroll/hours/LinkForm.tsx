@@ -32,7 +32,7 @@ export function LinkForm({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="their Freshlog email (blank to clear)"
-          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
+          className="min-w-52 flex-1 rounded-lg border border-line px-3 py-1.5 text-sm text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
         />
         <button
           type="button"
@@ -43,7 +43,7 @@ export function LinkForm({
               setMessage(res.ok ? { ok: true, text: "Saved." } : { ok: false, text: res.error });
             })
           }
-          className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
         >
           Link
         </button>

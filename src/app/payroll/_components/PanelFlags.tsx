@@ -87,8 +87,8 @@ export function sizeFlag(net: number, median: number | null): PanelFlag | null {
 // attention); an unusual amount is information, not a problem, so it stays a
 // quiet outline. Red is reserved for destructive moves app-wide.
 const TONE_CLASS: Record<PanelFlag["tone"], string> = {
-  wait: "bg-accent-soft text-accent-ink",
-  size: "border border-line text-muted-fg",
+  wait: "text-accent-ink",
+  size: "text-muted-fg",
 };
 
 /** The chips themselves — rendered inline in a panel row's header. */
@@ -99,7 +99,7 @@ export function PanelFlags({ flags }: { flags: PanelFlag[] }) {
       {flags.map((f) => (
         <span
           key={f.label}
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE_CLASS[f.tone]}`}
+          className={`shrink-0 text-xs font-semibold ${TONE_CLASS[f.tone]}`}
         >
           {f.label}
         </span>

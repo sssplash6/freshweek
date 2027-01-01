@@ -1,5 +1,6 @@
 "use client";
 
+import { XIcon } from "@/app/dashboard/_components/icons";
 import { useEffect, useState } from "react";
 
 const TOAST_MS = 6000;
@@ -45,7 +46,7 @@ export function Toaster() {
   return (
     <div
       aria-live="polite"
-      className="fixed inset-x-0 bottom-6 z-[60] flex flex-col items-center gap-2 px-4"
+      className="fixed bottom-[calc(var(--nav-b)+1.5rem)] left-(--nav-w) right-0 z-[60] flex flex-col items-center gap-2 px-4"
     >
       {toasts.map((t) => (
         <div
@@ -62,7 +63,7 @@ export function Toaster() {
             aria-label="Dismiss"
             className="shrink-0 rounded px-1 text-muted-fg transition hover:text-ink"
           >
-            ✕
+            <XIcon className="h-4 w-4" />
           </button>
         </div>
       ))}

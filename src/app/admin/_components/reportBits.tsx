@@ -2,20 +2,21 @@
 // label/value row, an empty line, a signed delta and a tone chip. Kept in one
 // place so the person card and the department card stay visually identical.
 
+import { XIcon } from "@/app/dashboard/_components/icons";
 import { Swatch, type Tone } from "./charts";
 
 export type BandTone = "good" | "warn" | "bad";
 
 export const TONE_TEXT: Record<BandTone, string> = {
-  good: "text-chart-good",
-  warn: "text-chart-warn",
-  bad: "text-chart-bad",
+  good: "text-green-700",
+  warn: "text-amber-700",
+  bad: "text-red-700",
 };
 
 const TONE_CHIP: Record<BandTone, string> = {
-  good: "bg-chart-good/12 text-chart-good",
-  warn: "bg-chart-warn/12 text-chart-warn",
-  bad: "bg-chart-bad/12 text-chart-bad",
+  good: "text-green-700",
+  warn: "text-amber-700",
+  bad: "text-red-700",
 };
 
 export function Block({
@@ -28,11 +29,11 @@ export function Block({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-line bg-canvas p-4">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+    <section className="panel">
+      <h3 className="text-xs font-semibold text-muted-fg">
         {title}
       </h3>
-      {note && <p className="mt-1 text-[11px] leading-snug text-muted-fg">{note}</p>}
+      {note && <p className="mt-1 text-xs leading-snug text-muted-fg">{note}</p>}
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -75,7 +76,7 @@ export function ToneChip({
 }) {
   return (
     <span
-      className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${TONE_CHIP[tone]}`}
+      className={`flex shrink-0 items-center gap-1 text-xs font-semibold ${TONE_CHIP[tone]}`}
     >
       <Swatch tone={tone as Tone} />
       {children}
@@ -89,7 +90,7 @@ export function Delta({ value, suffix }: { value: number; suffix: string }) {
   return (
     <span
       className={`text-[11px] font-semibold tabular-nums ${
-        flat ? "text-muted-fg" : value > 0 ? "text-chart-good" : "text-chart-bad"
+        flat ? "text-muted-fg" : value > 0 ? "text-green-700" : "text-red-700"
       }`}
     >
       {flat ? "±0" : `${value > 0 ? "+" : "−"}${Math.abs(value)}`}
@@ -112,7 +113,7 @@ export function CardShell({
 }) {
   return (
     <div
-      className="overlay-in fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 backdrop-blur-sm"
+      className="overlay-in fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim p-4 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -128,22 +129,12 @@ export function CardShell({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-1 -mt-1 shrink-0 rounded-lg p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink"
+            className="-mr-1 -mt-1 shrink-0 rounded-full p-1.5 text-muted-fg transition hover:bg-canvas hover:text-ink"
           >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <XIcon className="h-4 w-4" />
           </button>
         </header>
-        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-5 sm:grid-cols-2">
+        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-5 *:first:border-t-0 *:first:pt-0 sm:grid-cols-2 sm:*:nth-2:border-t-0 sm:*:nth-2:pt-0">
           {children}
         </div>
       </div>

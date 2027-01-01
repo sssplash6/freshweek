@@ -97,7 +97,7 @@ export const SHOOT_STATE: Record<
   "awaiting-report": {
     label: "Awaiting report",
     dot: "bg-chart-warn",
-    text: "text-chart-warn",
+    text: "text-amber-700",
   },
   reported: { label: "Reported", dot: "bg-chart-good", text: "text-chart-good" },
 };

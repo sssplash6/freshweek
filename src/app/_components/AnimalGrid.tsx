@@ -43,7 +43,7 @@ export function AnimalGrid({
   return (
     <div
       ref={box}
-      className={`overflow-y-auto rounded-xl border border-line bg-canvas p-3 ${
+      className={`overflow-y-auto rounded-xl border border-line bg-surface p-3 ${
         compact ? "max-h-44" : "max-h-72"
       }`}
     >

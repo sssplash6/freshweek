@@ -111,19 +111,21 @@ export default async function TeamPayrollPage({
   }));
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
-      <header className="mb-6">
+    <main className="page-wrap">
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">
+            Your team&rsquo;s pay requests
+          </h1>
+          <p className="mt-1 text-sm text-muted-fg">
+            {`${label} · what the people you lead have claimed, and what finance is waiting on you to approve.`}
+          </p>
+        </div>
         <BackLink href="/department" label="Department" />
-        <h1 className="mt-3 text-2xl font-bold text-ink">
-          Your team&rsquo;s pay requests
-        </h1>
-        <p className="mt-1 text-sm text-muted-fg">
-          {`${label} · what the people you lead have claimed, and what finance is waiting on you to approve.`}
-        </p>
       </header>
 
       {periods.length > 1 && (
-        <nav className="mb-6 flex flex-wrap gap-1.5" aria-label="Period">
+        <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Period">
           {periods.slice(0, 8).map((row) => {
             const isSelected = row.id === selected.id;
             return (
@@ -131,9 +133,9 @@ export default async function TeamPayrollPage({
                 key={row.id}
                 href={`/payroll/team?p=${row.id}`}
                 aria-current={isSelected ? "page" : undefined}
-                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                   isSelected
-                    ? "border-brand bg-brand text-white"
+                    ? "border-brand bg-brand-soft text-brand"
                     : "border-line text-muted-fg hover:bg-canvas hover:text-ink"
                 }`}
               >
@@ -148,7 +150,7 @@ export default async function TeamPayrollPage({
           the net of each request — salary plus compensations and expenses,
           less any fines — because that is the number finance will actually
           pay, and the two parts a lead has a say in are broken out beside it. */}
-      <section className="mb-6 grid gap-3 sm:grid-cols-3">
+      <section className="figures mb-4 grid grid-cols-3 gap-3">
         <Figure
           label="Requested"
           value={formatMoney(requestedTotal)}
@@ -167,7 +169,7 @@ export default async function TeamPayrollPage({
       </section>
 
       {waiting.length > 0 && (
-        <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <span className="font-semibold">
             {`${waiting.length} ${waiting.length === 1 ? "request needs" : "requests need"} your approval.`}
           </span>{" "}
@@ -176,7 +178,7 @@ export default async function TeamPayrollPage({
       )}
 
       {toSettle.length > 0 && (
-        <p className="mb-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink">
+        <p className="mb-4 panel text-sm text-ink">
           <span className="font-semibold">
             {`${toSettle.length} approved ${toSettle.length === 1 ? "request is" : "requests are"} waiting to be paid — ${formatMoney(settleTotal)}.`}
           </span>{" "}
@@ -187,7 +189,7 @@ export default async function TeamPayrollPage({
       )}
 
       {submissions.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface px-4 py-8 text-center text-sm text-muted-fg">
+        <p className="panel text-center text-sm text-muted-fg">
           {`Nobody on your team has filed for ${label} yet.`}
         </p>
       ) : (
@@ -202,7 +204,7 @@ export default async function TeamPayrollPage({
               <SelectAllTick />
             </div>
           )}
-          <ul className="flex flex-col gap-2">
+          <ul className="card flex flex-col py-1!">
             {rows.map((r) => {
               const { s } = r;
               const canSettle = settleable(r, viewerId);
@@ -364,8 +366,8 @@ export default async function TeamPayrollPage({
       )}
 
       {unfiled.length > 0 && (
-        <section className="mt-6 rounded-xl border border-line bg-surface px-4 py-3">
-          <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <section className="mt-4 panel">
+          <h2 className="text-xs font-semibold text-muted-fg">
             Not filed yet
           </h2>
           <p className="mt-1 text-sm text-ink">
@@ -392,8 +394,8 @@ function Figure({
   note: string;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-surface p-4">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+    <div className="panel">
+      <p className="text-xs font-semibold text-muted-fg">
         {label}
       </p>
       <p className="mt-0.5 text-2xl font-bold leading-none tabular-nums text-ink">

@@ -18,13 +18,11 @@ type WeekPenalty = {
 
 /**
  * The signed-in user's own outstanding fines, shown on their dashboard. Leads
- * with what they still owe as the hero figure — the number that matters — then
+ * with what they still owe — the number that matters — then
  * breaks it down into this week's fines and earlier ones. Once a fine is
  * settled (cut from salary) it drops out of these lists; the whole block hides
  * when nothing is outstanding, with a quiet "paid to date" note while it shows.
- * Red-tinted, since fines are a negative, but calm rather than alarming. The
- * tint is opaque so it stays a clean near-white card in the dark theme too —
- * alpha-blended over the dark canvas it went muddy mauve.
+ * Only the figures are red. It shares one block with BonusNotice.
  *
  * Hidden by default behind an eye button: plain component state, so every
  * load starts hidden again, even after it was revealed.
@@ -47,17 +45,28 @@ export function PenaltyNotice({
   const hasEarlier = earlierPenalties.length > 0;
 
   return (
-    <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+    <div className="py-3 first:pt-0 last:pb-0">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700/70">
-          Fines
-        </p>
+        <h2 className="sec-title">Fines</h2>
+        <div className="flex items-center gap-2">
+        {shown ? (
+          <p className="text-sm font-bold tabular-nums text-red-700">
+            {formatMoney(outstandingTotal)}
+          </p>
+        ) : (
+          <p
+            className="text-sm font-bold tracking-widest text-red-700/40"
+            aria-label="Hidden"
+          >
+            ••••
+          </p>
+        )}
         <button
           type="button"
           onClick={() => setShown((v) => !v)}
           aria-label={shown ? "Hide fines" : "Show fines"}
           aria-pressed={shown}
-          className="-m-1 rounded-md p-1 text-red-700/60 transition-colors hover:bg-red-100 hover:text-red-700"
+          className="-m-1 rounded-full p-1 text-muted-fg transition-colors hover:bg-canvas hover:text-ink"
         >
           {shown ? (
             <EyeOffIcon className="h-4 w-4" />
@@ -65,20 +74,11 @@ export function PenaltyNotice({
             <EyeIcon className="h-4 w-4" />
           )}
         </button>
+        </div>
       </div>
-      {!shown ? (
-        <p
-          className="mt-0.5 text-3xl font-bold leading-none tracking-widest text-red-700/40"
-          aria-label="Hidden"
-        >
-          ••••
-        </p>
-      ) : (
+      {shown && (
         <>
-          <p className="mt-0.5 text-3xl font-bold leading-none tabular-nums text-red-700">
-            {formatMoney(outstandingTotal)}
-          </p>
-          <p className="mt-1.5 text-xs text-red-700/60">
+          <p className="mt-0.5 text-xs text-red-700">
             outstanding
             {weekTotal > 0 && <> · {formatMoney(weekTotal)} this week</>}
             {paidTotal > 0 && <> · {formatMoney(paidTotal)} paid</>}
@@ -113,7 +113,7 @@ function PenaltyGroup({
   return (
     <div className="mt-3">
       {title && (
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700/60">
+        <p className="text-xs font-semibold text-red-700">
           {title}
         </p>
       )}
@@ -152,11 +152,11 @@ function PenaltyLine({ penalty: p }: { penalty: WeekPenalty }) {
         <span className="shrink-0 text-xs font-bold tabular-nums text-red-700">
           {formatMoney(p.amount)}
           {partPaid && (
-            <span className="font-normal text-red-700/50"> left</span>
+            <span className="font-normal text-red-700"> left</span>
           )}
         </span>
       </div>
-      {sub && <p className="mt-0.5 text-[11px] text-red-700/55">{sub}</p>}
+      {sub && <p className="mt-0.5 text-xs text-red-700">{sub}</p>}
     </li>
   );
 }

@@ -168,7 +168,7 @@ export function PostForm({
         </Field>
       </div>
       <fieldset className="min-w-0">
-        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-fg">
+        <legend className="mb-1 text-xs font-semibold text-muted-fg">
           Channels
         </legend>
         <div className="flex flex-wrap gap-1.5">
@@ -248,7 +248,7 @@ function PublishForm({
   const out = post.state === "out";
   return (
     <form
-      className="rise-in mt-2.5 flex flex-col gap-2.5 rounded-lg border border-line bg-canvas p-3"
+      className="rise-in mt-2.5 flex flex-col gap-2.5 border-t border-line pt-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!pending) onSubmit(url.trim() || null);
@@ -326,7 +326,7 @@ export function PostItem({
   const done = () => setMode("view");
 
   return (
-    <li id={id} className={`px-4 py-3${highlighted ? " bg-brand-soft/40" : ""}`}>
+    <li id={id} className={`py-2.5${highlighted ? " -mx-2 rounded-lg bg-brand-soft/40 px-2" : ""}`}>
       <div className="flex items-start gap-3">
         <RowClock clock={clock} dayLabel={post.dayLabel} timeLabel={post.timeLabel} />
         <div className="min-w-0 flex-1">
@@ -340,7 +340,7 @@ export function PostItem({
               post.platforms.map((p) => (
                 <span
                   key={p}
-                  className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink"
+                  className="text-xs font-medium text-ink"
                 >
                   {POST_PLATFORM_LABEL[p]}
                 </span>
@@ -390,7 +390,7 @@ export function PostItem({
             </div>
           )}
           {post.publishedLabel && (
-            <p className="mt-1 text-[11px] text-muted-fg">{post.publishedLabel}</p>
+            <p className="mt-1 text-xs text-muted-fg">{post.publishedLabel}</p>
           )}
           {!out && mode === "view" && (
             <button
@@ -451,7 +451,7 @@ export function PostItem({
       </div>
 
       {mode === "edit" && (
-        <div className="mt-3 rounded-lg border border-line bg-canvas p-3">
+        <div className="mt-3 border-t border-line pt-3">
           <PostForm
             shootOptions={shootOptions}
             initial={post}
@@ -512,7 +512,7 @@ export function PostsPanel({
   const empty = overdue.length === 0 && scheduled.length === 0;
 
   return (
-    <section id="posts" className="scroll-mt-6">
+    <section id="posts" className="card scroll-mt-4">
       <PanelHeader title="Posting calendar" hint="What goes out, on which channels, and when.">
         {!composing && (
           <button
@@ -530,7 +530,7 @@ export function PostsPanel({
       </PanelHeader>
 
       {composing && (
-        <div className="mb-4 rounded-xl border border-line bg-surface p-4 shadow-sm">
+        <div className="mb-4 panel">
           <PostForm
             shootOptions={shootOptions}
             defaultDate={todayYmd}

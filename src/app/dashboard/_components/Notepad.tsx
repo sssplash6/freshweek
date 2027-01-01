@@ -62,10 +62,10 @@ export function Notepad({ initial }: { initial: string }) {
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-4">
+    <div className="panel">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-sm font-semibold text-ink">Notes</p>
-        <span className="text-[11px] font-medium text-muted-fg" aria-live="polite">
+        <h2 className="sec-title">Notes</h2>
+        <span className="text-xs font-medium text-muted-fg" aria-live="polite">
           {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : ""}
         </span>
       </div>
@@ -74,10 +74,10 @@ export function Notepad({ initial }: { initial: string }) {
         onChange={(e) => onChange(e.target.value)}
         onBlur={(e) => save(e.target.value)}
         maxLength={NOTEPAD_MAX}
-        rows={12}
+        rows={6}
         placeholder="Anything to remember. Only you can see this."
         aria-label="Notes"
-        className="mt-2 block w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
+        className="mt-2.5 block w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-muted-fg focus:border-brand focus:outline-none"
       />
       {status === "error" && error && (
         <p className="mt-1.5 text-xs text-red-600">{error}</p>

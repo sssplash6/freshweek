@@ -13,10 +13,8 @@ type BonusRow = {
 
 /**
  * The signed-in user's own bonuses, shown on their dashboard next to fines.
- * Green-tinted (the positive counterpart of PenaltyNotice); lists each bonus
+ * The positive counterpart of PenaltyNotice, green figures; lists each bonus
  * with its note and amount plus a running total. Tracked separately from fines.
- * Opaque tint, for the same reason as PenaltyNotice: a translucent one muddies
- * against the dark canvas.
  *
  * Hidden by default behind an eye button, like PenaltyNotice: plain component
  * state, so every load starts hidden again.
@@ -30,9 +28,9 @@ export function BonusNotice({
 }) {
   const [shown, setShown] = useState(false);
   return (
-    <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3">
+    <div className="py-3 first:pt-0 last:pb-0">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-green-700">Bonuses</p>
+        <h2 className="sec-title">Bonuses</h2>
         <div className="flex items-center gap-2">
           {shown ? (
             <p className="text-sm font-bold tabular-nums text-green-700">
@@ -51,7 +49,7 @@ export function BonusNotice({
             onClick={() => setShown((v) => !v)}
             aria-label={shown ? "Hide bonuses" : "Show bonuses"}
             aria-pressed={shown}
-            className="-m-1 rounded-md p-1 text-green-700/60 transition-colors hover:bg-green-100 hover:text-green-700"
+            className="-m-1 rounded-full p-1 text-muted-fg transition-colors hover:bg-canvas hover:text-ink"
           >
             {shown ? (
               <EyeOffIcon className="h-4 w-4" />

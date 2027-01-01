@@ -16,13 +16,13 @@ export default async function SignInPage({
   const redirectTo = nextOrHome(next);
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-canvas px-6">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8 shadow-sm">
+    <main className="flex flex-1 items-center justify-center bg-surface px-6">
+      <div className="w-full max-w-sm p-2">
         <div className="mb-8 text-center">
-          <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-brand">
+          <div className="mb-3 text-base text-muted-fg">
             freshman.academy
           </div>
-          <h1 className="text-2xl font-bold text-ink">Weekly Goal Tracker</h1>
+          <h1 className="page-title">Weekly Goal Tracker</h1>
           <p className="mt-2 text-sm text-muted-fg">
             Set up to 5 goals each week and check off the subtasks that get you
             there.
@@ -30,7 +30,7 @@ export default async function SignInPage({
         </div>
 
         {error === "AccessDenied" && (
-          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+          <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
             That account couldn&rsquo;t be signed in — it needs an email
             address. Try another Google account.
           </div>
@@ -45,7 +45,7 @@ export default async function SignInPage({
           >
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-3 rounded-lg border border-line bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas"
+              className="flex w-full items-center justify-center gap-3 rounded-full border border-line bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-canvas"
             >
               <GoogleIcon />
               Continue with Google
@@ -75,7 +75,7 @@ export default async function SignInPage({
           >
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-canvas px-4 py-3 text-sm font-medium text-muted-fg transition-colors hover:bg-line"
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-dashed border-line bg-canvas px-4 py-3 text-sm font-medium text-muted-fg transition-colors hover:bg-line"
             >
               Test
             </button>

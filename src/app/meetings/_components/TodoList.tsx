@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon, XIcon } from "@/app/dashboard/_components/icons";
 import { useState, useTransition } from "react";
 import { Picker } from "@/app/_components/Picker";
 import {
@@ -89,15 +90,15 @@ export function TodoList({
   const nameOf = (id: string | null) => people.find((p) => p.id === id)?.name ?? null;
 
   return (
-    <section>
+    <section className="card">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-fg">To-dos</h2>
+        <h2 className="sec-title">To-dos</h2>
         {canDelegate && ready.length > 1 && (
           <button
             type="button"
             onClick={delegateAll}
             disabled={pending}
-            className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
+            className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
           >
             Assign all {ready.length}
           </button>
@@ -108,17 +109,15 @@ export function TodoList({
         <p className="text-sm text-muted-fg">No to-dos came out of this meeting.</p>
       )}
 
-      <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+      <ul className="divide-y divide-line panel-flush">
         {todos.map((t) => {
           if (t.delegated || !canEdit) {
             const owner = t.delegated?.name ?? nameOf(t.suggestedUserId) ?? t.ownerName;
             const due = t.delegated?.dueLabel ?? t.due;
             return (
-              <li key={t.id} className="flex items-start gap-3 px-4 py-3">
+              <li key={t.id} className="flex items-start gap-3 py-2">
                 {t.delegated ? (
-                  <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0 text-brand" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-label="Delegated">
-                    <path d="M5 12l5 5L20 7" />
-                  </svg>
+                  <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
                 ) : (
                   <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-fg" aria-hidden="true" />
                 )}
@@ -138,9 +137,9 @@ export function TodoList({
                     onClick={() => run(() => deleteMeetingTodo(t.id))}
                     aria-label="Remove from the notes"
                     title="Remove from the notes (the assigned task stays)"
-                    className="shrink-0 rounded p-1 text-muted-fg transition hover:text-red-600"
+                    className="shrink-0 rounded-full p-1 text-muted-fg transition hover:text-red-600"
                   >
-                    <XIcon />
+                    <XIcon className="h-4 w-4" />
                   </button>
                 )}
               </li>
@@ -150,7 +149,7 @@ export function TodoList({
           const c = pick(t.id);
           const chosen = nameOf(c.userId);
           return (
-            <li key={t.id} className="px-4 py-3">
+            <li key={t.id} className="-mx-1 py-2.5">
               <div className="flex items-start gap-2">
                 <input
                   value={c.title}
@@ -163,9 +162,9 @@ export function TodoList({
                   type="button"
                   onClick={() => run(() => deleteMeetingTodo(t.id))}
                   aria-label="Delete to-do"
-                  className="shrink-0 rounded p-1 text-muted-fg transition hover:text-red-600"
+                  className="shrink-0 rounded-full p-1 text-muted-fg transition hover:text-red-600"
                 >
-                  <XIcon />
+                  <XIcon className="h-4 w-4" />
                 </button>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 pl-1">
@@ -194,7 +193,7 @@ export function TodoList({
                     type="button"
                     onClick={() => delegate(t.id)}
                     disabled={pending || !mayAssign.has(c.userId ?? "")}
-                    className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+                    className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
                   >
                     Assign
                   </button>
@@ -208,7 +207,7 @@ export function TodoList({
         })}
 
         {canEdit && (
-          <li className="px-4 py-2">
+          <li className="-mx-1 py-2.5">
             <form
               className="flex items-center gap-2"
               onSubmit={(e) => {
@@ -244,13 +243,5 @@ export function TodoList({
         </p>
       )}
     </section>
-  );
-}
-
-function XIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
   );
 }

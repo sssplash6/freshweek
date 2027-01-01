@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  CheckIcon,
+  ChevronIcon,
+  XIcon,
+} from "@/app/dashboard/_components/icons";
 import { useState } from "react";
 import { type AttendanceStatus } from "@/lib/penalties";
 
@@ -16,12 +21,12 @@ export type AttendanceHistoryRow = {
 // marking buttons (navy attended, orange late, red skipped, amber excused).
 const CELL: Record<
   AttendanceStatus,
-  { ch: string; cls: string; label: string }
+  { ch: React.ReactNode; cls: string; label: string }
 > = {
-  ATTENDED: { ch: "✓", cls: "bg-brand text-white", label: "Attended" },
-  LATE: { ch: "L", cls: "bg-orange-500 text-white", label: "Late" },
-  SKIPPED: { ch: "✕", cls: "bg-red-500 text-white", label: "Skipped" },
-  EXCUSED: { ch: "E", cls: "bg-amber-500 text-white", label: "Excused" },
+  ATTENDED: { ch: <CheckIcon className="h-3 w-3" />, cls: "bg-brand-soft text-brand", label: "Attended" },
+  LATE: { ch: "L", cls: "bg-orange-50 text-orange-700", label: "Late" },
+  SKIPPED: { ch: <XIcon className="h-3 w-3" />, cls: "bg-red-50 text-red-700", label: "Skipped" },
+  EXCUSED: { ch: "E", cls: "bg-amber-50 text-amber-800", label: "Excused" },
 };
 
 /**
@@ -45,19 +50,17 @@ export function AttendanceHistory({
 
   if (rows.length === 0 || columns.length === 0) {
     return (
-      <p className="px-1 text-sm text-muted-fg">No meetings recorded yet.</p>
+      <p className="text-sm text-muted-fg">No meetings recorded yet.</p>
     );
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface">
+    <div className="panel-flush">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className={`group flex w-full items-center justify-between gap-3 p-3 text-left transition hover:bg-canvas/60 ${
-          open ? "rounded-t-xl" : "rounded-xl"
-        }`}
+        className="group flex w-full items-center justify-between gap-3 py-2 text-left transition hover:row-wash"
       >
         <span className="text-sm font-medium text-ink">
           Attendance history
@@ -65,16 +68,11 @@ export function AttendanceHistory({
             last {columns.length} {columns.length === 1 ? "meeting" : "meetings"}
           </span>
         </span>
-        <span
-          className={`shrink-0 text-muted-fg transition group-hover:text-ink ${open ? "rotate-180" : ""}`}
-          aria-hidden="true"
-        >
-          ▾
-        </span>
+        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 text-muted-fg transition group-hover:text-ink ${open ? "-rotate-90" : "rotate-90"}`} />
       </button>
 
       {open && (
-        <div className="rise-in border-t border-line p-3">
+        <div className="rise-in border-t border-line py-2">
           <div className="overflow-x-auto">
             <table className="border-separate border-spacing-x-1 border-spacing-y-1 text-sm">
               <thead>
@@ -83,7 +81,7 @@ export function AttendanceHistory({
                   {orderedColumns.map((c, i) => (
                     <th
                       key={i}
-                      className="px-1 text-center text-[10px] font-medium tabular-nums text-muted-fg"
+                      className="px-1 text-center text-xs font-medium tabular-nums text-muted-fg"
                     >
                       {c}
                     </th>
@@ -110,8 +108,10 @@ export function AttendanceHistory({
                       <td key={i} className="text-center">
                         {s ? (
                           <span
+                            role="img"
+                            aria-label={CELL[s].label}
                             title={`${orderedColumns[i]} · ${CELL[s].label}`}
-                            className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-[11px] font-bold ${CELL[s].cls}`}
+                            className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold ${CELL[s].cls}`}
                           >
                             {CELL[s].ch}
                           </span>
@@ -131,11 +131,11 @@ export function AttendanceHistory({
             </table>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-fg">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-fg">
             {(Object.keys(CELL) as AttendanceStatus[]).map((s) => (
               <span key={s} className="inline-flex items-center gap-1.5">
                 <span
-                  className={`inline-flex h-4 w-4 items-center justify-center rounded text-[10px] font-bold ${CELL[s].cls}`}
+                  className={`inline-flex h-4 w-4 items-center justify-center rounded text-xs font-bold ${CELL[s].cls}`}
                 >
                   {CELL[s].ch}
                 </span>

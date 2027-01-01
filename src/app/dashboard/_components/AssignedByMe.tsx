@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/app/dashboard/_components/icons";
 import { useState } from "react";
 import { EditAssignedTask } from "./EditAssignedTask";
 
@@ -68,11 +69,11 @@ export function AssignedByMe({ items }: { items: AssignedByMeItem[] }) {
     set(list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-4">
+    <div className="panel">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-sm font-semibold text-ink">Assigned by you</p>
+        <h2 className="sec-title">Assigned by you</h2>
         {pendingTotal > 0 && (
-          <span className="text-[11px] font-medium text-muted-fg">
+          <span className="text-xs font-medium text-muted-fg">
             {pendingTotal} pending
           </span>
         )}
@@ -85,7 +86,7 @@ export function AssignedByMe({ items }: { items: AssignedByMeItem[] }) {
           return (
             <div
               key={g.recipient}
-              className="border-t border-line py-2.5 first:border-t-0 first:pt-2"
+              className="border-t border-line py-2.5 first:border-t-0 last:pb-0"
             >
               <button
                 type="button"
@@ -111,7 +112,7 @@ export function AssignedByMe({ items }: { items: AssignedByMeItem[] }) {
                     ? `${g.pending.length} pending`
                     : "all done"}
                 </span>
-                <Chevron open={isOpen} />
+                <ChevronIcon className={`h-3 w-3 shrink-0 transition-transform ${isOpen ? "rotate-90" : ""}`} />
               </button>
 
               {isOpen && (
@@ -137,7 +138,7 @@ export function AssignedByMe({ items }: { items: AssignedByMeItem[] }) {
                             : "mt-1"
                         }`}
                       >
-                        <Chevron open={doneOpen} />
+                        <ChevronIcon className={`h-3 w-3 shrink-0 transition-transform ${doneOpen ? "rotate-90" : ""}`} />
                         {`Completed (${g.done.length})`}
                       </button>
                       {doneOpen && (
@@ -196,26 +197,7 @@ function TaskRow({ task: t }: { task: AssignedByMeItem }) {
           />
         </span>
       </div>
-      {meta && <p className="mt-0.5 text-[11px] text-muted-fg">{meta}</p>}
+      {meta && <p className="mt-0.5 text-xs text-muted-fg">{meta}</p>}
     </li>
-  );
-}
-
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className={`h-3 w-3 shrink-0 transition-transform ${
-        open ? "rotate-90" : ""
-      }`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M6 4l4 4-4 4" />
-    </svg>
   );
 }

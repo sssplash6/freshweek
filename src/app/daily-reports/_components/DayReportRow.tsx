@@ -46,7 +46,7 @@ export function DayReportRow({
             <span
               className={
                 row.status === "late"
-                  ? "font-medium text-chart-warn"
+                  ? "font-medium text-amber-700"
                   : "text-muted-fg"
               }
             >
@@ -60,7 +60,7 @@ export function DayReportRow({
             )}
           </>
         ) : row.status === "missed" ? (
-          <span className="font-medium text-chart-bad">Not sent</span>
+          <span className="font-medium text-red-700">Not sent</span>
         ) : row.status === "pending" ? (
           <span className="text-muted-fg">Not sent yet</span>
         ) : (
@@ -80,7 +80,7 @@ export function DayReportRow({
 
   return (
     <article
-      className={`px-4 py-4 sm:px-5 ${first ? "" : "border-t border-line"}`}
+      className={`py-2.5 ${first ? "" : "border-t border-line"}`}
     >
       {expandable ? (
         <button

@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon, PlusIcon, XIcon } from "@/app/dashboard/_components/icons";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "@/lib/useModalFocus";
@@ -120,7 +121,7 @@ export function AssignGoalButton({
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Assign a goal"
-        className="group fixed bottom-6 left-6 z-40 inline-flex items-center rounded-full bg-brand px-2.5 py-2 text-sm font-medium text-white shadow-md transition hover:bg-brand-dark"
+        className="group fixed bottom-[calc(var(--nav-b)+1.5rem)] left-6 z-40 lg:bottom-[4.5rem] lg:left-auto lg:right-2.5 inline-flex items-center rounded-full bg-brand px-2.5 py-2 text-sm font-medium text-white shadow-md transition hover:bg-brand-dark"
       >
         <PlusIcon className="h-4 w-4 shrink-0" />
         <span className="ml-0 max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover:ml-2 group-hover:max-w-[8rem] group-hover:opacity-100">
@@ -134,7 +135,7 @@ export function AssignGoalButton({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm"
+            className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
             onClick={() => !isPending && close()}
             role="dialog"
             aria-modal="true"
@@ -179,10 +180,10 @@ export function AssignGoalButton({
                       type="button"
                       onClick={() => togglePerson(id)}
                       aria-label={`Remove ${person.name}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-brand bg-brand px-2.5 py-1 text-xs font-medium text-white transition hover:bg-brand-dark"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-brand bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand transition hover:bg-canvas"
                     >
                       {person.name}
-                      <span aria-hidden="true">✕</span>
+                      <XIcon className="h-3 w-3" />
                     </button>
                   );
                 })}
@@ -228,7 +229,7 @@ export function AssignGoalButton({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 rounded-lg border border-line bg-canvas p-0.5 text-xs font-semibold">
+          <div className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1 text-xs font-semibold">
             {(
               [
                 ["WEEKLY", "Weekly"],
@@ -240,9 +241,9 @@ export function AssignGoalButton({
                 type="button"
                 onClick={() => setScope(value)}
                 aria-pressed={scope === value}
-                className={`rounded-md px-2 py-1.5 transition ${
+                className={`rounded-full px-2 py-1 transition ${
                   scope === value
-                    ? "bg-brand text-white"
+                    ? "bg-brand-soft text-brand"
                     : "text-muted-fg hover:text-ink"
                 }`}
               >
@@ -256,7 +257,7 @@ export function AssignGoalButton({
               {titles.map((t, i) => (
                 <li
                   key={`${t}-${i}`}
-                  className="rise-in flex items-center gap-2.5 rounded-lg border border-line bg-canvas px-3 py-1.5"
+                  className="rise-in flex items-center gap-2.5 rounded-lg border border-line px-3 py-1.5"
                 >
                   <span className="shrink-0 text-xs font-bold tabular-nums text-muted-fg">
                     {i + 1}
@@ -272,7 +273,7 @@ export function AssignGoalButton({
                     aria-label={`Remove “${t}”`}
                     className="shrink-0 rounded px-1 text-muted-fg transition hover:text-ink"
                   >
-                    ✕
+                    <XIcon className="h-4 w-4" />
                   </button>
                 </li>
               ))}
@@ -305,7 +306,7 @@ export function AssignGoalButton({
               onClick={queueTitle}
               disabled={title.trim().length === 0}
               aria-label="Add this goal and write another"
-              className="shrink-0 rounded-lg border border-line px-3 py-2 text-sm font-semibold text-brand transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
+              className="shrink-0 rounded-full border border-line px-3 py-2 text-sm font-semibold text-brand transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
             >
               Add
             </button>
@@ -339,7 +340,7 @@ export function AssignGoalButton({
             type="button"
             disabled={isPending}
             onClick={close}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-line"
+            className="rounded-full px-4 py-2 text-sm font-medium text-muted-fg transition hover:bg-canvas"
           >
             {assigned ? "Done" : "Cancel"}
           </button>
@@ -347,7 +348,7 @@ export function AssignGoalButton({
             type="button"
             disabled={isPending || !canSubmit}
             onClick={submit}
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending
               ? "Assigning…"
@@ -402,26 +403,8 @@ function PersonRow({
         {label}
       </span>
       {on && (
-        <span className="shrink-0 font-bold text-brand" aria-hidden="true">
-          ✓
-        </span>
+        <CheckIcon className="h-3.5 w-3.5 shrink-0 text-brand" />
       )}
     </button>
-  );
-}
-
-function PlusIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.5}
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M12 5v14M5 12h14" />
-    </svg>
   );
 }
